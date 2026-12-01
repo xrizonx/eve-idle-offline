@@ -1,0 +1,13 @@
+'use strict';
+// Direct input costs only: no invented blueprint amortization, labor or opportunity cost.
+const B=require('./inventory-cost');
+const validCost=n=>Number.isSafeInteger(n)&&n>=0;
+function take(s,system,item,qty){const p=B.position(s,system,item),cost=B.consume(s,system,item,qty);return cost===null?null:{cost,source:p?.source||'purchased'};}
+function reserve(s,system,materials,fuel,remove){if(!s.market){for(const [k,n] of Object.entries(materials))remove(k,n);if(fuel)remove(fuel.item,fuel.blocks);return undefined;}const costs={};for(const [k,n] of Object.entries(materials)){costs[k]=take(s,system,k,n);remove(k,n);}const fuelCost=fuel?take(s,system,fuel.item,fuel.blocks):null;if(fuel)remove(fuel.item,fuel.blocks);return {materials:costs,fuel:fuelCost};}
+function total(j){const c=j.inputCost;if(!c)return null;const values=[...Object.values(c.materials),...(j.fuelService?[c.fuel]:[])];if(values.some(x=>x===null))return null;const n=values.reduce((a,x)=>a+BigInt(x.cost),0n)+BigInt(j.fee||0);return n<=BigInt(Number.MAX_SAFE_INTEGER)?Number(n):null;}
+function credit(s,system,item,qty,cost,source,add){if(!Number.isSafeInteger((s.stations[system]?.[item]||0)+qty))throw Error('Inventory limit');if(cost===null||!Object.hasOwn(s.market?.goods||{},item))B.forget(s,system,item);else B.buy(s,system,item,qty,cost,source);add(item,qty);}
+function deliver(s,j,item,add){credit(s,j.origin,item,j.runs,total(j),'manufactured',add);}
+function cancel(s,j,add){for(const [k,n] of Object.entries(j.reserved)){const c=j.inputCost?.materials[k];credit(s,j.origin,k,n,c?.cost??null,c?.source,add);}}
+function validate(j){const c=j.inputCost;if(c===undefined)return;const object=x=>x&&typeof x==='object'&&!Array.isArray(x);const line=x=>x===null||object(x)&&Object.keys(x).sort().join(',')==='cost,source'&&validCost(x.cost)&&['purchased','manufactured','mixed','processed','refined','corporate-mined','personal-mined'].includes(x.source);if(j.kind!=='manufacture'||!validCost(j.fee)||!object(c)||Object.keys(c).sort().join(',')!=='fuel,materials'||!object(c.materials)||Object.keys(c.materials).length!==Object.keys(j.reserved).length||Object.keys(j.reserved).some(k=>!Object.hasOwn(c.materials,k)||!line(c.materials[k]))||!line(c.fuel)||(!j.fuelService&&c.fuel!==null))throw Error('Invalid manufacturing input cost');}
+function view(s){const jobs=s.jobs.filter(j=>j.kind==='manufacture'),known=jobs.map(j=>total(j)).filter(n=>n!==null),sum=known.reduce((n,x)=>n+BigInt(x),0n);return {knownJobs:known.length,unknownJobs:jobs.length-known.length,committedCost:sum<=BigInt(Number.MAX_SAFE_INTEGER)?Number(sum):null};}
+module.exports={reserve,total,deliver,cancel,validate,view};

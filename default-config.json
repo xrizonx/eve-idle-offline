@@ -1,0 +1,19 @@
+{
+  "skillRate": 1,
+  "miningRate": 1,
+  "combatRate": 1,
+  "missionRate": 1,
+  "industryRate": 1,
+  "marketRate": 1,
+  "npcDifficulty": 1,
+  "offlineDays": 14,
+  "saveSeconds": 60,
+  "startingISK": 250000,
+  "agentOfferHours": 24,
+  "agentMissionHours": 24,
+  "agentDeclineHours": 4,
+  "agentCooldownSeconds": 60,
+  "agentStandingStep": 2,
+  "agentStandingRate": 1,
+  "agentLPRate": 1
+}

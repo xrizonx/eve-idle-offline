@@ -1,0 +1,13 @@
+'use strict';
+// Optional extra signatures share core-probe formation, timing, signal and deviation calculations.
+const crypto=require('node:crypto');
+const periods={rated:3600000,ore:86400000},features={rated:'expeditions',ore:'resourceSites'},hiddenSystems={rated:['New Caldari','Nourvukaiken'],ore:['Perimeter','Nourvukaiken']};
+const hash=(...v)=>crypto.createHash('sha256').update(JSON.stringify(v)).digest().readUInt32LE(0),clock=s=>Math.round(s.stats.playtime*1000),own=(o,k)=>Object.hasOwn(o,k);
+const hidden=(kind,sys)=>hiddenSystems[kind].includes(sys);
+function metadata(s,systems,kind,sys,e){const h=hash(s.exploration.seed,sys,e,kind,'advanced-signature');return {id:`adv:${h.toString(16).padStart(8,'0')}`,code:`${kind==='rated'?'DX':'OR'}-${h.toString(16).slice(0,6).toUpperCase()}`,x:(hash(h,'x')%2401-1200)/100,y:(hash(h,'y')%2401-1200)/100,difficulty:Math.round(54+(1-systems[sys].sec)*30),expires:(e+1)*periods[kind],epoch:e};}
+function record(s,kind,sys,e){const r=s.exploration?.[features[kind]]?.discoveries?.[sys];return r?.epoch===e?r:{epoch:e,signal:0,estimate:null};}
+function resolved(s,kind,sys,e){return !hidden(kind,sys)||record(s,kind,sys,e).signal===100;}
+function view(s,systems,at=clock(s)){const out=[];for(const k of Object.keys(features)){if(!s.exploration?.[features[k]]||!hidden(k,s.system))continue;const e=Math.floor(at/periods[k]),m=metadata(s,systems,k,s.system,e),p=record(s,k,s.system,e);out.push({id:m.id,code:m.code,signal:p.signal,category:p.signal>=25?k==='rated'?'combat':'ore':null,estimate:p.estimate,expires:m.expires});}return out;}
+function scan(s,systems,at,score,estimate){for(const kind of Object.keys(features)){const state=s.exploration?.[features[kind]];if(!state||!hidden(kind,s.system))continue;const e=Math.floor(at/periods[kind]),m=metadata(s,systems,kind,s.system,e),old=record(s,kind,s.system,e),n=score(m);if(n>old.signal)(state.discoveries??={})[s.system]={epoch:e,signal:n,estimate:estimate(m,n)};}}
+function validate(s,systems){const at=clock(s);for(const [kind,feature] of Object.entries(features)){const map=s.exploration?.[feature]?.discoveries;if(map===undefined)continue;if(!map||typeof map!=='object'||Array.isArray(map)||Object.entries(map).some(([sys,p])=>{if(!own(systems,sys)||!hidden(kind,sys)||!p||!Number.isSafeInteger(p.epoch)||p.epoch<0||p.epoch>Math.floor(at/periods[kind])||!Number.isInteger(p.signal)||p.signal<1||p.signal>100||!Array.isArray(p.estimate)||p.estimate.length!==2||p.estimate.some(n=>!Number.isFinite(n)||Math.abs(n)>32))return true;const m=metadata(s,systems,kind,sys,p.epoch);return p.signal===100&&(p.estimate[0]!==m.x||p.estimate[1]!==m.y);}))throw Error('Invalid advanced signature discovery');}}
+module.exports={hidden,resolved,view,scan,validate};

@@ -1,0 +1,8 @@
+# Dev111 Windows release checklist — not yet executed
+
+1. Extract into a fresh writable folder; Node 22+, launch Start-EvE-Idle.cmd; confirm DEV111 header, no startup error, first-flight guide and market controls.
+2. Run Import-All-Art.cmd; restart, run Diagnose-Artwork.cmd --check. Record actual 1,813/1,813 coverage and inspect the ten additions plus representative ship/module/skill/blueprint/filament images. Keep diagnostics. If missing, record exact entries; do not count local fallback or mocked imports as official live art.
+3. Inspect responsive layout at normal and narrow widths; keyboard navigation, dialogs/focus, reduced-motion setting, readable status/contrast, mining and combat visuals. Verify invention preview explains expected risk and insufficient depth. Test station, market, industry, corporation, territorial command and living-universe controls.
+4. Run representative gameplay with the separate collector: `node Release-Health.js --samples 1441 --interval 60 --out release-health.jsonl`. When finished: `node Release-Report.js release-health.jsonl`. Keep raw JSONL and report. Record actual CPU/RAM and physical disk write rates in Windows Resource Monitor, browser responsiveness, and any stalls/crashes. A report is not release approval. Do not reuse an existing report filename.
+5. Graceful stop/restart, backup recovery against a copied damaged save, confirm data and transaction custody. Do not overwrite the only save.
+6. Review third-party artwork, trademarks and distribution rights before any public release. Resolve all release-blocking defects, then accept V1-14 and V1-20 with evidence.

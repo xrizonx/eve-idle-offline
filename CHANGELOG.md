@@ -1,0 +1,902 @@
+## v0.3G-dev117
+- Linked Level 3 Solutions in the copyright footer; preserved dynamic year and CCP attribution.
+- Validate telemetry clock agreement at individual sample intervals.
+- Feature freeze, no gameplay or save schema changes.
+
+## v0.3G-dev116
+- Hardened action response publication and server error classification; isolated filesystem recovery self-test; qualification session continuity.
+- Feature freeze; no gameplay, price or save schema changes.
+
+## v0.3G-dev115
+- Bounded HTTP status and route diagnostics, existing health panel display, readiness-gated qualification, stricter report checks.
+- Feature freeze; no gameplay, price or save schema changes.
+
+## v0.3G-dev114
+- Correct dynamic inline style CSP restrictions while retaining script restrictions.
+- Bounded lazy legacy/official artwork serving, static ETags, corrected CPU sample baseline.
+- Feature freeze; no gameplay, prices or save changes.
+
+## v0.3G-dev113
+- Per-process health identity, monotonic duration and clock consistency validation.
+- SHA-256 package inventory verification and optional consolidated release evidence collector.
+- Feature freeze; no gameplay, price, or save schema changes.
+
+## v0.3G-dev112
+- Keyboard focus and input selection preservation; visible workspace focus anchor.
+- Windows launcher exit status propagation.
+- Read-only release preflight and build-bound telemetry qualification.
+- Feature freeze; no gameplay, price or save schema changes.
+
+## v0.3G-dev111
+- Read-only invention expected batch cost and margin; failure risk, source copy allocation, actual finite NPC depth and required manufacturing skills.
+- Expanded blueprint, regional trade, insurance and representative income audits; integrated fresh-pilot gameplay qualification.
+- Optional offline health-report summary; no automatic Windows acceptance.
+
+## v0.3G-dev110
+- Bounded direct cost provenance for ordinary manual ship hold transfers, personal extraction, direct cargo sales, and onboard refining.
+- Actual insurance payout and cargo-loss tests; HTTP transfer replay and mixed stock regression tests.
+- V1-13 baseline promoted; 16/20 gates implemented. Economic balance and visual, integrated and Windows qualifications remain incomplete.
+
+## v0.3G-dev109
+- Isolated automated hauling cost provenance and posted market order acquisition/fee tracking.
+- Expanded insurance quote audit and HTTP boundary tests; V1 remains 15/20.
+
+## v0.3G-dev108
+- Living universe: bounded regional events, actual NPC dispatch and belt-risk effects.
+- Corporate mining and shared hangar direct cost attribution.
+- V1-17 baseline implemented; 15/20.
+
+## v0.3G-dev107
+- Paid combat-driven territorial campaigns, defense and loss.
+- Ore-value-scaled NPC mining fees and integrated industry test.
+- V1-11 and V1-16 baseline implemented.
+
+## v0.3G-dev106
+- Offline corporations, treasury and shared hangar.
+- Paid finite independent mining contracts.
+- V1-15 baseline implementation complete.
+
+## v0.3G-dev105
+- Bounded physical multi-shipment supply coordination.
+- Tier 56 Jita finite industrial ask capacity after rotation.
+- Bulk market audit and updated release tracker.
+
+## v0.3G-dev104
+- Read-only first-flight guide and accessible status progress.
+- Windows launcher Node 22+ checks and release documentation.
+- Optional read-only endurance health collector.
+- Broad regression inventory repair and release tracker update.
+
+## v0.3G-dev103
+- Multi-output refining preserves verified input costs and fees.
+- Cost preview and separate refined sale margins.
+- Preserve bounded accounting and prior market prices.
+
+## v0.3G-dev102
+- Explicit physical cross-station industrial supply dispatch.
+- Read-only shortage forecast, safe full-delivery resumption, shipment progress.
+- Preserve ordinary hauling, market prices and bounded persistence.
+
+## v0.3G-dev101
+- Opt-in priority-ordered local manufacturing supply chains.
+- Preview dependencies, animated waiting state, preserve budget and inventory rules.
+- Avoid unused market estimates in scheduler job quotes.
+
+## v0.3G-dev100
+- Rebalance 15 hulls consistently; preserve 742 other seeded quotes.
+- Preserve verified cost through station compression including fees; add compression comparison bars.
+- Extend seeded regional market audit and update V1 tracker.
+
+## v0.3G-dev99
+- Rebalance 12 module prices; preserve 745 other seeded quotes.
+- Add direct manufacturing margin comparison bars and v1 release tracker.
+
+## v0.3G-dev98
+- Carry verified station material and fuel costs through manufacturing, delivery, cancellation and after-tax immediate sales.
+- Bounded source-aware production cost dashboard and job input telemetry; unknown provenance excluded.
+
+## v0.3G-dev97
+- Bounded station acquisition-cost ledger and after-tax known trading margin.
+- Conservative invalidation of uncosted/mixed inventory; animated cost intelligence dashboard.
+
+## v0.3G-dev96
+- Read-only multi-plan, multi-station industrial supply forecast and shortage market pricing.
+- Responsive supply deck with material coverage meters and reduced-motion styling.
+
+## v0.3G-dev95
+- Physical coordinated mining wing launch, manual finish-current-trip control and exact phase telemetry.
+- Responsive animated mining command deck; active automation retains custody.
+
+## v0.3G-dev94
+- Optional fuel-powered manufacturing service, physically consumed fuel, 25% shorter duration.
+- Animated workshop panel, responsive quote options and fuel status.
+- Request ID and save metadata validation.
+
+## v0.3G-dev93
+- Detailed logistics forecast, regional NPC liquidation comparison, empty-trip prevention.
+- Repeat market and processing audit.
+
+## v0.3G-dev92
+- Read-only first-batch procurement preflight and explicit confirmation.
+- Per-plan budget meter and recent purchase history.
+- 21 additional processing resale checks.
+
+## v0.3G-dev91
+- Tier 56 fuel production with two isotope-based recipes and fuel supply dashboard.
+- Real transaction cash-flow and physical productivity dashboards.
+- Fixed wallet journal processing fee validation.
+- 757-good / 627-recipe seeded market audit.
+
+## v0.3G-dev90
+- Tier 55 regional ice and station compression.
+- Whole-block refining, compressed resource transfers and regional mining automation.
+- Four new market goods and exact-name artwork targets.
+
+## v0.3G-dev89
+- Actual local NPC liquidation estimates for wreck loot, cargo, station stock and processing.
+- Correct eight custom rig price outliers during normal reserve rotation.
+- Market audit of 751 goods and 625 recipes.
+
+## v0.3G-dev88
+- Industrial dashboard, queue filters and progress, local blueprint filters and inline batch previews.
+- Independent 25-card recipe catalogue search and paging.
+- Existing gameplay and save rules unchanged.
+
+## v0.3G-dev87
+- Header notification centre for completed skills, current ready jobs and retained industry events.
+- Independent 25-order buy/sell pagination, fresh NPC spread and stale warning; real price history summary and chart/table mode.
+- Browser-local history and tactical layout preferences. No simulation or save changes.
+
+## v0.3G-dev86
+- Compact tactical overview and selected target; lock-aware weapon controls.
+- Independent station inventory pagination, matching volume and grid layout.
+
+## v0.3G-dev85
+- Circular fitting rack, module library filters, circular fitting defense readouts, separate cargo/resource meters, actual ice-cycle bar and weapon state styling.
+- GUI only; no gameplay/save/art changes.
+
+## v0.3G-dev84
+- Always-present top-bar skill training shortcut, current level, authoritative progress, speed-adjusted time estimate, queue count and offline/paused/empty state.
+- Numbered training queue, compact skill library, skillbook-required filter, reset, next-level estimate and recent training history.
+- CSS progress/hover transitions respect reduced-motion settings. No new timers, gameplay changes or save schema.
+
+## v0.3G-dev83
+- Integrate artwork Fix 1: 1803 official targets, two local-only blueprint fallbacks, PNG normalization and diagnostic logs. Live dev82 repair confirmed 1803/1803, zero failures.
+- Inline station refining/compression preview; show actual output, volume, fees and indicative net value. Reject changed quoted fee/output/station on confirmation; retain request-ID protection.
+- Expose whole-block ice refining at Tier 52+. Existing ore compression ratios, markets, save schema and routine persistence retained.
+
+## v0.3G-dev82
+- GUI-only checkpoint: Focus mode, responsive quickbar, local connection status, task-oriented workspace search, nested section jumps, disclosure retention, corrected resource sort and bounded searchable legacy shipyard.
+- Added Windows live-test checklist; unchanged market tier 54, game simulation and save schema.
+
+## v0.3G-dev81
+- Tier 54 adds Porpoise and Orca with drone-only mining, 50,000/150,000 m³ resource holds and offline Industrial Ships skill scaling.
+- Existing physical drone flight scheduler applies hull-dependent yield, reserves payload space and deposits into the mining hold.
+- Drone-only local automation reuses existing scheduler and safe return/unload logic; no free laser mining.
+- Command wing fitting recommendations, loaded wing survey, mandatory automation drone setting and command ship progression group.
+- No new timers, dependencies, save fields or routine writes. Multi-ship command boosts and fleet storage deferred.
+
+## v0.3G-dev80
+- Tier 53 Prospect and Endurance with independent mining holds and ore/ice equipment.
+- Prospect custom gas throughput and default resource storage; Endurance shortened ice cycles.
+- Gas cycle forecast and hull-aware fitting recommendations.
+- No new dependencies, timers or routine writes.
+
+## v0.3G-dev79
+- Read-only ore and ice survey in Activities and Industry: finite deposits, hold-limited load, cycle-rounded extraction forecast, indicative raw value and station refining comparison.
+- Mining automation rejects full holds, depleted belts and missing hull qualifications; rechecks available capacity before departure.
+- Shared resource capacity uses commodity volume rather than assuming a unit is one cubic metre.
+- No new market tier, catalog, timers, dependencies, or save fields.
+- Correct historical assault-hull test fixture to verify actual skill gating and valid combat rather than attempting combat at an unqualified skill level.
+
+## v0.3G-dev78
+- Tier 52 adds Perseverance (21,000 m³ base dedicated mining hold), Ice Mining Laser I, Ice Harvester I, Ice Harvesting skill and four ice commodities.
+- Finite Blue Ice deposits, whole 1,000 m³ blocks, timed harvesting and skill-dependent cycle duration; no new background scheduler.
+- Compatible barge/exhumer ice fits, exclusive ore/ice equipment, separate station refining, market and manufacturing.
+- Bounded ice automation reuses existing trip scheduler; pause, unload, repeat and resume. Ice panel shows progress, remaining deposit, free blocks and estimated time.
+- All 233 curated named hulls present; not full retail role parity or RC1.
+
+## v0.3G-dev77
+- Increase dedicated ore/gas resource holds on all sixteen mining hulls and Miasmos; preserve general cargo and existing skill modifiers.
+- Prevent resource insertion into incompatible specialized holds.
+- Local mining automation retargets depleted asteroids when safe, before making a station trip.
+- Mining workspace shows separate hold usage/capacity and provides atomic unloading while docked.
+- No new market tier, timers, dependencies or save schema; ice mining remains pending.
+
+## v0.3G-dev76
+- Tier 51: four resource/exploration hulls and Mining Destroyer skillbook. 232/233 named hulls.
+- Physical laser extraction, skill scaling, turret caps, core-only probe strength and virus bonus.
+- Resource hold and yield sort, mining class groups, constrained fitting recommendations.
+- Perseverance held back pending functional ice mining.
+
+## v0.3G-dev75
+- Tier 50: Oracle Navy Issue, Naga Navy Issue, Talos Navy Issue, Tornado Fleet Issue, Khizriel and Alligator; 228/233 curated hulls.
+- Large missile launcher eligibility isolated to the Naga Navy Issue among attack battlecruisers; previous large turret rules preserved.
+- Shared ship browser and tree class, ownership, market listing filters; directory sorting, clear comparison and reset.
+- Replace repeated owned-ship scans with a single ownership index per render.
+
+## v0.3G-dev74
+- Tier 49: Mekubal, Mamba, Sunesis and Gnosis; 222/233 curated hulls.
+- Size-matched universal weapons, fixed probe bonuses, projectile falloff and drone specialization.
+- Inline hauling setup and explicit read-only estimate, invalidation on edits/context changes.
+- Generic versatile and drone fitting suggestions; old market tiers preserved.
+
+## v0.3G-dev73
+- Tier 48: Cruor, Garmur, Succubus, Daredevil, Ashimmu, Vigilant; 218/233 curated named hulls.
+- Dual racial requirements, matching weapon and advanced EWAR bonuses, Succubus powered tactical afterburner.
+- Server-validated read-only hull skillbook shopping preview, local holdings and affordability.
+
+## v0.3G-dev72
+- Tier 47: four electronic attack frigates and four combat recon cruisers; 212/233 curated hulls.
+- New Electronic Attack Ships and Recon Ships skills, functional primary and secondary EWAR bonuses, boosted capacitor neutralization, hull-matched fitting suggestions.
+- 15 selected regression suites, 120 PASS lines, 572 validated fitting previews.
+
+## v0.3G-dev71
+- Tier 46: Deacon, Kirin, Thalia, Scalpel and Nestor; 204/233 curated named hulls.
+- New Logistics Frigates skill, matching shield/armor support amount and capacitor cost bonuses, existing fitting and training planner support.
+- Verified live allied repair cycles, 15 selected suites and 548 fitting previews.
+
+## v0.3G-dev70
+- Tier 45: six missing racial Tech II transports and Squall, Deluge, Torrent; Transport Ships and Upwell Hauler skills. 199/233 named hulls.
+- Read-only hauling quote with route, capacity, source stock, minimum trips and current-stock delivery limit; explicit confirmation.
+- 15 selected suites passed, including HTTP quote and replay, 60,000-unit two-trip haul, and 70-day merchant simulation.
+
+## v0.3G-dev69
+- Tier 44: Providence, Charon, Obelisk, Fenrir, Avalanche; five freighter skills. 190/233 named hulls.
+- Separate planetary hold, slow gate hauling, independent cargo expansions, durability fitting plan.
+- Verified automated million-unit two-trip delivery with restart.
+
+## v0.3G-dev68
+- Tier 43: Impairor, Ibis, Velator, Reaper, Sigil, Tayra, Nereus, Iteron Mark V, Mammoth and Hoarder. 185/233 named hulls.
+- Typed ammunition hold, two-trip hauling conservation, fast-hauler gate travel, starter-role fitting and typed inventory labels.
+- 17 selected suites passed; see current release notes for scope and limitations.
+
+## v0.3G-dev67
+- Tier 42: Sacrilege, Eagle, Ishtar, Muninn and Praxis; 175/233 named hulls.
+- Heavy Assault Cruisers skill, functional dual-layer resistance and fixed Praxis weapon/drone modifiers; separate Praxis fitting plans.
+- 16 selected regression suites passed. See current release notes for limitations.
+
+# v0.3G-dev66
+- Eight interceptors with skill-scaled tactical mobility, reduced MWD signature bloom, reduced tackle cost and fleet tackle range. Tier 41 optional market.
+- New Interceptors skill and hull-matched fitting plans.
+- Configurable top bar with persistent browser preferences; dock always visible.
+
+# v0.3G-dev65
+
+- Server-calculated hull training queue preview, explicit confirmation, 50-entry bound and skillbook gating.
+- Reject stale previews and queue edits that would break dependencies; preserve active progress on append.
+- Top-bar Loot and Salvage navigation without automatically starting recovery.
+
+# v0.3G-dev64
+
+- Four assault frigates and four attack battlecruisers, optional Tier 40 market, new Assault Frigates skill.
+- Hull-specific large-turret capability with server-side and recommendation validation; large missile restriction retained.
+- 162/233 named hulls, 191 playable total. Request-ID protected market expansion.
+
+# v0.3G-dev63
+
+- Twelve role-inspired navy heavy hulls; Tier 39 optional market and automatic art coverage.
+- 154/233 named hulls, 183 playable total; earlier market gates preserved.
+- 14 selected suites passed, including new hull and HTTP tests.
+
+# v0.3G-dev62
+
+- Eight role-inspired navy destroyers/cruisers, eight fitting modules, Tier 38 market, recipes and automatic art coverage.
+- 200 fitting module target reached; 142/233 named hulls.
+- Actual skill, combat, fitting, manufacturing, ledger and HTTP restart checks.
+
+# v0.3G-dev61
+
+- Optional pilot security enforcement for station entry; threshold checks, contextual Dock controls, destination warnings and explicit opt-in confirmation.
+- 12 selected suites, 52 PASS lines; no new catalog content; not RC1.
+
+# v0.3G-dev60
+
+- Optional hauler and merchant escort screens, defensive damage, persistent active encounter health, and Market/Operations controls.
+- 16 selected suites, 84 PASS lines; separate evidence; not RC1.
+
+# v0.3G-dev59
+
+- Optional Tier 37: Griffin Navy Issue, Hornet EC-300, Vespa EC-600 and Wasp EC-900. Conventional ECM drones suppress target fire/repairs in advanced agent rooms; hull bonus and combat-drone damage penalty, hybrid fitting recommendations.
+- Saved per-slot ammunition preferences, validated atomic switching and station return, HTTP support and shopping-list display.
+- 16 completed targeted suites, separate evidence; not RC1.
+
+# v0.3G-dev58
+
+- Eight additional Lonetrek systems, larger map, optional pilot security rating.
+- Selected regressions and asset conservation tests; not RC1.
+
+## v0.3G-dev57
+
+- Contextual top-bar quick actions and responsive header.
+- Crucifier Navy Issue, Maulus Navy Issue, Vigil Fleet Issue with functional EWAR bonuses and Tier 36.
+- Real mission, natural miner escape, catalog/fit/art regressions.
+
+## v0.3G-dev56
+
+- Optional civilian escape and capacitor-powered automatic tackle; bounded persistent manifest markers.
+- Four sparse-market Lonetrek systems, skill dependency paths and fitting rack overview.
+- 19 selected regression suites pass; prior release-specific documentation archived separately.
+
+## v0.3G-dev55
+
+- Outbound partial-enabled merchant interception with persistent loss ledger, actual cargo wreck and no bounty.
+- Optional local low-security supply runs using actual stock and NPC demand; natural day-three hauler regression.
+- Merchant cargo wreck validation, traffic controls and loss accounting.
+- Clean player package; previous release retained separately.
+
+## v0.3G-dev54
+- Local loaded hauler combat with manifest identity and separate convoy loss ledger.
+- New EvE-Idle launcher and preferred environment variables; preserve legacy fallbacks.
+- Archive superseded release documentation outside player ZIP.
+
+# EvE-Idle v0.3G-dev53 — NPC miner interception
+
+Loaded economic NPC miners in low/null security can now be engaged and their actual ore recovered from physical wrecks. See `RELEASE-v03g-dev53.md` and `ROADMAP-CURRENT-v03g53.md`. Back up pre-upgrade saves.
+
+# EvE-Idle v0.3G-dev52 — Geography and merchant liquidity
+
+Four additional Lonetrek destinations (38 known-space systems), expanded schematic map, optional partial merchant settlement. See `RELEASE-v03g-dev52.md` and `ROADMAP-CURRENT-v03g52.md`. Keep pre-upgrade saves for rollback.
+
+# EvE-Idle v0.3G-dev51 — Tactical command centre
+
+Active tactical missions now display the contact dashboard first. Hangar cargo/resource and station stock share search, sort and 25-stack pagination; full unload actions still move the full hold. See `RELEASE-v03g-dev51.md` and `ROADMAP-CURRENT-v03g51.md`. No engine or save-format changes.
+
+# EvE-Idle v0.3G-dev50 — Command-centre UI
+
+Use the new workspace command deck to pin up to six workspaces, jump to sections and toggle compact telemetry. Find workspace (Alt+K) searches existing workspaces. See `RELEASE-v03g-dev50.md` and `ROADMAP-CURRENT-v03g50.md`. No gameplay-engine or save-format changes.
+
+# EvE-Idle v0.3G-dev49 — Atomic fitting and logistics cruisers
+
+Dock and open Hangar → Recommended role fit → Apply role fit & load. Choose extra ammunition magazines, review shopping list/cost, confirm. Saved fittings now retain module and drone layouts. To unlock the four standard logistics cruisers, enable Tier 34 then Market → Standard logistics cruisers · Tier 35. Run `Import-All-Art.cmd` to fetch missing art. See `RELEASE-v03g-dev49.md` and `ROADMAP-CURRENT-v03g49.md`. Back up saves before upgrading.
+
+# EvE-Idle v0.3G-dev48 — Hull-aware fitting recommendations
+
+Open Hangar → Recommended role fit, or Ship catalog → hull details → Recommended role fit. The Fitting workspace offers matching weapon families, specialist modules, compatible ammunition and drone flights based on current skills. Preview is read-only; no items are automatically bought or fitted. See `RELEASE-v03g-dev48.md` and `ROADMAP-CURRENT-v03g48.md`.
+
+# EvE-Idle v0.3G-dev47 — Hangar command deck
+
+Open Hangar: Fleet, Cargo & holds, Station stock and Quick fitting. The active ship and docking controls stay at the top. Board qualified local ships while docked; details are collapsed until requested. Deposit ordinary cargo, unload a resource hold, or unload both in one atomic operation. This does not move fitted modules, drones, mission custody or blueprints. Fit directly from station stock and remove modules to station without consuming cargo space; loaded weapons and capacity checks remain enforced. Withdraw max that fits uses the current cargo estimate; the server still validates the transfer. No automatic docking, boarding, sales or equipment changes.
+
+See `RELEASE-v03g-dev47.md` and `ROADMAP-CURRENT-v03g47.md`. Back up saves and artwork before upgrading. No save schema or market tier change.
+
+# EvE-Idle v0.3G-dev46 — Navy scouts and destroyers
+
+Dev46: with Tier 33 enabled, dock and select Market → Navy scouts and destroyers · Tier 34. Eight new ships, racial Frigate/Destroyer III. Run `Import-All-Art.cmd` from the extracted game folder while online; cached valid art is reused and new hull renders are requested automatically. See `RELEASE-v03g-dev46.md` and `ROADMAP-CURRENT-v03g46.md`. Preserve a pre-upgrade save.
+
+
+- Four named Tech I logistics frigates with working skill-scaled escort repairs and fitted support capacitor bonuses. Optional Tier 33.
+- Existing recommended logistics fits and training plans apply; clarified repair scope and drone bonus in hull information.
+- Preserved older tier catalog snapshots, recovery and copyright.
+
+# EvE-Idle v0.3G-dev44 — Racial EWAR hulls
+
+- Six named hulls with functional fitted EWAR bonuses, optional Tier 32, skill gates and manufacturing.
+- EWAR effect strength validation preserves already active effects while racial skill levels increase.
+- Ship information labels the actual EWAR type and shows the bonus.
+- Footer and ship training planner retained.
+
+# EvE-Idle v0.3G-dev43 — Copyright and ship training plans
+
+- Responsive in-flow bottom-right copyright with current local year; retain CCP attribution.
+- Ship-specific prerequisite planner, skillbook and queue indicators, training work estimate, and shortcuts to existing skill actions.
+- Correct stale header version from DEV32 to DEV43.
+- No engine/save schema or catalog changes. See release notes for verification limits.
+
+# EvE-Idle v0.3G-dev40 — Advanced Abyssal and named hull target
+
+Optional advanced Abyssal roles, environmental pressure and physical exit cache; 233 named-hull candidate roadmap and live class counts. Fixed obsolete UI note claiming drones unsupported. See RELEASE-v03g-dev40.md.
+
+# EvE-Idle v0.3G-dev39 — Abyssal formations and ammunition
+
+- New runs have persistent individual opponents, selectable targets and automatic next-target selection; gates require all targets defeated.
+- Physical fitted weapon magazine consumption, reusable crystals, cooldowns and reloads through the existing rack; conventional combat drones and exit recall.
+- Preserve already-active version-1 runs; strict target and deployed-drone state validation. Existing room HP and reward budgets unchanged; remaining-hostile damage scales with surviving formation.
+- T1–T6 Electrical completions tested using max-skilled Gila and four Heavy Missile Launchers; not ordinary-pilot difficulty qualification.
+
+# EvE-Idle v0.3G-dev38 — physical Abyssal filaments
+
+- 35 distinct tier/weather filament items; dedicated docked supplier, cargo custody, purchase and one-time consumption.
+- Entry no longer charges ISK separately. Existing active encounters remain compatible.
+- Cargo and wallet rejection checks, supplier UI, ownership counts and bulk purchase; unchanged market order books.
+- Updated development roadmap and release acceptance gates.
+
+# EvE-Idle v0.3G-dev37 — timed Abyssal foundation
+
+- Added T0–T6 paid-entry, five-weather, persistent three-room timed combat mode with manual gates.
+- Single exit settlement, physical Relic cache and explicit cargo-full escape, loss/timeout and restart validation.
+- Dedicated active Abyssal panel; local recovery and other operations blocked inside.
+- Seven targeted regression suites passed; see RELEASE-v03g-dev37.md for limits.
+
+# EvE-Idle v0.3G-dev36 — recovery planning and traffic QoL
+
+- Individual salvage now shares combat disengagement, patrol preservation, conventional drone recall and fresh-cycle semantics; repeated same-target requests preserve progress.
+- Recovery displays exact catalog-based loot volume, cargo shortfall, earliest expiry and five-minute warning, per-wreck expiry, nominal all-wreck salvage time and selected-wreck status.
+- Details sort by expiry, newest or commander priority; first/last page shortcuts and current-system kill history filter. Display sorting does not change authoritative recovery order.
+- NPC traffic filter separates local contacts/departures and expected arrivals; inspect a local contact to open its destination in the route planner without automatically traveling.
+- Regression and release scope in RELEASE-v03g-dev36.md.
+
+# EvE-Idle v0.3G-dev35 — recovery workflow
+
+- Separate Loot, Salvage and Kill history tabs inside Operations, collapsed details and 25-row paging with commander filtering.
+- Salvage progress, remaining wreck counts, Stop salvaging control and explicit capacity/completion messages.
+- Fresh salvage cycle on transition from combat or idle; repeated bulk salvage requests preserve progress. Clear stale selected wreck on cargo-full stop.
+- Physical loot and salvage, combat interruption, patrol preservation, drone recall, 500-wreck saturation, restart and duplicate-request checks; see release notes.
+
+# EvE-Idle v0.3G-dev34 — merchant regression and diagnostics
+
+- Corrected obsolete day-three seeded merchant test; verified actual NPC order settlement, cargo custody and save reload.
+- Shared full-cargo bid quotation for diagnostics and settlement; read-only destination bid coverage and indicative profit/loss in Market.
+- Legacy and natural merchant regressions pass. No changes to save schema, routing or persistence.
+
+# v0.3G-dev33 — specialist mining and transport hulls
+
+- Optional Tier 29 adds five functional hulls (Skiff, Mackinaw, Hulk, Viator, Occator), preserving Tier 28 books.
+- Skill-specific mining bonus helper, packaged market acquisition and manufacturing recipes, hull artwork mappings.
+- Existing EvE-Idle branding, 500 wrecks/system, 500 kill history, two-hour expiry, and routine save interval retained. See RELEASE-v03g-dev33.md.
+
+# EvE-Idle v0.3G-dev32
+
+- New offline logo, favicon, UI and launcher branding; original save and launcher compatibility retained.
+- Standard advanced EWAR agent mission escort support, including tactical modes; independent bounded volleys via the normal damage/reward path.
+- Read-only local traffic contact inspection, with no remote or combat locks.
+- See RELEASE-v03g-dev32.md for scope and testing.
+
+# v0.3G-dev31 (development checkpoint)
+
+- Optional persistent NPC vessel mode: separate miner cargo custody, delayed delivery, stable hauler IDs and scheduled empty returns. Existing convoy and merchant ledgers preserved.
+- Local NPC traffic and directional scan display miner contacts and loaded/returning haulers.
+- Targeted 42-day vessel simulation, conservation and reload checks, legacy regression and GUI tests.
+- Recovery settings and save interval unchanged.
+
+# v0.3G-dev26 (development checkpoint)
+
+- Fixed bulk loot and salvage not disengaging active ordinary/local patrol combat; verified actual cargo, preserved patrol health, conventional drone recall, overflow, restart and duplicate safety. Hostile mission rooms retain protection; individual loot still available under existing rules.
+- Authoritative bulk recovery eligibility in Operations, visible combat controls, explanatory text.
+- Expanded location-aware merchant search to 96 rotating goods plus local ore; direct best NPC quote selection matches price/time/priority ordering without per-candidate sorting. Legacy 32-item window preserved.
+- New engine, GUI and HTTP tests and updated profiles. Catalog and single artwork installer unchanged.
+
+# v0.3G-dev25 (development checkpoint)
+
+- Added Piekura, Erenta and Sotrentaira with sparse markets, map coordinates, faction patrols and historical graph exclusion.
+- Optional version-two NPC merchant navigation: persistent identity/location, local purchasing, adjacent scheduled empty relocation and location updates after cargo settlement; no new funding or custody changes.
+- New Market UI navigation control and travel dashboard. Single artwork installer retained; catalog unchanged.
+- Added engine, GUI and HTTP tests, retained legacy geography assertions and updated verification profiles.
+
+# v0.3G-dev24 (development checkpoint)
+
+- Optional Market Tier 28 adds six functional custom shield/armor repair drones, 583 market goods, 50 drone types and 463 recipes.
+- Local escort repair cycles respect deployment, skills, selected surviving ally, repair capacity and compatible hull bonuses. No new combat DPS or player capacitor costs.
+- Repair support market category and drone bay/Operations output display. Unified artwork launcher retained unchanged.
+- Dedicated engine, VM, real HTTP restart, inherited logistics, art and catalog tests; no full inherited regression or platform certification claimed.
+
+# v0.3G-dev23 (development checkpoint)
+
+- Unified artwork launcher and endpoint/cache validation; three Tech II logistics modules, optional Tier 27.
+
+# v0.3G-dev22 (development checkpoint)
+
+- Opt-in NPC merchant with independent capital, actual NPC ask/bid execution, profit/loss, persistent timed custody and bounded history.
+- Market merchant dashboard and accounting, adverse-price, invalid-save, GUI and real HTTP restart tests.
+- No catalog expansion or additional routine disk writes.
+
+# v0.3G-dev21 (development checkpoint)
+
+- Optional persistent NPC convoy cargo custody with bounded manifests and scheduled delivery.
+- Market convoy dashboard and validated cargo conservation, reload, VM and HTTP regression tests.
+- No catalog expansion or new routine writes.
+
+# v0.3G-dev20 (development checkpoint)
+
+- Optional NPC ore extraction and adjacent-market reserve transfers, bounded to scheduled active/nearby/background market updates. 40 retained activity events plus cumulative counts. No invented trade history, additional timers or player asset use.
+- Optional synchronized gate following for surviving local escorts, with persistent damage/losses, no relocation charge for followed jumps, and automatic support reset on arrival. Manual relocation retained.
+- Market activity panel, fleet follow controls, dedicated engine, VM and HTTP regression coverage. No catalog expansion.
+
+# v0.3G-dev19 (development checkpoint)
+
+- Optional regional market simulation with daily/three-day/seven-day cadence and daily player-order protection.
+- Deferred quotes withheld until refresh; actual arrival refresh, escrow expiry and save/restart verified.
+- Market simulation summary and confirmation, no additional timers or persistence writes.
+- 9-suite dev19 and 27-suite GUI profiles passed; catalog unchanged; full inherited regression remains outstanding.
+
+# v0.3G-dev18 (development checkpoint)
+
+- Optional Tier 26 adds four specialized logistics cruisers and recipes, preserving earlier books.
+- Paid escort relocation, per-layer support bonuses and fitting recommendations.
+- Three additional known-space systems, historical mission/bridge pools preserved.
+- Extended engine, GUI and HTTP checks; see handover for verification limits.
+
+# v0.3G-dev17 (development checkpoint)
+
+- Optional Tier 25: three custom high-slot support modules, three production recipes, and a single paid system-local two-member escort roster.
+- Persistent ally shield, armor, hull and capacitor; capacitor-limited attacks, bounded incoming damage diversion, no resurrection, no ally loot or insurance.
+- Selected allied target and automatic capacitor-limited shield repair, armor repair and capacitor transfer during known-space faction patrols. Existing Logistics Ship gains +10% amount and −5% cost per Advanced Hulls level.
+- Operations escort status and confirmation controls, logistics trait display and dedicated Fleet support market directory group. Previous market books, sequential and simultaneous Sleeper patrols preserved.
+- Real gameplay, HTTP restart and VM UI checks; no new dependencies or CI/CD.
+
+# v0.3G-dev16 (development checkpoint)
+
+- Optional simultaneous C1–C6 Sleeper patrols, fleet repair, capacitor warfare, independent target selection, persistent damage and physical wrecks.
+- Patrol panel near kills and wrecks, fleet-aware scan/combat-probe and gas ambush integration.
+
+# v0.3G-dev15 (development checkpoint)
+
+- Atomic bounded market baskets, explicit quote/confirmation, existing tax and custody authority, duplicate request receipts.
+- Inventory bulk sale and marketable selection, complete single stack sale, buy missing manufacturing materials and fitting-design equipment.
+- Local wreck display filters; existing Loot All and Salvage All retain full eligible scope.
+- One-shot tactical selection by support role, weakest remaining health or nearest completed lock; no automatic firing.
+- New engine, GUI logic and HTTP tests; no new dependencies or content tier.
+
+# v0.3G-dev14 — Economy and quality of life
+
+- Atomic bulk delivery of local ready industry jobs with HTTP receipt protection.
+- Missing-material cash estimates, top-of-page quotes, and market deep links, including uninitialized sparse books.
+- Regional current/deferred liquidity summary.
+- Share daily production/demand selection pools across full markets.
+- Tier 24 tactical mission NPC logistics triage; preserve legacy behavior.
+- Engine, VM GUI, HTTP and inherited regression evidence.
+
+# v0.3G-dev13 — Universe and stealth
+
+- Three new station-bearing systems and selected corroborated reciprocal gates; preserve previous mission and wormhole graph authority.
+- Astero and Stratios gain modeled scan/analyzer bonuses and cloak-assisted resolved data/relic transit, forced arrival decloak and recalibration.
+- Cache immutable exploration route trees with defensive copies, verify equivalence to former routing.
+- Ship catalog reference guards, scan/covert GUI and explicit schematic map nodes.
+- Added engine, UI VM and local HTTP verification; prior Tier 24 retained.
+
+# v0.3G-dev12 — Sentry drones and faction commander loot
+
+- Optional Tier 24 adds eight custom sentry drones, eight manufacturing recipes and 12% rare commander equipment drops from five supported NPC factions.
+- Sentry tactical operation uses fixed relative positions in the existing radial combat model; no full 3D positional combat claim.
+- Existing Loot All, salvage, kill history, save and market accounting retained.
+- Added dedicated local engine, GUI VM, HTTP and packaged regression profile; corrected historical catalog count checks.
+- Reviewed and reconciled historical roadmaps; see ROADMAP-CURRENT-v03g12.md.
+
+# v0.3G-dev11 — Faction specialization and market optimization
+
+- Optional Tier 23 adds six named faction hulls, 21 custom faction weapons, 13 custom precision charges, eight specialization rigs and 48 production recipes.
+- New hulls have dual racial skill gates, weapon contribution and tracking, capacitor-cost or missile-velocity modifiers; velocity applied to tactical missile flights.
+- Preserve all legacy market tiers and order books; optimize local snapshot aggregation and player-order enumeration without changing matching rules.
+- Market compares new variants with their in-game base equipment, showing live NPC asks where available. Recommended hull fits remain editable.
+- Custom equipment excluded from official artwork lookup. No new runtime dependencies or persistence timers.
+
+# v0.3G-dev10 — Pirate faction hulls and specialized missile equipment
+
+- Optional Tier 22: 52 new market goods, eight pirate hulls, 20 modules, 12 Tech II drones, 12 new missile charges and 52 recipes.
+- Dual-race hull skills, drone damage and resistance traits, projectile damage and falloff traits; ammo subtype custody and tactical firing for rockets, heavy assault missiles and torpedoes.
+- Region-dependent bounded NPC industry and demand rotation; legacy market tiers unchanged.
+- Pirate faction search, drone-aware recommended fits, new launcher and ammunition categories and artwork lookup mappings.
+- Preserved normal buffered save behavior, Operations layout, Loot All, Salvage All and kill history. No new runtime dependencies.
+
+# v0.3G-dev9 — Tech II equipment and combat recovery
+
+- Preserved the relocated wreck panel and Loot All; added cycle-based Salvage All, bounded persistent kill history and base-value loot appraisal.
+- Added 8 specialized hulls, 21 Tech II weapons, 12 faction charges, 41 market goods and 41 manufacturing recipes in optional market Tier 21.
+- Added hull-matched editable budget combat fits and corrected size/hardpoint validation for all weapon families in fitting suggestions.
+- Reserved existing daily NPC production and demand attempts for advanced equipment. No additional runtime dependencies or persistence timers.
+- Added regression profiles and artwork lookup mappings. See release notes for verification limits.
+
+# v0.3G-dev8 — Operations and weapons
+
+- Moved kills/wrecks up in Operations; added idempotent cargo-safe local Loot All.
+- Added 21 weapons, 22 ammo types, four Navy battleships and 47 manufacturing recipes; optional market Tier 20.
+- Added hull-aware weapon suggestions and bounded ammunition production/demand.
+- Corrected legacy catalog assertions and Navy tactical targeting estimates.
+
+# v0.3G-dev7 — Navy equipment and economy
+
+- Market tier 19 preserves legacy books; finite item-specific stock, advanced-component production within existing NPC budget.
+- Eight Navy hulls with family-specific and secondary bonuses; 16 fitting modules, 12 racial drones and 12 ship components.
+- 48 new station recipes, Navy hangar filters and bonus details.
+- New engine, VM GUI and HTTP verification; see release notes for limitations.
+
+# v0.3G-dev6 — market expansion checkpoint
+
+- Added optional market tier 18 (48 goods, 14 station recipes, named salvage and custom wormhole processing).
+- Added executable order depth and regional hauling margin/route planning. Optimized local book lookup. Fixed legacy named salvage drone persistence.
+- Full regression: 819 PASS lines; two obsolete artwork-count assertions corrected and both suites retested successfully. See release notes for all limitations.
+
+# v0.3G-dev5 — partial development checkpoint
+
+- Added four community-data-checked known-space systems and five selected stargate links; existing wormhole pairing pool preserved.
+- Custom fitted cloak, persistent active state, ten-second sensor recalibration, passive directional scanning and server-side action guards; optional market tier 17 preserves existing orders.
+- Optional shared mining resource hold for gas harvesting; legacy cargo mode retained.
+- Inventory multiselect, batch transfer with atomic validation, cloak and gas destination controls.
+- New engine and GUI tests, dev5 verifier profile and catalog audit. No new game runtime dependencies or CI/CD.
+- Full stealth, simultaneous Sleeper fleets, further geography, gas reactions, tiered simulation, market charts and live Windows/browser verification remain outstanding.
+
+# v0.3G-dev4 — partial development checkpoint
+
+- Opt-in expanded J-space network: known-space statics, J-space statics and independently regenerating wandering links; persistent per-edge scans, mass and polarization.
+- Three-wave Sleeper patrols with repair and hunter roles, persistent retreat/re-entry and actual J-space combat probes.
+- Delayed gas pocket ambush, timed extraction interruption, guard clearance and safe remaining-resource custody.
+- Multi-signature UI and shared-node chain map, functional docked fitting drag/drop, weapon state HUD, wave progress and gas warnings.
+- Bounded immutable signature metadata cache; updated verifier profiles and Windows menu. Legacy modes, save buffering, art and offline launch preserved.
+- New engine, VM GUI, real HTTP and six-class topology tests; further geography, advanced fleets/cloaking, gas processing, background simulation and browser/Windows validation outstanding.
+
+# v0.3G-dev3 — partial development checkpoint
+
+- Six opt-in custom stationless class systems; deterministic single static exit, class-specific mass, shared traversal, legacy bridge compatibility.
+- Finite scanned gas pockets, timed harvesting, physical cargo, custom market tier 16, class-scaled Sleeper patrols, zero bounty and physical data/salvage.
+- Four defense HUD gauges, gas panel, stationless GUI restrictions and route guidance. No new official assets or IDs.
+- New engine, GUI VM and HTTP regression profile; Windows, real browser, deeper wormhole topology and Sleeper AI remain outstanding.
+
+# v0.3G-dev2 — partial development checkpoint
+
+- Added bounded persistent temporary-bridge bookmarks, validated historical endpoints and duplicate-command safety.
+- Added a selectable discovered bridge schematic and bounded universe-map zoom/pan/reset.
+- Added 35 custom faction templates for 6–10/10 ratings, opt-in deterministic expanded ratings and three-stage expeditions; existing encounters and old saves retained.
+- Added browser-local scaling, navigation width, operations log height and reset controls.
+- Added engine, GUI VM and HTTP restart tests; retained optional browser harness and existing artwork workflow.
+- Full J-space, Sleepers, gas, new verified system geography and Windows/browser verification remain outstanding.
+
+# v0.3G-dev1 — partial development checkpoint
+
+- Verified v0.3F.1 baseline. Added optional custom temporary known-space wormhole bridges, probe resolution, mass, lifetime, polarization and restart-safe travel.
+- Added searchable workspace switcher, scanner cone preview, selected form draft preservation, live telemetry during edits and bridge controls.
+- Added engine, HTTP and VM GUI tests. Live browser and Windows verification outstanding; no full J-space, Sleepers, gas or expanded DED release claim.
+
+# v0.3F.1 — Regional geography and granular markets (partial)
+
+- Ten additional connected systems, 25 links, legacy compatibility retained; mission location snapshots pinned to prior graph.
+- Individual commodity activation, read-only regional comparison, deferred NPC reserve rotation for remote individual books without player orders.
+- Five-gate hauling, actual local procurement in sparse markets, encoded migration and forced-termination verification.
+- See RELEASE-v03f1.md for scope and limitations.
+
+# v0.3E.5 — Advanced industrial automation (partial)
+
+- Up to eight persistent production plans; atomic opt-in finite market procurement and spending restrictions.
+- Bounded recurring planetary processors and functional Robotics P3 chain.
+- Kryos and Epithal typed cargo, physical hauling, tier 15 (21 new books).
+- Responsive plan and procurement controls, recovery and migration verification. See RELEASE-v03e5.md.
+
+# v0.3E.4 — Planetary industry and industrial logistics (partial)
+
+- Three offline planet types and complete Mechanical Parts, Coolant and Consumer Electronics production chains.
+- Five physical facility types, bounded programs, production links and same-system customs transfers.
+- Bestower, Badger, Wreathe and Miasmos; four racial Hauler skills and two planetary skillbooks.
+- Persistent bounded inter-system hauling with physical cargo custody and mining arbitration; tier 14 market expansion.
+- New responsive planetary and hauling panels, migration, recovery and connected industrial gameplay tests. See RELEASE-v03e4.md.
+
+# v0.3E.3 — Mining fleet and autonomous local operations (partial)
+
+- Procurer, Retriever, Covetor; individual laser, shield and mining hold traits; three physical skillbooks.
+- Market tier 13, 42 new books; existing Strip Miner alias and fitting restrictions.
+- Opt-in persistent local mining plan with finite resource selection, drones, return/dock/unload, trip and duration limits, pause/resume.
+- Modern mining control panel and ORE training plan; inherited design system retained.
+- Actual gameplay, recovery, migration and responsive verification. See RELEASE-v03e3.md.
+
+# v0.3E.2 — modern GUI foundation (partial)
+
+- Unified palette and spacing tokens, labelled icon rail, responsive shell, redesigned dashboard, fitting layout and class progression tree.
+- All inherited engine functionality preserved; browser fixture tests and new GUI regression profile.
+- Archived three superseded historical evidence files; retained all inherited tests.
+
+# v0.3E.1 (partial)
+
+Two new Tech II invention chains, five science skillbooks, four datacores, Symmetry Decryptor, two intermediate components, bounded station-local production automation, market tier 12, shared batched ESI name resolver, and conservative historical cleanup. See RELEASE-v03e1.md.
+
+# v0.3E (partial)
+
+Safe package cleanup; seven new skillbooks, multi-copy research quotes, one invention/Tech II production chain, five station refining/compression chains, market tier 11, industry GUI and recovery tests. See RELEASE-v03e.md.
+
+# v0.3D.6 (partial)
+
+12 hulls, seven skills/books, six medium turrets and six charges, shared family/size and secondary trait calculations, tier 10, local SDE JSONL ZIP import, new verification. See RELEASE-v03d6.md.
+
+# Capsuleer Offline v0.3D.5 — advanced exploration (partial)
+
+See [RELEASE-v03d5.md](RELEASE-v03d5.md) for rated complexes, expeditions, finite ore pockets, combat probes, tier 9, verification and rollback. Back up data and artwork, extract separately, run `Verify-Game.cmd full` before using a real save. Earlier sections are historical.
+
+# v0.3D.4 (partial)
+- Sixteen named combat frigates/cruisers, four cruiser skills and physical books, racial weapon/drone traits and four resistance traits.
+- Tier 8 adds 161 books, preserving 1,057; 19 new manufacturing recipes.
+- Three functional scanning arrays; directional scanning controls and modeled 2D local object geometry, with hidden signature protection.
+- New engine, HTTP rollback/replay and stress tests; no CI/CD. See RELEASE-v03d4.md.
+
+# v0.3D.3 (partial)
+- Eight playable named racial destroyers with different effective offline attributes, hardpoints, and weapon/drone bonus scaling; four new racial skills and station-owned physical skillbooks.
+- Market tier 7 adds 84 books across seven systems without altering the prior 973; eight new manufacturing recipes.
+- Persistent module fitting templates, atomic application from local owned stock, and GUI controls. Existing skills and saves preserved.
+- New engine, GUI markup, HTTP forced termination and stress verification; see RELEASE-v03d3.md. No CI/CD.
+
+# v0.3D.2 (partial)
+- New dashboard and grouped responsive navigation; ship browser and four-hull comparison; read-only training plans.
+- Hangar/inventory filters and grid/list controls; market category tree and local favorites; reusable item information dialog; fitting artwork.
+- Local presentation preferences, unchanged markup caching, GUI verification profile and browser fixture evidence. No gameplay catalog expansion or save schema changes.
+
+# v0.3D.1 (partial)
+- Four racial exploration frigates and nine functional/prerequisite skills; detailed skill queue estimates.
+- Categorized market and opt-in market version 6; 546 official artwork descriptors and item fallbacks.
+- Unified reference-only data/artwork importer and verification profiles. See RELEASE-v03d1.md.
+
+# v0.3D (partial)
+- Optional physical probe scanning, spread/pinpoint, range/position, timed scan and warp, two persistent data/relic signatures per system epoch, bookmarks, route list and original hacking boards.
+- Visible combat anomalies in seven systems via existing faction encounters; no extra mission ISK/LP.
+- Four physical equipment items, three modules, four manufacturing recipes, optional v5 market (945 books), skill effects and fitting estimates.
+- 517 unified artwork descriptors; new exploration filter and JSON report; live ESI DNS failure recorded. New UI and HTTP recovery tests. Legacy behavior preserved; DED, escalation and resource sites deferred.
+
+# v0.3C.9 (partial)
+- Unified official artwork importer and local cache, 505 mappings, check/refresh/category modes, offline fallback, on-demand HTTP delivery.
+- Safe whole-magazine reload cancellation and launched missiles persist on lock loss.
+- Optional market v4: seven items, 917 books, four named salvage materials, three functional independent combat drone support modules and recipes.
+- Optional finite-resource mining risk with persistent patrol, security policy and timed drone recall.
+- Defensive advanced-market auto-sell guard; prior nested invalid settings were already rejected (not a confirmed exploit).
+- Added regression, recovery and diagnostics. No claim of full C.9 completion.
+
+# v0.3C.8 — faction combat and patrols
+
+- Seven centralized profiles; 35 new opt-in faction encounters, typed damage, differentiated resistances, range, movement, EWAR and firing cadence.
+- Optional persistent one-NPC patrol per system, security limits, rare commanders, cooldowns.
+- Seeded faction loot, fixed finite generic salvage pools, provenance checks, UI intelligence and wreck labels. Existing markets and legacy encounters unchanged.
+- New tests, partial recovery matrix, performance and endurance evidence.
+
+# v0.3C.7.1 — finite resources and independent resource drones
+
+- Optional daily finite asteroid stocks, laser extraction, physical mining/salvage payloads, timed travel/return, concurrent extraction and storage reservations.
+- Local abandoned combat drone recovery; actual drone-specific NPC application and bounded targeting.
+- Optional nonmarket wallet journal; resource UI and travel-adjusted output estimates. Existing catalogs and advanced market book staging retained.
+- Targeted actual process-restart tests and resource stress. Specialized EWAR/logistics/sentry types remain deferred.
+
+# v0.3C.6.1 — ammo-enabled tactical and packaged hull candidate
+
+- Persistent ship/slot cooldowns, physical magazine reservations, timed and auto reload, reusable standard crystals, groups, delayed missile impacts.
+- Eleven ammunition definitions, four disruption/enhancement modules, five packaged hull aliases, 15 new recipes. Existing 148 mission templates, 60 skills, 30 hulls and 12 drone types unchanged.
+- Optional expanded local market with 700 books, safe assembly/repackaging, new-policy conservative insurance basis and bounded market-only journal.
+- Functional ammo/group/reload controls, fitting application estimates, artwork mappings and recovery tests. No universal conversion of legacy encounters, no full 2D/NPC cycles/remote market.
+
+# v0.3C.6 — opt-in tactical combat partial candidate
+
+- Timed multi-target locking, ECM/damp integration, scalar range and movement, turret and instant missile application, individual weapon cooldowns.
+- Existing EWAR contracts opt in; all inherited definitions unchanged. Market chart and recent executed cash-flow/escrow summary.
+- Targeted engine, forced HTTP restart and VM UI tests. Physical ammunition/reloads, full weapon disruption and hull/blueprint order books remain open.
+
+# v0.3C.5.1 — advanced local market and timed EWAR candidate
+
+- Opt-in finite station commodity order books, player escrow/reservations, NPC matching, dynamic daily supply, bounded transaction history and actual recipe-based NPC production.
+- Authoritative price quotes, local order management, skill-adjusted taxes/fees, industrial replacement-cost estimates and market art importer.
+- Per-slot EWAR timing, single/repeat activation, persisted cadence and cleanup; unchanged inherited catalogs, save schema 6 and 60-second buffering.
+- Added real process-kill and regression coverage. Partial candidate; see current limitations. No CI/CD.
+
+# v0.3C.5 — advanced EWAR candidate
+
+Added deterministic five-second EWAR cycles, sensor countermeasures, capacitor warfare, charge-backed booster, warp tackle and scrambler effects, range damping, five opt-in missions, module art and fitting profiles. No changes to inherited catalog definitions. Partial implementation; see current limitations.
+
+# v0.3C.4.2 — final encounter stabilization candidate
+- Correct legacy stale claim/abandon authority and reconnect guards; retain unchanged nav/content markup.
+- Harden PNG checksums and ship metadata download limits; preserve skill art, detailed hangar and fitting recommendations.
+- Add actual process-kill/receipt tests and repeated fitted L4 sequential missions; both wave outcomes verified. No new templates, schema or balance changes.
+
+# v0.3C.4.1 — partial stabilization checkpoint
+- Explicit gate credential choices with persisted authorization and revalidation; graph explores alternative consumption and protected cargo budgets.
+- Sequential optional waves, terminal timestamps and cancellation; additional bounded gate predicates; one Level 4 revision.
+- Catalog-backed atomic physical reward bundles, frontend choice/reward controls and targeted HTTP restart tests.
+- Single-pass fitting bonus aggregation; unchanged schema 6 and routine persistence. See verification and performance reports. No CI/CD.
+
+# v0.3C.4 — generalized encounter partial checkpoint
+- Five new opt-in revisions, 142 total mission templates; inherited definitions unchanged.
+- Bounded conditions, state-graph exploration, reusable and alternative credentials, multiple required delivery items, hidden optional rooms, optional cargo and ISK/LP/Scrap/time bonuses.
+- Independent room-local reinforcement schedules, including source-triggered unsuppressible wave; validated phase/deadline/custody state. Fourth-room wreck validation fixed.
+- Remove full-state copying for non-active ship-stat calculations; reuse current-room spec map and live effects scan during combat. Preserve existing formulas, one mutation authority and 60-second routine save interval.
+- New engine, HTTP, UI VM, representative balance and 150-contract stress tests; updated diagnostics. See new reports and remaining limitations. No CI/CD.
+
+# v0.3C.3 — partial objective checkpoint
+- Five opt-in Level 1–5 revisions; dual protected keys, manual timed and cancellable compound forward gate, physical intelligence delivery and single optional ISK bonus.
+- Access towers and commanders, multiple generator links and active-wave protection, retained room wreck authority.
+- New custody and condition validation, explicit delivery readiness UI, engine/HTTP/VM tests and representative fitting balance. All old templates preserved; no schema or buffer change.
+
+# v0.3C.2 — partial checkpoint
+- Added opt-in `complex-1-1-v3`: bounded branch/return graph, mandatory versus optional rooms, real shield generator and platform, suppressible reinforcement, state/UI and receipt-safe restart tests.
+- Added template and persisted visit-path validation, immutable NPC defense cache, targeted synthetic NPC stress harness and paired benchmark.
+- Preserved original 131 template definitions and schema 6, no workers or routine write changes. No generalized physical objective cargo or multi-key system; see known issues. No CI/CD.
+
+# v0.3C.1 — Partial stabilization checkpoint 1
+- New opt-in keyed Level 1 patrol revision; physical ship custody, capacity, restricted hull, explicit timed activation and one-time consumption; protected source cache and explicit mission failure on key-carrier destruction.
+- Reject malformed EWAR slot command suffixes, start of EWAR in cleared rooms, inactive targets, inconsistent entry/wave/kill timestamps and inconsistent active-mission wreck source/room/time.
+- Retain complex revision in mission history. Static per-room spec lookup index; existing combat math and scheduler untouched. Existing v1 definitions unchanged.
+- Key/gate UI with reason, status and countdown; new engine, forced-restart HTTP and VM tests. No new modules, skills, factions, recipes, LP offers or worker threads. Partial candidate; no v0.3D work. See current reports.
+
+# v0.3C — Multi-room encounter development candidate
+- Add separate opt-in multi-room security offers, 30 versioned templates and 30 commander names; preserve existing 100 templates and all 32 LP offers.
+- Add persistent simultaneous NPCs, layered HP/capacitor, clear/timed/HP-threshold reinforcement waves, source-bound forward/return gates, supply depots and room-specific wreck recovery.
+- Add simplified range, movement, logistics repair, NPC web/disruption/neutralization and four player modules with real combat effects and four recipes.
+- Add combat target overview, room navigation, module controls, HP indicators and gate state; preserve local artwork fallback.
+- Add regression, HTTP/restart, VM markup and synthetic playthrough verification; correct soak fixture station/deployment assumptions. No new worker threads or save timers. Full spec remains partially open; see KNOWN-ISSUES.md.
+
+# v0.3A agent foundation development candidate
+- Add stable 35-agent catalog, local dock and standing gates, configurable offer lifetime, mission lifetime, free-decline interval, cooldown, standing requirements/rates and LP rate.
+- Preserve legacy direct contracts; one pending agent offer or active contract at a time. Explicit offer IDs and agent claim/abandon mission IDs. Existing physical objective authority, security pocket/wrecks and cargo rules reused.
+- Add Social, Connections and Diplomacy; expand the training/prerequisite count to 60 and test all three effects.
+- Add separate standing and corporation LP balances and bounded histories; settle with existing mission completion/penalty paths and buffered atomic receipt persistence.
+- Add offline agent directory, search, local eligibility, briefing, progress, transaction histories and initials artwork fallback. No full dialogue tree or agent portraits.
+- Add tests and benchmarks. See actual reports; Windows and long endurance gates remain open.
+
+# v0.2.5 consolidated release candidate
+- Validate insurance tier type and explicit transaction ID; reject malformed automatic selling setting.
+- Settle zero and epsilon industry boundaries in one pass; no stalled catch-up or repeated job scan.
+- Validate backup gameplay state and receipt structure before rotating it into the older recovery slot.
+- Exploration fractional skill yield uses the existing RNG draw, preserving untrained behavior and deterministic replay; trained yield balance changes intentionally.
+- Poll state while an input/select is focused without replacing its DOM; reconnect on network failure. Update version label and save-interval footer.
+- Test all 54 active skill effects/gates, 57 training entries, 200 catalog entries, expanded economics, seven release-gate groups and inherited tests. Add controlled benchmark and stricter soak health assertion.
+- Windows, interactive browser, artwork, real power loss and extended endurance remain open. No CI/CD.
+
+# v0.2.5E checkpoint
+- Local save directory lock and validated offline restore with bounded pre-restore slot.
+- Persistent transaction receipts (2048), canonical request matching, restart deduplication; retain buffered durability semantics.
+- Three insurance tiers with legacy coverage retained; minimum commodity spread.
+- Settings telemetry and backup inspection; compact save commits and cached catalog response.
+- Six new engine/storage groups, four new HTTP groups, one VM UI group. Updated inherited request-ID restart test to assert conflict rather than reuse an ID.
+
+# v0.2.5D checkpoint
+- Bounded terminal mission and queued-job histories; retired encounter recovery, loot locality, expiry and no security respawn/reward bypass.
+- Two salvage modules, independently balanced tier-specific mineral loot and base salvage, partial salvage custody, legacy behavior retained for Raider.
+- Read-only manufacturing quote with same terms as installation, reserved materials and progress UI; discard exhausted copies only when unreserved, local and station-held; carrier selection and 50-row blueprint pagination.
+- Inherited verification plus 15 new engine groups, 2 HTTP scenarios and targeted VM markup/pagination checks. No CI/CD; Windows and visual browser checks outstanding.
+
+# v0.2.5C checkpoint
+- Advanced fitting slot dashboard, read-only hull/module/drone design and comparison, defense/CPU/grid/bay/bandwidth meters and detailed damage/EHP estimates.
+- Deterministic four-channel outgoing damage and NPC resistance profiles; beginner Raider balance and schema 6 retained. Existing stacking remains additive, capped at 85% layer resistance. No claim of exact retail formulas.
+- Deploy eligible command, drone health UI, local credential recovery and explicit uncertain-action handling without automatic replay.
+- Reused defense calculations and bypassed empty module/drone work in hot paths. All inherited and new engine, catalog, persistence, HTTP, VM and ownership tests passed on Linux Node 22.16.0; benchmarks and short soak included.
+- Windows Node 26, actual browser layout, artwork downloads and long endurance remain pending. Interprocess lock deferred.
+
+# v0.2.5B checkpoint
+- Cooperative chronological iterator with bounded event batches, immutable published state during catch-up, startup/runtime progress, HTTP 503 command gating and safe interruption.
+- Reduced redundant job/achievement polling in simulation; non-overlapping client requests; modern catch-up dashboard.
+- Five engine groups, one UI VM smoke and five HTTP integration assertions added; 365-day HTTP benchmark and evidence included.
+- Schema 6, routine save buffering and existing ship art importer retained. Single process only, Windows and full browser verification pending.
+
+# v0.2.5A checkpoint
+- Replaced final-timestamp catch-up with chronological event boundaries, continuous passive recharge, exact skill/industry/travel/expiry ordering and threshold achievements.
+- Preserved schema 6, all catalog keys, 5-second operation cadence, existing custody and save-store behavior.
+- Added 10 chronology/catalog groups, UI render smoke and mocked artwork import/HTTP tests.
+- Modern flight-control UI and optional locally cached official artwork. Actual image downloads and visual browser testing blocked here; no real art included. See SHIP-ART.md.
+- Long synchronous catch-up remains a blocker; see PERFORMANCE-REPORT-v025a.md.
+
+# v0.2.4 checkpoint
+- Schema 6: dedicated security pockets, persistent individual NPC damage, bounded individually identified wrecks and blueprint cargo custody.
+- Added individual loot/targeted salvage, two-hour expiry, capacity and locality checks; removed automatic Scrap loot on kills.
+- Added physical blueprint cargo, locked-job movement rejection, carrier loss, station installation restrictions.
+- Added market-linked refining fee and exact backend quote; extended fitting estimates and clone-only replace/compare API.
+- Added checksummed saves, validated/fsynced temporary writes, manual recovery utility and forced-termination tests.
+- Added HTTP input field/content-type/property validation, static asset caching, health counters and startup offline summary. Added new UI controls and session refresh after rejected stale token.
+- Catalog size frozen: 57 skills, 30 hulls, 40 modules, 12 drones, 57 recipes, 25 achievements.
+- Previous releases and original tests preserved in archive history. Adapted schema assertions and changed security/wreck test expectations intentionally.
+- Full chronological scheduler, exhaustive bonus/economy proof and Windows interactive verification remain outstanding.
+
+## v0.3B — Advanced mission catalog and LP stores
+- 100 original mission templates, 20 per level, five specializations; deterministic rotation, locked snapshots and optional bonus.
+- Dual-ore extraction, cargo checkpoints and variable volume, remote surveys/recovery, assigned security wreck objectives; four faction combat/loot profiles.
+- 32 local corporate LP offers, quote validation, physical item/hull/blueprint custody, stale sequence rejection and bounded persistent redemption history.
+- UI mission detail, progress and LP filters/quotes; existing gameplay and schema 6 retained, no extra routine writes or dependencies.
+- New engine, 100-template playthrough, HTTP forced-restart and VM markup checks; see raw logs and reports. Public Windows/browser/endurance gates remain pending.
+
+## v0.3C.4.1 UI refresh
+- Combined prior PNG/JPEG ship artwork fix with optional official skill icon importer and local fallback art.
+- Redesigned skill overview and dependency explorer, detailed hull panels, skill-aware fit suggestions and rounded separated navigation.
+- Added 60-entry mocked skill artwork and 180-fit validation tests; no save or combat changes.
+
+
+## v0.3C.7
+Independent opt-in drone custody, timed scalar motion, seeded typed combat, group commands, layered damage, timed recall, loss on forced exit, cargo transfers, fitting estimates and recommendations. Market v3 covers 29 paid hulls; 24 new hull recipes, 24 representative market icons. Explicit single-book transaction staging with full validation. Preserve all inherited definitions.
+
+## v0.3G-dev29
+- Daily navigated merchant neighborhood processing and bounded multi-hop route discovery; local read-only NPC traffic records.
+- Escort repair fallback when selected layer is full; no new save schema.
+- Preserve compact recovery and 500/500/2h retention. See RELEASE-v03g-dev29.md.
+
+## v0.3G-dev30
+- Local escort squads assist standard non-tactical v1 agent security combat with real damage, diversion, and existing repair cycles.
+- Directional scan integrates existing scheduled merchant/convoy records at their current or departure system. Market distinguishes scheduled departures from expected arrivals.
+- All 500/500/2h recovery settings and dev29 merchant behavior retained. No new timers, save schema, runtime dependencies or catalog tier. See RELEASE-v03g-dev30.md.
+
+## v0.3G-dev41
+- Optional Tier 30: eleven standard racial battleships and Noctis; 105/233 named target.
+- Central hull trait and tactical attribute lookup fixes; actual variable-yield salvage bonus.
+- Selected local regression and clean player packaging. See release notes.
+
+## v0.3G-dev42
+- Four racial battleship skills, qualified old-hull compatibility, descriptive missing-skill feedback and pilot qualification in hull details.
+- Three ECM specialist hulls (Griffin, Blackbird, Scorpion) through optional Tier 31; actual fitted ECM strength and appropriate range/capacitor traits.
+- 137 hull entries, 108/233 named candidates, 109 skills, 603 regional market goods and 483 recipes. No change to wreck retention or save interval.
+- Selected local tests passed; see release notes and separate evidence.

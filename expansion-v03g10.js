@@ -1,0 +1,25 @@
+'use strict';
+// Role-inspired offline balance; no retail Dogma, LP or invention parity claimed.
+const B=require('./expansion-v03g7'),N=require('./expansion-v03g8');
+const hulls={},modules={},drones={},droneTypes={},items={},recipes={},ammo={},weaponSpecs={},tactical={},profiles={},weaponSkill={};
+const rows=[
+ ['Worm','Caldari Navy Hookbill','Gallente','Guristas','drone','shield'],['Gila','Caracal Navy Issue','Gallente','Guristas','drone','shield'],['Rattlesnake','Raven Navy Issue','Gallente','Guristas','drone','shield'],
+ ['Dramiel','Republic Fleet Firetail','Gallente','Angel Cartel','projectile','falloff'],['Cynabal','Stabber Fleet Issue','Gallente','Angel Cartel','projectile','falloff'],['Machariel','Tempest Fleet Issue','Gallente','Angel Cartel','projectile','falloff'],
+ ['Astero','Federation Navy Comet','Amarr','Sisters of EVE','drone','armor'],['Stratios','Vexor Navy Issue','Amarr','Sisters of EVE','drone','armor']];
+for(const [name,base,other,pirate,family,secondary] of rows){
+ const b=B.hulls[base]||N.hulls[base],size={Frigate:'small',Cruiser:'medium',Battleship:'large'}[b.shipClass],skill=b.combatBonus.skill,otherSkill=other+' '+(size==='large'?'Cruiser':b.shipClass),price=b.price*4;
+ const h=hulls[name]={...structuredClone(b),price,insurance:Math.floor(price*.6),navy:false,pirate,requires:{...b.requires,[otherSkill]:3},shield:Math.round(b.shield*1.15),armor:Math.round(b.armor*1.15),hull:Math.round(b.hull*1.1),cpu:Math.round(b.cpu*1.1),grid:Math.round(b.grid*1.1),combatBonus:{skill,family,perLevel:family==='drone'?.15:.10,...(family==='drone'?{}:{size})},referenceStatus:'Role-inspired custom offline balance; not retail Dogma or covert warp parity.'};
+ if(pirate==='Sisters of EVE')h.explorationBonus={skill:'Gallente '+b.shipClass,scanPerLevel:.075,virus:5};
+ delete h.referenceSource;delete h.weaponAttributeBonus;delete h.repairBonus;h.hp=h.shield+h.armor+h.hull;
+ if(family==='drone'){h.bandwidth={small:10,medium:20,large:50}[size];h.droneBay=h.bandwidth*3;h.combatBonus.perLevel=.25;}
+ if(secondary==='falloff')h.weaponAttributeBonus={skill:otherSkill,attribute:'falloff',perLevel:.08,reduce:false};else h.resistanceBonus={skill:otherSkill,layer:secondary,perLevel:.04};
+ const x=B.items[base]||N.items[base];items[name]={...x,price};items['Packaged '+name]={...x,hull:undefined,price,packagedHull:name,marketDepth:2,tradeProfile:pirate.toLowerCase().replaceAll(' ','-')+'-ships'};delete items['Packaged '+name].hull;
+ recipes[name]={['Packaged '+base]:1,'Offline Sleeper Composite':size==='small'?2:size==='medium'?5:12,Salvage:size==='small'?5:15};
+}
+for(const [name,m] of Object.entries(B.modules)){if(!/^(Small|Medium|Large) (Shield Extender|Cap Battery) I$|^\d+mm Steel Plates I$|^Multispectrum (Energized Membrane|Shield Hardener) I$|^Drone Damage Amplifier I$|^\d+MN Afterburner I$/.test(name))continue;const k=name.replace(/ I$/,' II'),price=B.items[name].price*3;modules[k]=[m[0],Math.ceil(m[1]*1.12),Math.ceil(m[2]*1.12),Object.fromEntries(Object.entries(m[3]).map(([a,v])=>[a,Math.max(3,v)])),m[4],m[5]*1.18];if(!Object.keys(modules[k][3]).length)modules[k][3]={'CPU Management':3};items[k]={...B.items[name],price,technology:2,marketDepth:12};recipes[k]={[name]:1,'Superconductors':2,Salvage:2};}
+for(const [name,d] of Object.entries(B.drones)){const k=name.replace(/ I$/,' II'),price=d.price*3;drones[k]={...d,price,hp:Math.ceil(d.hp*1.15),dps:d.dps*1.2,requires:{Drones:5,'Drone Interfacing':3}};droneTypes[k]=B.droneTypes[name];items[k]={...B.items[name],price,technology:2,marketDepth:18};recipes[k]={[name]:1,'Miniature Electronics':2,Salvage:1};}
+for(const [type,size,base,range,radius,ev,cycle] of [['Rocket','small','Light Missile Launcher I',12,35,210,1],['Heavy Assault Missile','medium','Heavy Missile Launcher I',22,100,150,2],['Torpedo','large','Cruise Missile Launcher I',35,450,65,3]]){
+ for(const tier of [1,2]){const k=type+' Launcher '+(tier===1?'I':'II'),b=N.modules[base],price=N.items[base].price*(tier===1?1:3);modules[k]=['high',Math.ceil(b[1]*(tier===1?1:1.12)),Math.ceil(b[2]*(tier===1?1:1.12)),{Missiles:tier===1?2:4,...(size==='large'?{Battleships:tier===1?1:3}:{})},'dps',b[5]*(tier===1?1.08:1.3)];items[k]={...N.items[base],price,technology:tier,marketDepth:10};recipes[k]=tier===1?{Tritanium:Math.ceil(price/20),Pyerite:Math.ceil(price/180),Mexallon:Math.ceil(price/500)}:{[type+' Launcher I']:1,'Graviton Reactor Unit':2,Salvage:2};weaponSpecs[k]={...N.weaponSpecs[base],subtype:type};tactical[k]={kind:'missile',range,radius,explosionVelocity:ev,exponent:.7,cycle,cap:0};profiles[k]=[0,0,1,0];}
+ for(const [prefix,p] of [['Mjolnir',[1,0,0,0]],['Inferno',[0,1,0,0]],['Scourge',[0,0,1,0]],['Nova',[0,0,0,1]]]){const k=prefix+' '+type,n={small:1,medium:2,large:3}[size],price=15*n;ammo[k]={family:'missile',size,subtype:type,range:1,damage:1,profile:p,price,vol:.01*n};items[k]={price,vol:.01*n,tradeProfile:`missile-${size}-ammo`,marketDepth:400,offlineBlueprint:true};recipes[k]={Tritanium:n};}
+}
+module.exports={hulls,modules,drones,droneTypes,items,recipes,ammo,weaponSpecs,tactical,profiles,weaponSkill};

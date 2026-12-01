@@ -1,0 +1,16 @@
+'use strict';
+// Independent offline balance, not retail NPC statistics. Order: EM, thermal, kinetic, explosive.
+const TYPES=['em','thermal','kinetic','explosive'];
+const WEAPONS=Object.freeze({...require('./expansion-v03d6').profiles,...require('./expansion-v03g8').profiles,...require('./expansion-v03g9').profiles,...require('./expansion-v03g10').profiles,...require('./expansion-v03g11').profiles,'Pulse Laser II':[.6,.4,0,0],'Energy Turret':[.6,.4,0,0],'Hybrid Turret':[0,.4,.6,0],'Projectile Turret':[0,0,.4,.6],'Compact Projectile Turret':[0,0,.4,.6],'Missile Launcher':[0,0,1,0],'Heavy Missile Launcher':[0,0,1,0]});
+const DRONE_TYPES=Object.freeze({...require('./expansion-v03g12').droneTypes,...require('./expansion-v03g7').droneTypes,...require('./expansion-v03g10').droneTypes,'Light Combat Drone I':'thermal','Light Combat Drone II':'thermal','Medium Combat Drone I':'kinetic','Medium Combat Drone II':'kinetic','Heavy Combat Drone I':'explosive','Heavy Combat Drone II':'explosive','Armored Combat Drone':'em'});
+const NEUTRAL=Object.freeze([0,0,0,0]);
+const NPC=Object.freeze({'Raider':NEUTRAL,'Pirate frigate':[.1,.05,.15,.05],'Pirate destroyer':[.2,.1,.15,.05],'Pirate cruiser':[.25,.2,.1,.15],'Elite cruiser':[.3,.25,.2,.15],'Outlaw battleship':[.35,.25,.3,.2]});
+// Profiles intentionally independent of retail statistics; tier-one raiders remain neutral.
+const FACTIONS=Object.freeze({'Guristas-inspired raiders':{damage:'kinetic',resist:[.03,.08,.12,.02]},'Serpentis-inspired smugglers':{damage:'thermal',resist:[.02,.12,.08,.03]},'Angel-inspired corsairs':{damage:'explosive',resist:[.03,.02,.08,.12]},'Sansha-inspired cultists':{damage:'em',resist:[.12,.08,.02,.03]}});
+const FACTION_RESIST=Object.fromEntries(Object.entries(FACTIONS).map(([f,p])=>[f,Object.fromEntries(Object.entries(NPC).map(([name,r])=>[name,name==='Raider'?NEUTRAL:Object.freeze(r.map((n,i)=>Math.min(.8,n+p.resist[i])))]))]));
+function npcResist(enemy){const name=enemy.hullClass||enemy.name;return enemy.faction&&Object.hasOwn(FACTION_RESIST,enemy.faction)&&Object.hasOwn(FACTION_RESIST[enemy.faction],name)?FACTION_RESIST[enemy.faction][name]:Object.hasOwn(NPC,name)?NPC[name]:NEUTRAL;}
+function weaponProfile(modules,disabled,raw,specs){const weights=[0,0,1,0];for(let i=0;i<modules.length;i++){const k=modules[i],p=WEAPONS[k];if(!p||disabled?.has(i))continue;for(let j=0;j<4;j++)weights[j]+=p[j]*specs[k][5];}const sum=weights[0]+weights[1]+weights[2]+weights[3];return weights.map(w=>raw*w/sum);}
+function droneProfile(list,raw,specs){const weights=[0,0,0,0];let sum=0;for(const d of list){if(!d.deployed||!specs[d.type].dps)continue;const n=specs[d.type].dps;weights[TYPES.indexOf(DRONE_TYPES[d.type])]+=n;sum+=n;}return sum?weights.map(w=>raw*w/sum):weights;}
+function afterResist(profile,resist){return profile[0]*(1-resist[0])+profile[1]*(1-resist[1])+profile[2]*(1-resist[2])+profile[3]*(1-resist[3]);}
+function outgoing(raw,droneRaw,modules,disabled,list,moduleSpecs,droneSpecs,enemy){const resist=npcResist(enemy);if(resist===NEUTRAL)return raw+droneRaw;return afterResist(weaponProfile(modules,disabled,raw,moduleSpecs),resist)+(droneRaw?afterResist(droneProfile(list,droneRaw,droneSpecs),resist):0);}
+module.exports={FACTIONS,TYPES,WEAPONS,DRONE_TYPES,NPC,npcResist,weaponProfile,droneProfile,afterResist,outgoing};

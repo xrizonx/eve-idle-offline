@@ -1,7 +1,0 @@
-# EvE-Idle v0.3G-dev106 — Corporation foundations and independent mining
-
-- Register a single offline corporation at a high-security station for 25,000 ISK; player is CEO. Hire up to eight NPC members at 10,000 ISK each from corporation treasury; assign miner or reserve roles. Only CEO controls assets and membership.
-- Headquarters treasury transfers, shared commodity hangar (64 stacks, up to 1 million units per stack), safe dissolution after assets withdrawn and members dismissed.
-- Enable finite resource operations, assign a miner and dispatch a paid sortie (1,000 ISK, 60 simulation seconds, up to 250 local ore units). One active sortie; no automatic recurrence. Actual finite local deposit decreases by delivered amount, including when player is elsewhere. Cancellation loses committed fee; no ore awarded. Corporate goods are separate from personal inventory; transfers do not establish known acquisition cost. No independent ship-flight physics or combat AI is modeled.
-- Corporation workspace with existing animated progress and status styles, existing scheduler and 60-second routine saves. No new background timers or dependencies. New bounded persisted corporation state. No intentional market price or catalogue changes.
-- V1 tracker: 12/20 baseline gates implemented (60%), 5 partial, 3 open. Corporation baseline implemented; advanced industry remains partial pending integrated qualification. Next: sovereignty, living universe, economic provenance and release testing. No full Windows qualification or legacy migration claim.

@@ -1,3 +1,8 @@
+## v0.3G-dev118
+- Consolidated versioned release documents into stable current files; archived superseded checklists, roadmaps, market audits, qualification reports, tracker snapshots and obsolete artwork patch instructions.
+- Replaced the accumulated README with a current entry point. Preserved historical notes, gameplay sources, artwork mappings, optional importers, recovery tools and copyright link.
+- Updated build identity and regenerated the package integrity manifest. No gameplay, economy, save format or routine persistence changes. Final Windows and distribution qualification remain pending.
+
 ## v0.3G-dev117
 - Linked Level 3 Solutions in the copyright footer; preserved dynamic year and CCP attribution.
 - Validate telemetry clock agreement at individual sample intervals.

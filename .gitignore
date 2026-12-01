@@ -16,3 +16,17 @@ quick-test*/
 .env.*
 *.zip
 *.zip.sha256
+
+# Local generated diagnostics and reference downloads
+/art-diagnostics-*/
+/reference-data/
+/artwork-import.log
+/art-coverage.json
+/*-art-coverage.json
+/quick-dev*/
+/release-health*.jsonl
+/preflight-dev*.json
+/public/ship-art/manifest.json
+/public/module-art/manifest.json
+/public/skill-art/manifest.json
+/public/market-art/manifest.json

@@ -1,4 +1,4 @@
-# EvE-Idle — fresh-pilot release guide (dev117)
+# EvE-Idle — fresh-pilot release guide (dev118)
 
 ## Install and launch on Windows
 
@@ -48,7 +48,7 @@ This collects roughly 24 hours of read-only health samples at one-minute interva
 
 ## Release scope
 
-Dev104 is a development candidate, not v1.0. Consult `V1-RELEASE-TRACKER.md` and `LIVE-TEST-dev104.md`. The remaining features and qualification gates have not been silently removed. Unofficial fan project; artwork rights remain with their respective owners. Distribution rights and third-party notices must be reviewed before public release.
+Dev118 is a development candidate, not v1.0. Consult `V1-RELEASE-TRACKER.md` and `LIVE-TEST.md`. The remaining features and qualification gates have not been silently removed. Unofficial fan project; artwork rights remain with their respective owners. Distribution rights and third-party notices must be reviewed before public release.
 
 ## Territorial control
 Create and fund a corporation at its high-security headquarters. Fly a suitable combat ship to an eligible low/null-security station; open Corporation → Territorial command. Start a campaign, defeat three ordinary local pirates, dock and claim before the timer expires. Return and defend during the hostile-pressure window or relinquish control. No claim grants ISK or restricts station access.
@@ -57,6 +57,6 @@ Create and fund a corporation at its high-security headquarters. Fly a suitable 
 Dock idle, open Universe and enable regional events. Enable NPC market simulation/activity and optional belt threats separately to experience their effects. High-security and wormhole systems are not affected. Event timing uses simulation time.
 
 
-## Dev114 release qualification
+## Current release qualification
 
-Before running, verify the ZIP checksum and `node Release-Integrity.js`. Import artwork and start the game normally. Then use `node Release-Qualify.js --out-dir release-evidence-dev117` in a separate PowerShell window for the optional 24-hour health run and consolidated reports. It never overwrites an existing evidence directory; add `--port` if needed. See `LIVE-TEST-dev117.md`. The runner includes the isolated `Release-Recovery.js` filesystem self-test; it does not open your pilot saves. Automated checks are not release approval.
+Before running, verify the ZIP checksum and `node Release-Integrity.js`. Import artwork and start the game normally. Then use `node Release-Qualify.js --out-dir release-evidence-dev118` in a separate PowerShell window for the optional 24-hour health run and consolidated reports. It never overwrites an existing evidence directory; add `--port` if needed. See `LIVE-TEST.md`. The runner includes the isolated `Release-Recovery.js` filesystem self-test; it does not open your pilot saves. Automated checks are not release approval.

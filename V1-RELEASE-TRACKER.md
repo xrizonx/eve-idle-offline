@@ -1,4 +1,4 @@
-# EvE-Idle — v1.0 release tracker (dev117 update; dev99 baseline retained)
+# EvE-Idle — v1.0 release tracker (dev118 update; dev99 baseline retained)
 
 Proposed scope: a complete, stable Windows-native single-player offline EVE-inspired game, not retail EVE parity or a public multiplayer server. The existing roadmap through v0.4 is retained; v0.4 is an integrated milestone, not v1.0. This tracker is a proposed definition of done introduced at dev99 and should be updated with evidence each release. It is not a schedule or an estimate of labor remaining.
 
@@ -117,3 +117,7 @@ Current dev113: 49 selected suites / 110 PASS statements, 134 syntax checks, 12 
 ## Dev117 change record
 
 18 implemented, 2 partial, 0 open (90% by equal gate count). Linked Level 3 Solutions copyright name to the requested Facebook URL with isolated new-tab navigation, no referrer, visible keyboard focus and original CCP attribution retained. Strengthened per-interval telemetry clock agreement; targeted synthetic checks reject transient clock anomalies even when endpoints match. No gate promoted. Actual current-build Windows, artwork, visual, endurance and distribution-rights acceptance remain required.
+
+## Dev118 change record
+
+Documentation and package cleanup only. All historical evidence is preserved in prior archives and Git history. No gate status changes; 18/20 implemented, two partial.

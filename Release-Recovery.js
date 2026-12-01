@@ -16,7 +16,7 @@ function run(){
   test('reopened restored save can persist',()=>{const restored=G.migrate(S.decode(fs.readFileSync(file,'utf8')));restored.isk+=5;S.persist(file,restored);assert.equal(G.migrate(S.decode(fs.readFileSync(file,'utf8'))).isk,original+6);});
  }catch(e){if(!checks.length||checks.at(-1).passed)checks.push({name:'isolated setup',passed:false,error:String(e.code||e.name)});}
  finally{try{if(unlock)unlock();if(dir)fs.rmSync(dir,{recursive:true,force:true});}catch(e){checks.push({name:'isolated cleanup',passed:false,error:String(e.code||e.name)});}}
- return {build:'0.3G-dev117',platform:process.platform,node:process.version,ok:checks.length===7&&checks.every(x=>x.passed),checks,scope:'Synthetic pilot in a newly created temporary directory beside the application. Does not test live-server shutdown, power loss, or actual pilot data.'};
+ return {build:'0.3G-dev118',platform:process.platform,node:process.version,ok:checks.length===7&&checks.every(x=>x.passed),checks,scope:'Synthetic pilot in a newly created temporary directory beside the application. Does not test live-server shutdown, power loss, or actual pilot data.'};
 }
 if(require.main===module){const report=run();console.log(JSON.stringify(report,null,2));process.exitCode=report.ok?0:1;}
 module.exports={run};

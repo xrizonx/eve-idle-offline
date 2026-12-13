@@ -1,3 +1,6 @@
+## v0.3G-dev171
+Research I unlocks limited-run blueprint copying. Station copies retain material and time efficiency, allow parallel manufacturing, and spend runs only on completed delivery.
+
 ## v0.3G-dev170
 Opt into NPC quotes when placing limit orders. Better prices execute first and players win ties. Vendor fills consume shared quotas, honor taxes and refund price improvements within the order transaction.
 

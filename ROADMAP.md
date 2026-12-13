@@ -1,4 +1,9 @@
-# EvE-Idle v0.3G-dev170 — release roadmap
+# EvE-Idle v0.3G-dev171 — release roadmap
+
+## dev171
+Dock and open **Industry**. Train Research I, select an owned original and choose **Copy original**. Each job produces one station-local copy with 1–100 runs and the original’s material and time efficiency. Cancelling an unfinished copy job refunds the fee. Deliver the job to add the copy to **Station blueprint copies**.
+
+Manufacturing from a copy occupies its own slot. The original can run in parallel if a slot is available. Delivery consumes the chosen runs. Cancellation releases the copy and materials. The last run removes the exhausted copy.
 
 ## dev167–170
 - **Drones** lets an undocked pilot send the active mining wing to a rock before starting a separate ship cycle. Travel plus extraction takes 20, 40 or 50 seconds. Check the flight and collect the ore before moving. Other pilots can deplete the rock before collection.
@@ -12,7 +17,7 @@ The Station circuit links all five agent specializations. The shared game suppor
 | Area | Remaining parity work |
 | --- | --- |
 | Resources | Individual drone payloads within a wing, advanced gas sites and depletion rules |
-| Industry | Blueprint copies and invention |
+| Industry | Invention and transfer of blueprint copies |
 | Missions | Additional mission variants, multi-stop freight, time bonuses and decline penalties |
 | Economy | Persistent NPC orders, regional depth and receipt retention |
 | Fleets | Fleet combat and cooperative hauling |

@@ -69,6 +69,33 @@ pass('queued manufacture reserves inputs, persists dates and rejects stale start
  for(const job of [third,first])act('cancel-job',{job});
  for(const [key,n] of Object.entries(before.reserved))assert.equal(stock(key),n*4);
 });
+pass('copy research, refunds, parallel use and last-run delivery',()=>{
+ const quote=()=>act('copy-quote',{asset,quantity:2});
+ assert.equal(quote().reason,'Train Research I');
+ db.exec("INSERT INTO world_pilot_skills VALUES('p','Research',2),('p','Mass Production',1)");
+ fund('ISK',50000000);
+ const q=quote(),make=()=>act('install-copy',{asset,quantity:2,quote:q.quote}).industryResult.id;
+ assert.equal(q.duration,216000);
+ assert.throws(()=>act('install-copy',{asset,quantity:3,quote:q.quote}));
+ const cancel=make();assert.equal(view().wallet,50000000-q.fee);
+ act('cancel-job',{job:cancel});assert.equal(view().wallet,50000000);
+ const copy=make();ready(copy);act('deliver-job',{job:copy});reopen();
+ const library=()=>view().flight.industry.copies;
+ assert.equal(library()[0].me,5);assert.equal(library()[0].te,1);
+ const spec={asset,quantity:1,copy},terms=()=>act('industry-quote',spec);
+ assert.throws(()=>act('industry-quote',spec,'q'));
+ assert.throws(()=>act('industry-quote',{...spec,quantity:3}));
+ for(const [key,n] of Object.entries(terms().reserved))fund(key,n*4);
+ const original=install(asset,1);
+ assert.equal(terms().starts,0);
+ const use=()=>act('install-job',{...spec,quote:terms().quote}).industryResult.id;
+ const first=use();assert.throws(terms);
+ act('cancel-job',{job:first});assert.equal(library()[0].runs,2);
+ const next=use();ready(next);act('deliver-job',{job:next});assert.equal(library()[0].runs,1);
+ const last=use();ready(last);const args={job:last,requestId:'last-copy-delivery-01'};
+ act('deliver-job',args);assert(act('deliver-job',args).replayed);assert.equal(library().length,0);
+ assert.throws(terms);act('cancel-job',{job:original});
+});
 pass('reopen preserves researched originals, manufactured hull and integrity',()=>{reopen();assert.equal(offer(asset).me,5);assert.equal(offer(asset).te,1);assert.equal(view('q').flight.ships.length,2);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});
 console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

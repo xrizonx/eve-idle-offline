@@ -1,3 +1,6 @@
+## v0.3G-dev167
+Launch an independent mining wing and mine with the ship in parallel. Flights use distance, skills, drone modules and industrial hull traits. Separate flights reserve hold capacity and debit shared ore only on collection.
+
 ## v0.3G-dev166
 The Station circuit guides shared pilots through five agent specialties with station routes and persistent ordered claim progress. Existing qualifying claims count without duplicate payments.
 

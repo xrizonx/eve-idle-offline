@@ -70,6 +70,23 @@ function open(db){
  function refineQuote(id,asset,quantity){const f=row.get(id);if(!f||!f.docked||f.arrival_at)throw Error('Dock to refine station ore');if(typeof asset!=='string'||!Object.hasOwn(REFINE,asset)||!['Ore','Ice'].includes(MARKET_DIRECTORY[asset]?.path?.[1])||!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000)throw Error('Invalid refining ore or quantity');const level=fitting.levels(id).Refining||0,outputs=Object.fromEntries(Object.entries(REFINE[asset]).map(([k,n])=>[k,Math.floor(n*quantity*(10+level)/10)]));const value=Object.entries(outputs).reduce((v,[k,n])=>v+n*ITEMS[k].price,0),fee=Math.max(0,value-quantity*ITEMS[asset].price)+Math.ceil(value*3/100);const stock=balances.get(id,asset,f.system)?.amount||0,wallet=balances.get(id,'ISK','global')?.amount||0;const quote={station:f.system,asset,quantity,outputs,fee,level};return {...quote,stock,wallet,affordable:stock>=quantity&&wallet>=fee,quote:crypto.createHash('sha256').update(JSON.stringify(quote)).digest('hex')};}
  function refine(f,a){const q=refineQuote(f.pilot,a.asset,a.quantity);if(a.quote!==q.quote)throw Error('Refining quote changed; refresh');if(!q.affordable)throw Error('Insufficient station ore or ISK');for(const [k,n] of Object.entries(q.outputs)){if((balances.get(f.pilot,k,f.system)?.amount||0)+n>MAX_AMOUNT)throw Error('Station stock limit reached');}put.run(f.pilot,q.asset,f.system,q.stock-q.quantity);put.run(f.pilot,'ISK','global',q.wallet-q.fee);for(const [k,n] of Object.entries(q.outputs))put.run(f.pilot,k,f.system,(balances.get(f.pilot,k,f.system)?.amount||0)+n);return {asset:q.asset,quantity:q.quantity,outputs:q.outputs,fee:q.fee};}
  function act(p,a){const f=row.get(p.id);if(!f)throw Error('Shared ship not found');const action=a.action;
+  const wing=resources.flight(f.ship);
+  if(action==='collect-wing'||action==='abort-wing'){
+   if(!wing||a.ship!==f.ship||a.flight!==wing.id)throw Error('Refresh the active drone flight');
+   const collect=action==='collect-wing';
+   if(collect&&wing.readyAt>Date.now())throw Error('Drones still in flight');
+   const quantity=collect?resources.extract(f.system,wing.quantity,wing.target):0;
+   if(quantity)add(f,SYSTEMS[f.system].ore,quantity);
+   resources.finish(f.ship);return {quantity,ore:SYSTEMS[f.system].ore};
+  }
+  if(wing)throw Error('Collect or recall the mining wing first');
+  if(action==='launch-wing'){
+   if(a.ship!==f.ship||p.cycle_ready)throw Error('Choose the current idle ship');
+   const amount=resources.drones(f,false).yield;
+   if(!amount)throw Error('Assign active mining drones first');
+   const plan=planCycle(p,amount,a.target);
+   return {wing:resources.launch(f,plan.target,plan.planned)};
+  }
   if(p.cycle_ready)throw Error('Claim or cancel mining before moving or changing cargo');
   if(f.arrival_at&&action!=='arrive')throw Error('Complete travel before other flight actions');
   if(combat.active(f)&&!['fire-patrol','retreat-patrol','load-ammo'].includes(action))combat.guard(f);
@@ -103,7 +120,7 @@ function open(db){
   }
   else throw Error('Unknown flight action');return state(p.id,false);
  }
- function miningPlan(id){const f=row.get(id),bonus=fitting.miningBonus(f);const droneYield=resources.drones(f,false).yield;return {...bonus,droneYield,quantity:Math.floor(100*(1+bonus.equipment+bonus.skills)*bonus.factor+1e-9)+droneYield};}
+ function miningPlan(id){const f=row.get(id),bonus=fitting.miningBonus(f);const drones=resources.drones(f,false),droneYield=drones.flight?0:drones.yield;return {...bonus,droneYield,quantity:Math.floor(100*(1+bonus.equipment+bonus.skills)*bonus.factor+1e-9)+droneYield};}
  function checkMining(p,quantity){const f=row.get(p.id);combat.guard(f);exploration.guard(f);if(f.docked||f.arrival_at)throw Error('Undock and finish travel before mining');const ore=SYSTEMS[f.system].ore,h=holdFor(f,ore);if(used(f,h)+BigInt(quantity)*BigInt(volume(ore))>BigInt(limits(f)[h]))throw Error('Not enough ship hold capacity');}
  function mine(p,quantity){checkMining(p,quantity);const f=row.get(p.id),ore=SYSTEMS[f.system].ore,actual=resources.extract(f.system,quantity,p.cycle_target);return {ore,hold:holdFor(f,ore),quantity:actual,...(actual?{hold:add(f,ore,actual)}:{})};}
  function planCycle(p,quantity,target){
@@ -113,7 +130,7 @@ function open(db){
   const rock=b.asteroids.find(r=>target==null?r.remaining>0:r.id===target);
   if(!rock?.remaining)throw Error('Select an asteroid with ore remaining');
   const planned=Math.min(quantity,rock.remaining);
-  checkMining(p,planned);
+  checkMining(p,planned+(resources.flight(f.ship)?.quantity||0));
   return {planned,target:rock.id};
  }
  function industryQuote(id,asset,quantity){return industry.quote(row.get(id),asset,quantity);}

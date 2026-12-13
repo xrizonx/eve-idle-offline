@@ -6,9 +6,21 @@ const {SYSTEMS,ITEMS,SHIPS}=require('./game');
 const offers=Object.values(require('./lp-store').offers);
 const factions=require('./npc-factions');
 const TTL=24*3600000, COOLDOWN=60000, MAX=1000000000000000;
-const catalog=Object.values(AGENTS).filter(a=>SYSTEMS[a.system]?.station&&((a.specialization==='security'&&factions.patrolFaction[a.system])||(a.specialization==='mining'&&SYSTEMS[a.system].ore))).map(a=>({...a,target:BASE[a.specialization][0]*a.level,reward:BASE[a.specialization][1]*a.level,asset:a.specialization==='mining'?SYSTEMS[a.system].ore:null,lp:25*a.level}));
+const catalog=Object.values(AGENTS).filter(a=>SYSTEMS[a.system]?.station&&(a.specialization==='exploration'||(['security','salvage'].includes(a.specialization)&&factions.patrolFaction[a.system])||(a.specialization==='mining'&&SYSTEMS[a.system].ore))).map(a=>({...a,target:BASE[a.specialization][0]*a.level,reward:BASE[a.specialization][1]*a.level,asset:a.specialization==='mining'?SYSTEMS[a.system].ore:null,lp:25*a.level}));
 function open(db,treasury,fitting){
- db.exec(`CREATE TABLE IF NOT EXISTS world_agent_missions(id TEXT PRIMARY KEY,pilot TEXT NOT NULL REFERENCES world_flight_pilots(pilot),agent TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('security','mining')),system TEXT NOT NULL,asset TEXT,target INTEGER NOT NULL CHECK(target>0),progress INTEGER NOT NULL DEFAULT 0 CHECK(progress>=0 AND progress<=target),reward INTEGER NOT NULL CHECK(reward>0),lp INTEGER NOT NULL CHECK(lp>0),status TEXT NOT NULL CHECK(status IN ('offered','active','claimed','declined','abandoned','expired')),expires INTEGER NOT NULL,ended_at INTEGER NOT NULL DEFAULT 0);
+ const schema='CREATE TABLE IF NOT EXISTS world_agent_missions(id TEXT PRIMARY KEY,pilot TEXT NOT NULL REFERENCES world_flight_pilots(pilot),agent TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN (\'security\',\'mining\',\'exploration\',\'salvage\')),system TEXT NOT NULL,asset TEXT,target INTEGER NOT NULL CHECK(target>0),progress INTEGER NOT NULL DEFAULT 0 CHECK(progress>=0 AND progress<=target),reward INTEGER NOT NULL CHECK(reward>0),lp INTEGER NOT NULL CHECK(lp>0),status TEXT NOT NULL CHECK(status IN (\'offered\',\'active\',\'claimed\',\'declined\',\'abandoned\',\'expired\')),expires INTEGER NOT NULL,ended_at INTEGER NOT NULL DEFAULT 0);';
+ const prior=db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='world_agent_missions'").get();
+ if(prior&&!prior.sql.includes("'exploration'")){
+  db.exec('SAVEPOINT upgrade_missions');
+  try{
+   db.exec('ALTER TABLE world_agent_missions RENAME TO world_legacy_missions');
+   db.exec(schema);
+   db.exec('INSERT INTO world_agent_missions SELECT * FROM world_legacy_missions');
+   db.exec('DROP TABLE world_legacy_missions');
+   db.exec('RELEASE upgrade_missions');
+  }catch(error){db.exec('ROLLBACK TO upgrade_missions; RELEASE upgrade_missions');throw error;}
+ }
+ db.exec(`${schema}
  CREATE UNIQUE INDEX IF NOT EXISTS world_agent_one_current ON world_agent_missions(pilot) WHERE status IN ('offered','active');
  CREATE INDEX IF NOT EXISTS world_agent_history ON world_agent_missions(pilot,ended_at);
  CREATE TABLE IF NOT EXISTS world_agent_progress(pilot TEXT NOT NULL REFERENCES world_flight_pilots(pilot),agent TEXT NOT NULL,completed INTEGER NOT NULL CHECK(completed>=0),standing_bp INTEGER NOT NULL CHECK(standing_bp BETWEEN 0 AND 1000),PRIMARY KEY(pilot,agent));
@@ -79,7 +91,7 @@ function open(db,treasury,fitting){
   return {asset:o.asset,kind:o.kind,quantity:o.qty};
  }
  function state(f){const now=Date.now(),r=current.get(f.pilot),rep=reputation(f);return {store:store(f,rep),agents:directory(f,rep),current:r?{...r,expired:r.expires<=now,available:r.asset?balance.get(f.pilot,r.asset,r.system)?.amount||0:0}:null,history:db.prepare("SELECT id,agent,kind,status,reward,ended_at FROM world_agent_missions WHERE pilot=? AND status NOT IN ('offered','active') ORDER BY ended_at DESC,rowid DESC LIMIT 20").all(f.pilot),standings:db.prepare('SELECT agent,completed,standing_bp FROM world_agent_progress WHERE pilot=?').all(f.pilot),lp:db.prepare('SELECT corporation,amount FROM world_agent_lp WHERE pilot=?').all(f.pilot)};}
- function victory(f){const r=current.get(f.pilot);if(r?.status==='active'&&r.kind==='security'&&r.system===f.system&&r.expires>Date.now()&&r.progress<r.target)db.prepare('UPDATE world_agent_missions SET progress=progress+1 WHERE id=?').run(r.id);}
+ function victory(f,kind='security'){const r=current.get(f.pilot);if(r?.status==='active'&&r.kind===kind&&r.system===f.system&&r.expires>Date.now()&&r.progress<r.target)db.prepare('UPDATE world_agent_missions SET progress=progress+1 WHERE id=?').run(r.id);}
  function act(f,a){if(a.action==='redeem-loyalty')return redeem(f,a);const now=Date.now();let r=current.get(f.pilot);if(a.action==='request-mission'){
   const agent=directory(f).find(x=>x.id===a.agent);if(!agent)throw Error('Unsupported agent');if(!agent.eligible)throw Error('Insufficient standing');local(f,agent.system);
   if(r&&r.expires<=now){status.run('expired',now,r.id);r=null;}if(r)throw Error('Resolve current mission first');
@@ -93,7 +105,7 @@ function open(db,treasury,fitting){
  if(a.action==='decline-mission'&&r.status==='offered'){status.run('declined',now,r.id);return {status:'declined'};}
  if(a.action==='abandon-mission'&&r.status==='active'){status.run('abandoned',now,r.id);return {status:'abandoned'};}
  if(a.action!=='claim-mission'||r.status!=='active')throw Error('Invalid mission action');
- if(r.kind==='security'){if(r.progress!==r.target)throw Error('Patrol objective incomplete');}else{const n=balance.get(f.pilot,r.asset,r.system)?.amount||0;if(n<r.target)throw Error('Insufficient procurement stock');put.run(f.pilot,r.asset,r.system,n-r.target);}
+ if(r.kind!=='mining'){if(r.progress!==r.target)throw Error('Mission objective incomplete');}else{const n=balance.get(f.pilot,r.asset,r.system)?.amount||0;if(n<r.target)throw Error('Insufficient procurement stock');put.run(f.pilot,r.asset,r.system,n-r.target);}
  const tax=treasury.sale(f.pilot,r.reward,'mission-tax');money(f.pilot,r.reward-(tax?.amount||0));if(tax)money(tax.to,tax.amount);
  const agent=AGENTS[r.agent];db.prepare('INSERT INTO world_agent_lp VALUES(?,?,?) ON CONFLICT(pilot,corporation) DO UPDATE SET amount=amount+excluded.amount').run(f.pilot,agent.corporation,r.lp);
  db.prepare('INSERT INTO world_agent_progress VALUES(?,?,1,10) ON CONFLICT(pilot,agent) DO UPDATE SET completed=completed+1').run(f.pilot,r.agent);

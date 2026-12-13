@@ -73,11 +73,15 @@ function open(db){
   if(p.cycle_ready)throw Error('Claim or cancel mining before moving or changing cargo');
   if(f.arrival_at&&action!=='arrive')throw Error('Complete travel before other flight actions');
   if(combat.active(f)&&!['fire-patrol','retreat-patrol','load-ammo'].includes(action))combat.guard(f);
-  if(['hack-exploration','start-exploration','claim-exploration','cancel-exploration'].includes(action))return {explorationResult:exploration.act(f,a)};
+  if(['hack-exploration','start-exploration','claim-exploration','cancel-exploration'].includes(action)){
+   const explorationResult=exploration.act(f,a);
+   if(action==='claim-exploration'&&a.kind!=='ice'&&explorationResult.quantity>0)missions.victory(f,'exploration');
+   return {explorationResult};
+  }
   exploration.guard(f);
   if(['redeem-loyalty','request-mission','accept-mission','decline-mission','abandon-mission','claim-mission','expire-mission'].includes(action))return {missionResult:missions.act(f,a)};
   if(['start-patrol','start-risk-patrol','fire-patrol','retreat-patrol','repair-ship'].includes(action)){const result=combat.act(f,a);return {...state(p.id,false),combatResult:result};}
-  if(action==='loot-wreck'){const result=wrecks.loot(f,a);return {...state(p.id,false),loot:result};}
+  if(action==='loot-wreck'){const result=wrecks.loot(f,a);if(result.recovered)missions.victory(f,'salvage');return {...state(p.id,false),loot:result};}
   if(action==='undock'){if(!f.docked)throw Error('Already undocked');db.prepare('UPDATE world_flight_pilots SET docked=0 WHERE pilot=?').run(p.id);}
   else if(action==='dock'){if(f.docked||!SYSTEMS[f.system].station)throw Error('Cannot dock');db.prepare('UPDATE world_flight_pilots SET docked=1 WHERE pilot=?').run(p.id);}
   else if(action==='jump'){if(f.docked||typeof a.system!=='string'||!SYSTEMS[f.system].links.includes(a.system)||!Object.hasOwn(SYSTEMS,a.system)||!SYSTEMS[a.system].station)throw Error('Undock and choose a connected station system');db.prepare('UPDATE world_flight_pilots SET destination=?,arrival_at=? WHERE pilot=?').run(a.system,Date.now()+travelMs(f),p.id);}

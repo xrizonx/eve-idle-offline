@@ -1,3 +1,6 @@
+## v0.3G-dev164
+Exploration agents count successful data and relic claims. Salvage agents count fully recovered NPC wrecks. Both objectives require activity in the issuing system. Existing missions migrate on open.
+
 ## v0.3G-dev163
 Redeem local corporation LP for equipment, packaged ships and blueprint originals at docked stations. Shared NPC vendors now carry Scrap for loyalty offers.
 

@@ -12,6 +12,16 @@ const stock=asset=>v().inventory.find(x=>x.asset===asset)?.amount||0;
 check('catalog agents, remote agent and unauthorized actions denied',()=>{assert(v().flight.missions.agents.some(a=>a.id==='agent-1-1'));assert.throws(()=>req('agent-2-1'));assert.throws(()=>req('agent-1-2'));assert.throws(()=>act('request-mission',{agent:'agent-1-1'},'p','b'));});
 check('offer replay and immutable current offer',()=>{const a={requestId:'offer-test-request-001'};const r=req('agent-1-1',a);assert(req('agent-1-1',a).replayed);assert.equal(m().id,r.missionResult.mission);assert.throws(()=>req());assert.throws(()=>req('agent-2-1',a));});
 check('accept and reject incomplete objective',()=>{mission('accept-mission');assert.equal(m().status,'active');assert.throws(()=>mission('claim-mission'));assert.throws(()=>mission('decline-mission'));assert.throws(()=>act('claim-mission',{mission:'wrong'}));});
+check('legacy two-kind database upgrades with its active mission intact',()=>{
+ const before=m();
+ const schema=db.prepare("SELECT sql FROM sqlite_master WHERE name='world_agent_missions'").get().sql;
+ db.exec("ALTER TABLE world_agent_missions RENAME TO test_mission_rows");
+ db.exec(schema.replace(",'exploration','salvage'",""));
+ db.exec("INSERT INTO world_agent_missions SELECT * FROM test_mission_rows; DROP TABLE test_mission_rows");
+ db.close();start();reopen();
+ assert.deepEqual(m(),before);
+ assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE name='world_agent_one_current'").get());
+});
 check('persistent mission and no cross-account progress',()=>{const before=m();db.close();start();reopen();assert.deepEqual(m(),before);assert.equal(act('view',{},'q','b').flight.missions.current,null);});
 // Test synthetic equipment and elapsed cooldowns, actual combat actions.
 db.prepare('INSERT INTO world_pilot_skills VALUES(?,?,?)').run('p','Gunnery',1);seed('Projectile Turret',1);seed('EMP S',100);act('fit-module',{ship,asset:'Projectile Turret'});const weapon=()=>v().flight.weapons[0],args=()=>({ship,slot:weapon().slot,position:weapon().position,weapon:weapon().asset});const ready=()=>db.prepare('UPDATE world_weapon_magazines SET ready_at=0,reload_at=0 WHERE ship=?').run(ship);act('load-ammo',{...args(),asset:'EMP S',source:'station',quantity:16});ready();act('undock');
@@ -56,6 +66,19 @@ check('LP hull redemption debits station scrap, wallet and points atomically',()
  assert.equal(stock('Packaged Frigate'),1);assert.equal(stock('Scrap'),0);assert.equal(v().wallet,before-r.price);
  assert.equal(v().flight.missions.lp.find(x=>x.corporation==='Caldari Navy').amount,0);
  assert.throws(()=>act('redeem-loyalty',{...r,offer:'lp-1-1'}));
+});
+check('salvage requires an emptied NPC wreck, not partial or replayed loot',()=>{
+ db.exec("UPDATE world_flight_pilots SET system='Tama' WHERE pilot='q';UPDATE world_owned_ships SET system='Tama' WHERE pilot='q';UPDATE world_economy_pilots SET station='Tama' WHERE id='q'");
+ const q=(action,args)=>act(action,args,'q','b'),flight=()=>q('view').flight;
+ const agent=flight().missions.agents.find(x=>x.specialization==='salvage');
+ q('request-mission',{agent:agent.id});
+ q('accept-mission',{mission:flight().missions.current.id});q('undock');
+ db.prepare("INSERT INTO world_wrecks VALUES('test-wreck','q','Tama','test-patrol','npc',NULL,NULL,?)").run(Date.now()+60000);
+ db.exec("INSERT INTO world_wreck_items VALUES('test-wreck','Burned Logic Circuit',2)");
+ const args={ship:flight().activeShip,wreck:'test-wreck',asset:'Burned Logic Circuit',quantity:1};
+ q('loot-wreck',args);assert.equal(flight().missions.current.progress,0);
+ args.requestId='salvage-final-stack-01';q('loot-wreck',args);q('loot-wreck',args);
+ assert.equal(flight().missions.current.progress,1);
 });
 check('foreign key and integrity checks',()=>{assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');});
 console.log('TOTAL '+n);

@@ -1,4 +1,11 @@
-# EvE-Idle Offline — v0.3G-dev193
+# EvE-Idle Offline — v0.3G-dev197
+
+## dev194–197
+
+- **Travel** adds one shared two-way shortcut at a time. Every 30 minutes UTC it rotates through C1 ↔ C4, C2 ↔ C5 and C3 ↔ C6. The deeper direction uses the destination’s normal skill and launcher requirements. Closure stops new departures. Ships already travelling finish normally and the adjacent-class routes remain open.
+- **Station refining** processes standard, Amber, Azure or Violet Fullerite in batches of 6, 5, 4 or 3 units respectively. Each batch produces one Offline Fullerite Condensate plus 10% per Refining level, rounded down across the whole order. Unload your gas, enter a multiple of the batch size and confirm the output and fee.
+- **Convoys** allow one item and quantity per stop. Each carrier takes the same manifest. Dispatch checks combined stock by item and the volume of every shipment against each hull’s available cargo space. Earlier plans keep their single item.
+- **Fleet passages** start in the fleet panel while undocked. Each member must consent in the same system with their active ship. The server checks each pilot’s skills and fit again at dispatch. A shortcut proposal expires when the connection closes or the normal consent time runs out, whichever comes first.
 
 ## dev190–193
 

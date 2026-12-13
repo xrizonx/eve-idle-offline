@@ -77,7 +77,10 @@ function open(db,flight,cycleMs=60000){
   if(pl?.units)manifest(pl);
   return {graph:g?.leader===id&&p.docked?graph:undefined,fleet:g||null,roster,incoming,outgoing,nearby,plan:pl&&pl.expires>now?pl:null,limit:LIMIT};
  }
- function eligible(p,pl){if(!p||!!p.docked!==!!pl.units||p.arrival_at||p.cycle_ready||p.system!==pl.origin)throw Error(pl.units?'Dock together at the origin':'Fleet member must be undocked, idle and in the origin system');if(airborne.get(p.active_ship)||db.prepare('SELECT 1 FROM world_gas_runs WHERE pilot=?').get(p.id)||db.prepare("SELECT 1 FROM world_npc_patrols WHERE pilot=? AND status='active'").get(p.id)||db.prepare('SELECT 1 FROM world_exploration_ops WHERE pilot=?').get(p.id))throw Error('Fleet member has an active operation');}
+ function eligible(p,pl){if(!p||!!p.docked!==!!pl.units||p.arrival_at||p.cycle_ready||p.system!==pl.origin)throw Error(pl.units?'Dock together at the origin':'Fleet member must be undocked, idle and in the origin system');if(airborne.get(p.active_ship)||db.prepare('SELECT 1 FROM world_gas_runs WHERE pilot=?').get(p.id)||db.prepare("SELECT 1 FROM world_npc_patrols WHERE pilot=? AND status='active'").get(p.id)||db.prepare('SELECT 1 FROM world_exploration_ops WHERE pilot=?').get(p.id))throw Error('Fleet member has an active operation');
+  if(pl.destination&&pl.destination!==pl.origin&&!pl.units&&!SYSTEMS[pl.origin].links.includes(pl.destination)&&!flight.passage(p.id,pl.destination,Date.now()))
+   throw Error('Fleet member needs an open passage, required Astrometrics and probe launcher');
+ }
  function act(p,a){const id=p.id,g=membership.get(id),now=Date.now(),action=a.action;
   if(action==='fleet-create'){if(g)throw Error('Already in a fleet');if(typeof a.name!=='string'||!/^[- A-Za-z0-9_]{3,40}$/.test(a.name)||a.name!==a.name.trim())throw Error('Fleet name: 3–40 letters, numbers, spaces, underscores or hyphens');if(db.prepare('SELECT count(*) n FROM world_fleets').get().n>=128)throw Error('Fleet limit reached');const f=crypto.randomUUID();db.prepare('INSERT INTO world_fleets VALUES(?,?,?)').run(f,id,a.name);db.prepare('INSERT INTO world_fleet_members VALUES(?,?)').run(id,f);db.prepare('DELETE FROM world_fleet_invites WHERE pilot=?').run(id);return state(id);}
   if(action==='fleet-accept'||action==='fleet-decline'){if(!invite.get(a.fleet??'',id,now))throw Error('Invitation unavailable');if(action==='fleet-accept'){if(g)throw Error('Already in a fleet');const target=db.prepare('SELECT * FROM world_fleets WHERE id=?').get(a.fleet);if(!target||!active.get(target.leader)||members.all(a.fleet).length>=LIMIT)throw Error('Fleet unavailable or full');db.prepare('INSERT INTO world_fleet_members VALUES(?,?)').run(id,a.fleet);clear.run(a.fleet);db.prepare('DELETE FROM world_fleet_invites WHERE pilot=?').run(id);}else db.prepare('DELETE FROM world_fleet_invites WHERE fleet=? AND pilot=?').run(a.fleet,id);return state(id);}
@@ -127,7 +130,13 @@ function open(db,flight,cycleMs=60000){
    db.prepare('INSERT INTO world_fleet_haul_plan VALUES(?,?,?)').run(token,k,a.quantity);
    route.forEach((system,i)=>db.prepare('INSERT INTO world_convoy_stops(plan,position,system,units,asset) VALUES(?,?,?,?,?)').run(token,i+1,system,quantities[i+1],assets[i+1]));
   }
-  else if(action==='fleet-plan'){const f=active.get(id),dest=a.system;if(f.docked||f.arrival_at||typeof dest!=='string'||!Object.hasOwn(SYSTEMS,dest)||!SYSTEMS[dest].station||!SYSTEMS[f.system].links.includes(dest))throw Error('Undock and choose a connected station system');clear.run(g.id);db.prepare('INSERT INTO world_fleet_plans VALUES(?,?,?,?,?)').run(g.id,crypto.randomUUID(),f.system,dest,now+READY);}
+  else if(action==='fleet-plan'){
+   const f=active.get(id),dest=a.system,path=flight.passage(id,dest,now);
+   const gate=typeof dest==='string'&&Object.hasOwn(SYSTEMS,dest)&&SYSTEMS[dest].station&&SYSTEMS[f.system].links.includes(dest);
+   if(f.docked||f.arrival_at||(!gate&&!path))throw Error('Undock and choose an accessible passage or connected station system');
+   clear.run(g.id);
+   db.prepare('INSERT INTO world_fleet_plans VALUES(?,?,?,?,?)').run(g.id,crypto.randomUUID(),f.system,dest,Math.min(now+READY,path?.expires??Infinity));
+  }
   else if(action==='fleet-cancel'){if(plan.get(g.id)?.id!==a.plan)throw Error('Fleet plan changed');clear.run(g.id);}
   else if(action==='fleet-jump'||action==='fleet-mine'||action==='fleet-patrol'||action==='fleet-risk-patrol'||action==='fleet-haul'){
    const pl=plan.get(g.id);

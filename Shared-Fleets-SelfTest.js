@@ -11,6 +11,38 @@ const f=(id,action,args={})=>act(id,'fleet-'+action,{fleet,...args}),consent=id=
 check('create replay and foreign ownership',()=>{const args={name:'Mining Wing',requestId:'create-fleet-replay'};fleet=act('p','fleet-create',args).fleet.id;assert(act('p','fleet-create',args).replayed);assert.throws(()=>act('p','fleet-create',{...args,name:'Changed'}));assert.throws(()=>act('p','fleet-create',args,'b'));assert.throws(()=>f('r','accept'));});
 check('invitation authorization and decline',()=>{f('p','invite',{target:'q'});assert.equal(v('q').fleets.incoming.length,1);assert.throws(()=>f('r','revoke',{target:'q'}));f('q','decline');assert.equal(v('q').fleets.incoming.length,0);assert.throws(()=>f('q','accept'));});
 check('invitation expiry and acceptance',()=>{f('p','invite',{target:'q'});db.exec('UPDATE world_fleet_invites SET expires=1');assert.throws(()=>f('q','accept'));f('p','invite',{target:'q'});f('q','accept');assert.equal(v('p').fleets.roster.length,2);assert.throws(()=>f('q','invite',{target:'r'}));assert.throws(()=>f('q','disband'));assert.throws(()=>f('p','leave'));});
+check('fleet wormholes enforce individual access, rotating deadlines and safe return',()=>{
+ const clock=Date.now,period=1800000;let now=Math.floor(clock()/(period*3))*period*3+1000;
+ Date.now=()=>now;
+ try{
+  const move=system=>{
+   db.prepare("UPDATE world_flight_pilots SET system=? WHERE pilot IN ('p','q')").run(system);
+   db.prepare("UPDATE world_owned_ships SET system=? WHERE pilot IN ('p','q')").run(system);
+   db.prepare("UPDATE world_economy_pilots SET station=? WHERE id IN ('p','q')").run(system);
+  };
+  for(const id of ['p','q']){
+   db.prepare("INSERT INTO world_pilot_skills VALUES(?,'Astrometrics',?)").run(id,id==='p'?5:1);
+   db.prepare("INSERT INTO world_ledger_balances VALUES(?,'Core Probe Launcher I','Jita',1)").run(id);
+   act(id,'fit-module',{ship:ship(id),asset:'Core Probe Launcher I'});act(id,'undock');
+  }
+  move('Tama');plan=f('p','plan',{system:'Offline C1'}).plan.id;consent('p');
+  assert.throws(()=>consent('q'),/Astrometrics/);
+  const train=n=>db.prepare("UPDATE world_pilot_skills SET level=? WHERE pilot='q' AND skill='Astrometrics'").run(n);
+  train(4);consent('q');train(1);assert.throws(()=>f('p','jump',{plan}));
+  assert(!v('p').flight.travel);train(4);
+  const launch=system=>{
+   assert.equal(f('p','jump',{plan}).jumped,2);now+=30000;
+   for(const id of ['p','q']){act(id,'arrive');assert.equal(v(id).flight.system,system);}
+  };
+  launch('Offline C1');now+=period-32000;
+  const shortcut=f('p','plan',{system:'Offline C4'}).plan;plan=shortcut.id;
+  assert.equal(shortcut.expires,now+1000);consent('p');consent('q');now+=1000;
+  assert.throws(()=>f('p','jump',{plan}));train(1);
+  plan=f('p','plan',{system:'Tama'}).plan.id;consent('p');consent('q');launch('Tama');
+  for(const id of ['p','q'])act(id,'dock');
+  move('Jita');db.exec("DELETE FROM world_ship_modules WHERE asset='Core Probe Launcher I'");
+ }finally{Date.now=clock;}
+});
 check('convoy binds cargo, consent and destination and survives disconnection',()=>{
  const args={system:'Perimeter',asset:'Veldspar',quantity:40,requestId:'haul-proposal-once-01'};
  plan=f('p','haul-plan',args).plan.id;

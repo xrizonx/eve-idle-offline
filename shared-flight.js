@@ -227,6 +227,10 @@ function open(db){
  function copyQuote(id,asset,runs){return industry.copyQuote(row.get(id),asset,runs);}
  function industryQuote(id,asset,quantity,copy){return industry.quote(row.get(id),asset,quantity,copy);}
  function researchQuote(id,asset,kind){return industry.researchQuote(row.get(id),asset,kind);}
- return {convoy,fitPreview,init,state,act,mine,checkMining,miningPlan,refineQuote,planCycle,inventQuote,copyQuote,industryQuote,researchQuote};
+ function passage(id,system,now){
+  const path=passages(row.get(id),now).find(x=>x.system===system);
+  return path&&!path.locked?path:null;
+ }
+ return {passage,convoy,fitPreview,init,state,act,mine,checkMining,miningPlan,refineQuote,planCycle,inventQuote,copyQuote,industryQuote,researchQuote};
 }
 module.exports={open};

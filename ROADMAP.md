@@ -1,4 +1,11 @@
-# EvE-Idle v0.3G-dev193 — release roadmap
+# EvE-Idle v0.3G-dev197 — release roadmap
+
+## dev194–197
+
+- **Travel** adds one shared two-way shortcut at a time. Every 30 minutes UTC it rotates through C1 ↔ C4, C2 ↔ C5 and C3 ↔ C6. The deeper direction uses the destination’s normal skill and launcher requirements. Closure stops new departures. Ships already travelling finish normally and the adjacent-class routes remain open.
+- **Station refining** processes standard, Amber, Azure or Violet Fullerite in batches of 6, 5, 4 or 3 units respectively. Each batch produces one Offline Fullerite Condensate plus 10% per Refining level, rounded down across the whole order. Unload your gas, enter a multiple of the batch size and confirm the output and fee.
+- **Convoys** allow one item and quantity per stop. Each carrier takes the same manifest. Dispatch checks combined stock by item and the volume of every shipment against each hull’s available cargo space. Earlier plans keep their single item.
+- **Fleet passages** start in the fleet panel while undocked. Each member must consent in the same system with their active ship. The server checks each pilot’s skills and fit again at dispatch. A shortcut proposal expires when the connection closes or the normal consent time runs out, whichever comes first.
 
 ## dev190–193
 
@@ -51,11 +58,11 @@ The Station circuit links all five agent specializations. The shared game suppor
 
 | Area | Remaining parity work |
 | --- | --- |
-| Resources | Dynamic wormhole connections and gas processing |
+| Resources | Additional wormhole exploration sites and gas products |
 | Industry | Further invention paths and production planning |
 | Missions | Additional mission variants, multi-stop agent courier missions, time bonuses and decline penalties |
 | Economy | Receipt retention and historical exports |
-| Fleets | Mixed-item convoys and fleet wormhole travel |
+| Fleets | Multiple cargo lines per stop and carrier-specific loads |
 | Qualification | Multi-worker concurrency, physical mobile devices and endurance testing |
 
 Shared and isolated inventories remain separate. Preserve existing saves. Older release entries below describe their original versions.

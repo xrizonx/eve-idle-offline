@@ -1,3 +1,6 @@
+## v0.3G-dev197
+Plan and consent to fleet wormhole travel with individual access checks, shortcut deadlines and stable return passages.
+
 ## v0.3G-dev196
 Assign different freight items per stop, reserve combined station stock and track exact remaining cargo volume across deliveries.
 

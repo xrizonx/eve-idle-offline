@@ -1,15 +1,21 @@
-# EvE-Idle v0.3G-dev166 — release roadmap
+# EvE-Idle v0.3G-dev170 — release roadmap
+
+## dev167–170
+- **Drones** lets an undocked pilot send the active mining wing to a rock before starting a separate ship cycle. Travel plus extraction takes 20, 40 or 50 seconds. Check the flight and collect the ore before moving. Other pilots can deplete the rock before collection.
+- **Industry** reserves inputs at installation. Manufacturing quotes display a scheduled start when slots or the original are busy. Cancel an unfinished job to recover its materials. Other reservations keep their dates.
+- **Fleets** lets an undocked leader propose group mining. Everyone must consent with their current ship within 60 seconds. Fleet Command shortens the cycle by 2% per leader level. Each member collects or cancels separately.
+- **Market** limit orders can include the station vendor at placement. Select the NPC checkbox to compare the current quote against player orders. Better prices execute first and players win ties. Remaining escrow stays on the player book. No background NPC matching occurs.
 
 ## dev166 shared-world status
 The Station circuit links all five agent specializations. The shared game supports individual mining drone commands, three targetable rocks, hacking encounters, skill-based industry slots, batch delivery, ranked agents, sealed courier shipments, corporation rewards and a searchable NPC board.
 
 | Area | Remaining parity work |
 | --- | --- |
-| Resources | Separate drone flight timers and payloads, advanced gas sites and depletion rules |
-| Industry | Blueprint copies, invention and queued production beyond available slots |
+| Resources | Individual drone payloads within a wing, advanced gas sites and depletion rules |
+| Industry | Blueprint copies and invention |
 | Missions | Additional mission variants, multi-stop freight, time bonuses and decline penalties |
-| Economy | NPC orders competing with player orders, regional depth and receipt retention |
-| Fleets | Cooperative extraction and fleet combat |
+| Economy | Persistent NPC orders, regional depth and receipt retention |
+| Fleets | Fleet combat and cooperative hauling |
 | Qualification | Multi-worker concurrency, physical mobile devices and endurance testing |
 
 Shared and isolated inventories remain separate. Preserve existing saves. Older release entries below describe their original versions.

@@ -77,6 +77,6 @@ function open(db,{saleTax=()=>null}={}){
   }else throw Error('Unknown trade action');
   const status={'trade-accept':'completed','trade-cancel':'cancelled','trade-decline':'declined'}[a.action];db.prepare('UPDATE world_direct_trades SET status=? WHERE id=?').run(status,t.id);return {tradeId:t.id,status};
  }
- return {state,act,board};
+ return {state,act,board,npc};
 }
 module.exports={open,stockItems};

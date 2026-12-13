@@ -29,10 +29,10 @@ function open(db,{eligible=()=>true,saleTax=()=>null}={}){
    const result=fn('market-'+requestId);db.prepare('INSERT INTO world_market_receipts VALUES(?,?,?)').run(requestId,serialized,JSON.stringify(result));db.exec('COMMIT');return {...result,replayed:false};
   }catch(e){db.exec('ROLLBACK');throw e;}
  }
- function place(requestId,owner,orderId,side,asset,location,quantity,price){
+ function place(requestId,owner,orderId,side,asset,location,quantity,price,vendor=null){
   if(!id(orderId)||!['buy','sell'].includes(side)||!label(asset)||asset==='ISK'||!label(location)||location==='global'||!number(quantity)||!number(price))throw Error('Invalid order');
   const value=cost(quantity,price);
-  return action(requestId,['place',owner,orderId,side,asset,location,quantity,price],rid=>{
+  return action(requestId,['place',owner,orderId,side,asset,location,quantity,price,...(vendor?['npc']:[])],rid=>{
    pilot(owner);if(read.get(orderId))throw Error('Order already exists');
    const escrow='market-escrow-'+orderId;
    db.prepare("INSERT INTO world_ledger_accounts VALUES(?,'escrow')").run(escrow);
@@ -42,8 +42,30 @@ function open(db,{eligible=()=>true,saleTax=()=>null}={}){
    // Match in the same outer transaction; older resting order sets the execution price.
    const opposite=side==='buy'?'sell':'buy',comparison=side==='buy'?'<=':'>=',direction=side==='buy'?'ASC':'DESC';
    const candidates=db.prepare(`SELECT * FROM world_market_orders WHERE side=? AND asset=? AND location=? AND status='open' AND owner<>? AND price ${comparison} ? ORDER BY price ${direction},priority`).all(opposite,asset,location,owner,price);
+   const customer={id:owner,station:location};
+   const quote=vendor?.npc(customer,asset);
+   if(quote){
+    const unit=side==='buy'?quote.buyPrice:quote.sellPrice;
+    const available=side==='buy'?quote.availableToBuy:quote.availableToSell;
+    if(available&&(side==='buy'?unit<=price:unit>=price)){
+     // Preserve the player book's FIFO order, including every equal-price offer.
+     const i=candidates.findIndex(o=>side==='buy'?o.price>unit:o.price<unit);
+     candidates.splice(i<0?candidates.length:i,0,{npc:true,price:unit,remaining:available});
+    }
+   }
    let remaining=quantity;const fills=[];
-   for(const maker of candidates){if(!remaining)break;if(!eligible(maker.owner))continue;const q=Math.min(remaining,maker.remaining),v=cost(q,maker.price),buy=side==='buy'?{owner,escrow,price}:maker,sell=side==='sell'?{owner,escrow}:maker,refund=cost(q,buy.price)-v;
+   for(const maker of candidates){if(!remaining)break;
+    if(maker.npc){
+     const n=Math.min(remaining,maker.remaining),buying=side==='buy';
+     // Release just this slice of escrow. The vendor debits the true price
+     // and updates the shared quota and tax in the same transaction.
+     const release=buying?move(escrow,owner,'ISK','global',cost(n,price)):move(escrow,owner,asset,location,n);
+     ledger.transfer(require('node:crypto').createHash('sha256').update(rid+':vendor').digest('hex'),[release]);
+     const sale=vendor.act(customer,{action:'npc-'+side,asset,quantity:n,quote:quote.quote});
+     fills.push({npc:true,quantity:n,price:sale.unit,value:sale.value,refund:buying?cost(n,price)-sale.value:0});
+     remaining-=n;continue;
+    }
+    if(!eligible(maker.owner))continue;const q=Math.min(remaining,maker.remaining),v=cost(q,maker.price),buy=side==='buy'?{owner,escrow,price}:maker,sell=side==='sell'?{owner,escrow}:maker,refund=cost(q,buy.price)-v;
     const legs=[...proceeds(buy.escrow,sell.owner,v),move(sell.escrow,buy.owner,asset,location,q)];if(refund)legs.push(move(buy.escrow,buy.owner,'ISK','global',refund));
     ledger.transfer('market-fill:'+require('node:crypto').createHash('sha256').update(rid+':'+fills.length).digest('hex'),legs);remaining-=q;const left=maker.remaining-q;db.prepare('UPDATE world_market_orders SET remaining=?,status=? WHERE id=?').run(left,left?'open':'filled',maker.id);fills.push({orderId:maker.id,quantity:q,price:maker.price,value:v,refund});
    }

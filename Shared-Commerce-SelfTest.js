@@ -37,6 +37,27 @@ pass('vendor board uses pilot prices with a common station quota',()=>{
  fund('p','ISK',100000);act('npc-buy',{asset,quantity:1,quote:trained.quote});
  assert.equal(entry('q').availableToBuy,trained.availableToBuy-1);
 });
+pass('opt-in market priority, escrow refund and receipt isolation',()=>{
+ const item='Pyerite',place=(p,side,quantity,price,extra={})=>act('place',{item,side,quantity,price,...extra},p);
+ fund('p',item,5);fund('q','ISK',100000);
+ const ask=quote('q',item).buyPrice;
+ place('p','sell',1,ask-1);place('p','sell',1,ask);place('p','sell',1,ask+1);
+ const before=quote('q',item).availableToBuy,requestId='combined-vendor-buy-01';
+ const order=()=>place('q','buy',4,ask+3,{includeNpc:true,requestId});
+ db.exec("CREATE TRIGGER reject_vendor BEFORE INSERT ON world_npc_vendor_usage WHEN NEW.asset='Pyerite' BEGIN SELECT RAISE(ABORT,'injected');END");
+ assert.throws(order,/injected/);assert.equal(balance('q','ISK'),100000);
+ db.exec('DROP TRIGGER reject_vendor');
+ const result=order();
+ assert.deepEqual(result.fills.map(x=>x.price),[ask-1,ask,ask]);
+ assert.equal(result.fills[2].npc,true);assert.equal(result.fills[2].refund,6);
+ assert.equal(balance('q','ISK'),100000-4*ask+1);
+ assert.equal(quote('q',item).availableToBuy,before-2);
+ assert.ok(order().replayed);assert.throws(()=>place('q','buy',4,ask+3,{requestId}));
+ const bid=quote('q',item).sellPrice;
+ const sale=place('q','sell',1,bid,{includeNpc:true});
+ assert.equal(sale.fills[0].npc,true);assert.equal(sale.fills[0].price,bid);
+ assert.equal(place('q','sell',1,bid+1,{includeNpc:true}).remaining,1);
+});
 pass('restart persists completed state, quota and foreign keys',()=>{const avail=quote().availableToBuy;reopen();assert.equal(quote().availableToBuy,avail);assert.equal(db.prepare('SELECT status FROM world_direct_trades WHERE id=?').get(trade).status,'completed');assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});
 console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

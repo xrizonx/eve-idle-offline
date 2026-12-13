@@ -65,7 +65,7 @@ function open(db){
   if(a.action==='place'){
    if(typeof a.item!=='string'||!Object.hasOwn(require('./game').MARKET_DIRECTORY,a.item)||!Number.isSafeInteger(a.quantity)||a.quantity<1||a.quantity>1000000||!Number.isSafeInteger(a.price)||a.price<1||a.price>1000000000)throw Error('Invalid catalog item, quantity or whole ISK price');
    if(!db.prepare('SELECT 1 FROM world_market_receipts WHERE id=?').get(rid)&&(db.prepare("SELECT count(*) n FROM world_market_orders WHERE owner=? AND status='open'").get(p.id).n>=16||db.prepare("SELECT count(*) n FROM world_market_orders WHERE status='open'").get().n>=1024))throw Error('Open order limit reached');
-   return market.place(rid,p.id,rid,a.side,a.item,p.station,a.quantity,a.price);
+   return market.place(rid,p.id,rid,a.side,a.item,p.station,a.quantity,a.price,a.includeNpc===true?commerce:null);
   }
   if(a.action==='take'){
    const o=db.prepare('SELECT o.location FROM world_market_orders o JOIN pilots p ON p.id=o.owner JOIN accounts u ON u.id=p.account_id WHERE o.id=? AND u.suspended=0').get(typeof a.order==='string'?a.order:'');if(!o||o.location!==p.station)throw Error('Order unavailable at this station');return market.take(rid,p.id,a.order,a.quantity,a.price);

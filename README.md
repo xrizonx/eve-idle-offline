@@ -1,4 +1,10 @@
-# EvE-Idle Offline — v0.3G-dev166
+# EvE-Idle Offline — v0.3G-dev170
+
+## dev167–170
+- **Drones** lets an undocked pilot send the active mining wing to a rock before starting a separate ship cycle. Travel plus extraction takes 20, 40 or 50 seconds. Check the flight and collect the ore before moving. Other pilots can deplete the rock before collection.
+- **Industry** reserves inputs at installation. Manufacturing quotes display a scheduled start when slots or the original are busy. Cancel an unfinished job to recover its materials. Other reservations keep their dates.
+- **Fleets** lets an undocked leader propose group mining. Everyone must consent with their current ship within 60 seconds. Fleet Command shortens the cycle by 2% per leader level. Each member collects or cancels separately.
+- **Market** limit orders can include the station vendor at placement. Select the NPC checkbox to compare the current quote against player orders. Better prices execute first and players win ties. Remaining escrow stays on the player book. No background NPC matching occurs.
 
 ## dev157–166
 Open **Missions** on a shared pilot to follow the Station circuit. Claim the five assignments in order. Earlier qualifying claims count. Other missions do not reset the circuit. Each stage pays its normal ISK, standing and loyalty points.

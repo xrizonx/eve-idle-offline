@@ -1,3 +1,6 @@
+## v0.3G-dev170
+Opt into NPC quotes when placing limit orders. Better prices execute first and players win ties. Vendor fills consume shared quotas, honor taxes and refund price improvements within the order transaction.
+
 ## v0.3G-dev169
 Fleet leaders can propose cooperative mining. Every ship consents to a specific activity and receives its own timed cycle. Fleet Command reduces fleet mining time by 2% per leader level.
 

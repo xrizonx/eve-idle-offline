@@ -13,6 +13,24 @@ pass('zero yield when another player drains pending cycle',()=>{action('start-mi
 pass('cancel has no depletion',()=>{db.prepare('UPDATE world_asteroid_belts SET remaining=20000,respawn_at=0').run();action('start-mining',{},'q');action('cancel-mining',{},'q');assert.equal(view('q').flight.belt.remaining,20000);});
 pass('drone purchase and skills/bay checks',()=>{action('dock');const ship=view().flight.activeShip;action('buy-drone',{asset:'Mining Drone I',price:4000,quantity:2,ship});assert.equal(stock('Mining Drone I'),2);assert.throws(()=>action('load-drone',{asset:'Mining Drone I',ship}));action('upgrade-venture');const venture=view().flight.activeShip;assert.throws(()=>action('load-drone',{asset:'Mining Drone I',ship:venture}));db.prepare('INSERT INTO world_pilot_skills VALUES(?,?,?)').run('p','Drones',3);assert.throws(()=>action('load-drone',{asset:'Mining Drone I',ship}));});
 pass('wing custody, bandwidth and replay',()=>{const ship=view().flight.activeShip,r={asset:'Mining Drone I',ship,requestId:'load-drone-replay-001'};action('load-drone',r);assert.equal(action('load-drone',r).replayed,true);assert.equal(stock('Mining Drone I'),1);action('load-drone',{asset:'Mining Drone I',ship});assert.equal(view().flight.drones.bandwidth,10);assert.equal(view().flight.drones.count,2);action('buy-drone',{asset:'Mining Drone I',price:4000,quantity:1,ship});assert.throws(()=>action('load-drone',{asset:'Mining Drone I',ship}));assert.equal(stock('Mining Drone I'),1);});
+pass('individual drone commands preserve bay inventory and bind receipts',()=>{
+ const ship=view().flight.activeShip,asset='Mining Drone I',cmd={ship,asset},r={...cmd,requestId:'drone-command-replay-01'};
+ action('undock');
+ action('recall-drone',r);
+ assert.equal(action('recall-drone',r).replayed,true);
+ assert.throws(()=>action('deploy-drone',r));
+ assert.throws(()=>action('recall-drone',{...cmd,ship:'other'}));
+ assert.equal(view().flight.drones.yield,6);
+ assert.equal(view().flight.drones.count,2);
+ action('recall-drone',cmd);
+ assert.throws(()=>action('recall-drone',cmd));
+ assert.equal(action('start-mining').plannedYield,100);
+ assert.throws(()=>action('deploy-drone',cmd));
+ action('cancel-mining');
+ action('deploy-drone',cmd);action('deploy-drone',cmd);
+ assert.throws(()=>action('deploy-drone',cmd));
+ action('dock');
+});
 pass('drone boosts mining and cannot be unloaded mid-cycle',()=>{const ship=view().flight.activeShip;action('undock');assert.equal(action('start-mining').plannedYield,113);assert.throws(()=>action('unload-drone',{asset:'Mining Drone I',ship}));ready('p');assert.equal(action('claim-mining').yield,113);action('dock');});
 pass('drone wing persists restart and stays with hull',()=>{db.close();db=new DatabaseSync(file);db.exec('PRAGMA foreign_keys=ON');e=open(db);const v=view(),ship=v.flight.activeShip,old=v.flight.ships.find(x=>x.id!==ship);assert.equal(v.flight.drones.count,2);action('select-ship',{ship:old.id});assert.equal(view().flight.drones.count,0);action('select-ship',{ship});action('unload-drone',{asset:'Mining Drone I',ship});assert.equal(stock('Mining Drone I'),2);assert.equal(view().flight.drones.count,1);});
 const asset='Antimatter Charge S';let job;const fund=db.prepare('INSERT INTO world_ledger_balances VALUES(?,?,?,?) ON CONFLICT(owner,asset,location) DO UPDATE SET amount=excluded.amount');

@@ -89,7 +89,7 @@ function open(db){
   else if(action==='load'||action==='unload'){if(!f.docked||typeof a.asset!=='string'||!Number.isSafeInteger(a.quantity)||a.quantity<1||a.quantity>1000000)throw Error('Dock and enter valid cargo quantity');volume(a.asset);const n=balances.get(p.id,a.asset,f.system)?.amount||0;
    if(action==='load'){if(n<a.quantity)throw Error('Insufficient station stock');add(f,a.asset,a.quantity);put.run(p.id,a.asset,f.system,n-a.quantity);}
    else{if(!['cargo','ore'].includes(a.hold))throw Error('Invalid hold');const q=countCargo.get(f.ship,a.hold,a.asset)?.amount||0;if(q<a.quantity)throw Error('Insufficient ship stock');if(n+a.quantity>MAX_AMOUNT)throw Error('Station stock limit reached');putCargo.run(f.ship,a.hold,a.asset,q-a.quantity);put.run(p.id,a.asset,f.system,n+a.quantity);}}
-  else if(['buy-drone','load-drone','unload-drone'].includes(action))resources.act(f,a);
+  else if(['buy-drone','load-drone','unload-drone','recall-drone','deploy-drone'].includes(action))resources.act(f,a);
   else if(['buy-blueprint','install-job','install-research','deliver-job','cancel-job'].includes(action)){const result=industry.act(f,a);return {...state(p.id,false),industryResult:result};}
   else if(action==='refine-ore'){const result=refine(f,a);return {...state(p.id,false),refined:result};}
   else if(['load-ammo','unload-ammo','practice-fire'].includes(action)){const result=weapons.act(f,a);return {...state(p.id,false),weaponResult:result};}

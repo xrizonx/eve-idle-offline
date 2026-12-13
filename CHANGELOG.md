@@ -1,3 +1,6 @@
+## v0.3G-dev157
+Recall and deploy individual mining drones between cycles. Recalled units stay with their ship. The Drones shortcut also provides training paths.
+
 ## v0.3G-dev156
 Dock and preview a module before purchase. Check compatibility, CPU, power grid, cargo and gate time, or open its training path. The server verifies ownership and current ship without changing the fit.
 

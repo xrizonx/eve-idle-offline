@@ -17,17 +17,18 @@ function open(db,weapons,onVictory=()=>{},wrecks){
  const membership=db.prepare('SELECT * FROM world_group_patrols WHERE pilot=? AND encounter=?');
  function strike(f,r,target,dealt,left,shot,group){
   db.prepare('UPDATE world_group_patrols SET contributed=contributed+? WHERE pilot=?').run(dealt,f.pilot);
-  const team=db.prepare(`SELECT g.pilot,g.contributed FROM world_group_patrols g
+  const team=db.prepare(`SELECT g.pilot,g.contributed,g.encounter FROM world_group_patrols g
    JOIN world_npc_patrols p ON p.id=g.encounter AND p.pilot=g.pilot
    WHERE g.team=? AND p.status='active'`).all(group.team);
   let bounty=0;
-  for(const {pilot,contributed} of team){
+  for(const {pilot,contributed,encounter} of team){
    if(left){db.prepare('UPDATE world_npc_patrols SET hp=? WHERE pilot=?').run(left,pilot);continue;}
    finish({pilot},null,'victory',0);
    if(!contributed)continue;
    const n=balance.get(pilot)?.amount||0;
    if(n+target.bounty>MAX)throw Error('Wallet limit reached');
    setBalance.run(n+target.bounty,pilot);
+   if(r.risk)wrecks.npc({pilot,system:f.system},{id:encounter});
    onVictory({pilot,system:f.system});
    if(pilot===f.pilot)bounty=target.bounty;
   }

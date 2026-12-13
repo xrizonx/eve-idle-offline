@@ -1,3 +1,6 @@
+## v0.3G-dev179
+Loss-enabled fleet patrols require separate consent per pilot and ship. Defeated pilots receive replacement hulls and surviving contributors earn personal NPC wrecks. Standard patrols remain available.
+
 ## v0.3G-dev178
 Added 23 invention paths for drones, propulsion, cargo, lasers, defenses and capacitor equipment. Source listings show the upgrade. Existing original recipes stay available. Invented copies provide a manufacturing training path.
 

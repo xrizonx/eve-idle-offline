@@ -107,6 +107,30 @@ check('fleet launch snapshots each duration independently',()=>{
  assert.equal(v('q').flight.travelMs,6800);
 });
 check('arrival and parked ship custody',()=>{db.exec('UPDATE world_flight_pilots SET arrival_at=1 WHERE arrival_at>0');act('p','arrive');act('q','arrive');assert.equal(v('p').flight.system,'Perimeter');assert.equal(v('q').flight.system,'Perimeter');assert.equal(v('r').flight.system,'Jita');assert.equal(v('p').wallet,100000);});
+check('risk patrol needs distinct consent and settles losses and surviving contributors independently',()=>{
+ db.exec('UPDATE world_npc_patrols SET ready_at=0;UPDATE world_weapon_magazines SET ready_at=0,reload_at=0;UPDATE world_ship_damage SET shield=50,armor=30,hull=20');
+ plan=f('p','risk-plan').plan.id;
+ assert.throws(()=>consent('q'),/risk/);
+ const accept=id=>f(id,'risk-ready',{plan,ship:ship(id)});
+ accept('p');assert.throws(()=>f('p','risk-patrol',{plan}));accept('q');
+ assert.throws(()=>f('p','patrol',{plan}));
+ f('p','risk-patrol',{plan});
+ const fire=id=>{
+  const state=v(id).flight,w=state.weapons[0];
+  return act(id,'fire-patrol',{ship:state.activeShip,slot:w.slot,position:w.position,weapon:w.asset,asset:'EMP S',encounter:state.combat.patrol.id,requestId:'risk-team-turn-0000'+id});
+ };
+ const lost=ship('p');
+ db.prepare('INSERT OR REPLACE INTO world_ship_damage VALUES(?,0,0,2)').run(lost);
+ fire('p');assert.notEqual(ship('p'),lost);
+ assert.equal(v('p').flight.wrecks.filter(w=>w.kind==='ship').length,1);
+ assert.equal(v('q').flight.combat.patrol.status,'active');
+ db.exec("UPDATE world_npc_patrols SET hp=1 WHERE pilot='q'");
+ fire('q');assert.ok(fire('q').replayed);
+ assert.equal(v('q').flight.wrecks.filter(w=>w.kind==='npc').length,1);
+ assert.equal(v('p').flight.combat.patrol.status,'defeated');
+ assert.equal(v('p').wallet,100000);
+ if(v('p').flight.docked)act('p','undock');
+});
 check('transfer invalidates plan and former leader cannot command',()=>{plan=f('p','plan',{system:'Jita'}).plan.id;consent('p');consent('q');f('p','transfer',{target:'q'});assert.equal(v('q').fleets.fleet.leader,'q');assert.equal(v('q').fleets.plan,null);assert.throws(()=>f('p','plan',{system:'Jita'}));});
 check('archive revokes consent, leader may remove unavailable member',()=>{plan=f('q','plan',{system:'Jita'}).plan.id;consent('p');consent('q');db.exec("DELETE FROM pilots WHERE id='p'");assert.throws(()=>f('q','jump',{plan}));assert(!v('q').fleets.roster.find(m=>m.pilot==='p').active);f('q','kick',{target:'p'});assert.equal(v('q').fleets.roster.length,1);});
 check('disband and foreign key integrity',()=>{f('q','disband');assert.equal(v('q').fleets.fleet,null);assert.equal(db.prepare('SELECT count(*) n FROM world_fleet_ready').get().n,0);assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');});

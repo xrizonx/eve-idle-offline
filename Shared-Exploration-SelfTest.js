@@ -135,6 +135,13 @@ check('gas runs cap output, compete for a shared cloud and persist with hull-spe
    assert.equal(qty(k),9);assert.equal(v().flight.cargo.find(x=>x.asset===k).hold,'ore');
   };
   extract(0);
+  now=Math.ceil(now/(3*gas.PERIOD))*3*gas.PERIOD;
+  const shortcut=()=>v().flight.passages.find(x=>x.expires);
+  assert.equal(shortcut().system,'Offline C4');
+  now=shortcut().expires;assert.throws(()=>act('jump',{system:'Offline C4'}));
+  now+=2*gas.PERIOD;now=shortcut().expires-1000;
+  jump('Offline C4');assert(!shortcut());
+  jump('Offline C3');jump('Offline C2');jump('Offline C1');
   for(let i=2;i<=4;i++)jump('Offline C'+i);
   extract(1);
   assert.throws(()=>act('jump',{system:'Offline C5'}));

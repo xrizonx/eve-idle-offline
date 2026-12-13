@@ -103,7 +103,7 @@ function open(db){
  function add(f,asset,quantity){const hold=holdFor(f,asset);if(used(f,hold)+BigInt(quantity)*BigInt(volume(asset))>BigInt(limits(f)[hold]))throw Error('Not enough ship hold capacity');const n=countCargo.get(f.ship,hold,asset)?.amount||0;putCargo.run(f.ship,hold,asset,n+quantity);return hold;}
  function repackReason(f,ship){if(!f.docked||f.arrival_at||ship.system!==f.system||ship.id===f.ship)return 'Select a parked local ship while docked';const asset='Packaged '+ship.hull;if(!Object.hasOwn(ITEMS,asset)||ITEMS[asset].packagedHull!==ship.hull)return 'Hull has no packaged catalog item';if(missions.carried(ship.id))return 'Deliver the sealed shipment first';if(cargo.all(ship.id).length)return 'Unload all cargo and resource holds';if(db.prepare('SELECT 1 FROM world_ship_modules WHERE ship=?').get(ship.id)||db.prepare('SELECT 1 FROM world_ship_mining_drones WHERE ship=?').get(ship.id))return 'Remove all modules and drones';if(db.prepare('SELECT 1 FROM world_npc_patrols WHERE ship=?').get(ship.id)||db.prepare('SELECT 1 FROM world_exploration_ops WHERE ship=?').get(ship.id))return 'Ship is referenced by a current or most recent encounter/operation';if(combat.state({...f,ship:ship.id,hull:ship.hull}).repairCost)return 'Repair the ship first';return null;}
  function repackage(f,a){const ship=ships.all(f.pilot).find(x=>x.id===a.ship);if(!ship)throw Error('Ship not owned');const asset='Packaged '+ship.hull;if(a.asset!==asset)throw Error('Packaged hull changed; refresh');const reason=repackReason(f,ship);if(reason)throw Error(reason);const n=balances.get(f.pilot,asset,f.system)?.amount||0;if(n>=MAX_AMOUNT)throw Error('Station stock limit reached');db.prepare('DELETE FROM world_ship_cargo WHERE ship=? AND amount=0').run(ship.id);db.prepare('DELETE FROM world_ship_damage WHERE ship=?').run(ship.id);db.prepare('DELETE FROM world_owned_ships WHERE id=?').run(ship.id);put.run(f.pilot,asset,f.system,n+1);return {asset,ship:ship.id,quantity:1};}
- function passages(f){
+ function passages(f,now=Date.now()){
   const tier=SYSTEMS[f.system].wormholeClass||0;
   if(!tier&&f.system!=='Tama')return [];
   const paths=tier?[{system:tier===1?'Tama':'Offline C'+(tier-1),back:true}]:[];
@@ -111,6 +111,14 @@ function open(db){
    const level=Math.min(5,3+Math.floor(tier/2));
    const equipped=db.prepare("SELECT 1 FROM world_ship_modules WHERE ship=? AND asset='Core Probe Launcher I'").get(f.ship);
    paths.push({system:'Offline C'+(tier+1),level,locked:!equipped||(fitting.levels(f.pilot).Astrometrics||0)<level});
+  }
+  // Stable exits remain available when the shared shortcut rotates mid-flight.
+  const period=1800000,window=Math.floor(now/period),low=1+window%3,high=low+3;
+  if(tier===low||tier===high){
+   const back=tier===high,level=high===4?4:5;
+   const launcher=db.prepare("SELECT 1 FROM world_ship_modules WHERE ship=? AND asset='Core Probe Launcher I'").get(f.ship);
+   paths.push({system:'Offline C'+(back?low:high),back,level,expires:(window+1)*period,
+    locked:!back&&(!launcher||(fitting.levels(f.pilot).Astrometrics||0)<level)});
   }
   return paths;
  }

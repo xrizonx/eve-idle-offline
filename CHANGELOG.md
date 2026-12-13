@@ -1,3 +1,6 @@
+## v0.3G-dev194
+Rotate bidirectional wormhole shortcuts every half hour while preserving fixed exits and flights already underway.
+
 ## v0.3G-dev193
 Assign and review individual convoy stop quantities with persistent sealed cargo and independent station deliveries.
 

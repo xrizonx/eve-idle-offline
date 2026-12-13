@@ -1,3 +1,6 @@
+## v0.3G-dev182
+Shared low-security gas clouds support timed extraction, Mining and hull bonuses, finite reserves and physical storage.
+
 ## v0.3G-dev181
 Regional markets display player depth and optional NPC quotes by station. Compare routes and gate time, expand price levels, and dock locally to trade.
 

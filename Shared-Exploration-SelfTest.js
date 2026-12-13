@@ -84,5 +84,35 @@ check('actual data cache advances the Urlen exploration agent exactly once',()=>
 });
 check('ice fit, harvest, physical hold and refine',()=>{act('dock'); // Synthetic hull/skill setup; actual fitting and inventory transactions.
  db.prepare('UPDATE world_owned_ships SET hull=? WHERE id=?').run('Perseverance',ship('p'));skill('p','Ice Harvesting',1);skill('p','Mining Destroyer',2);assert.equal(site('ice').duration,55000);seed('p','Ice Mining Laser I',1);act('fit-module',{ship:ship('p'),asset:'Ice Mining Laser I'});act('undock');op('start-exploration','ice');ready('p');const r=op('claim-exploration','ice').explorationResult;assert.equal(r.quantity,1);assert.equal(r.asset,'Blue Ice');assert.equal(v().flight.cargo.find(x=>x.asset==='Blue Ice').hold,'ore');assert.equal(site('ice').remaining,119);act('dock');act('unload',{asset:'Blue Ice',quantity:1,hold:'ore'});const quote=act('refine-quote',{asset:'Blue Ice',quantity:1});act('refine-ore',{asset:'Blue Ice',quantity:1,quote:quote.quote});assert.equal(v().inventory.find(x=>x.asset==='Heavy Water').amount,25);});
+check('gas runs cap output, compete for a shared cloud and persist with hull-specific custody',()=>{
+ const gas=require('./gas-sites'),clock=Date.now;let now=Math.floor(clock()/gas.PERIOD)*gas.PERIOD+1000;
+ Date.now=()=>now;
+ try{
+  assert.throws(()=>op('start-exploration','gas'));
+  for(const id of ['p','q']){
+   db.prepare("UPDATE world_flight_pilots SET system='Tama',docked=1 WHERE pilot=?").run(id);
+   db.prepare("UPDATE world_economy_pilots SET station='Tama' WHERE id=?").run(id);
+   db.prepare("UPDATE world_owned_ships SET system='Tama',hull=? WHERE pilot=?").run(id==='p'?'Prospect':'Venture',id);
+   db.prepare('DELETE FROM world_ship_modules WHERE ship=?').run(ship(id));
+   skill(id,'Mining',4);
+   db.prepare("INSERT INTO world_ledger_balances VALUES(?,?,'Tama',1)").run(id,gas.MODULE);
+   act('fit-module',{asset:gas.MODULE,ship:ship(id)},id);act('undock',{},id);
+   op('start-exploration','gas',id);
+  }
+  assert.equal(pending('p').rate,9);assert.equal(pending('q').rate,6);
+  assert.throws(()=>op('claim-exploration','gas'));assert.throws(()=>act('dock'));
+  db.close();start();reopen();now+=70000;
+  const args={requestId:'gas-settlement-replay'};
+  assert.equal(op('claim-exploration','gas','p',args).explorationResult.quantity,54);
+  assert(op('claim-exploration','gas','p',args).replayed);
+  assert.equal(op('claim-exploration','gas','q').explorationResult.quantity,26);
+  assert.equal(v().flight.cargo.find(x=>x.asset===gas.GAS).hold,'ore');
+  assert.equal(v('q').flight.cargo.find(x=>x.asset===gas.GAS).hold,'cargo');
+  assert.equal(site('gas').remaining,0);
+  now+=gas.PERIOD;assert.equal(site('gas').remaining,80);
+  op('start-exploration','gas');now+=gas.PERIOD;assert.throws(()=>op('claim-exploration','gas'));
+  op('cancel-exploration','gas');
+ }finally{Date.now=clock;}
+});
 check('foreign key and integrity checks',()=>{assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');});console.log('TOTAL '+n);
 }finally{db?.close();fs.rmSync(dir,{recursive:true,force:true});}

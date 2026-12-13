@@ -323,3 +323,10 @@ header{background:#111d2a}.card,#status,.kpi{border-color:var(--border)}.card>h3
 .training-plan:not(:empty){display:grid;gap:5px;margin-top:12px;padding:12px;border-left:3px solid #63d7e8;background:#102635;color:#d9f5ff}
 .library-list article b{color:#7ce5d3;font-size:.85rem}
 .library-list article div button{margin-top:6px;min-height:38px}
+
+.ship-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:10px;max-height:60vh;overflow:auto}
+.ship-cards article{display:flex;flex-direction:column;gap:6px;padding:14px;background:linear-gradient(135deg,#162e40,#0a1622);border:1px solid #365267;border-radius:6px;overflow-wrap:anywhere}
+.ship-cards small{color:#78dce9;text-transform:uppercase;letter-spacing:.12em}
+.ship-cards b{color:#ffd58d}
+.ship-cards span{font-size:.85rem;color:#bfd1df;margin-bottom:6px}
+.ship-cards article button{margin:auto 0 0;min-height:44px;white-space:normal}

@@ -1,4 +1,9 @@
-# EvE-Idle Offline — v0.3G-dev149
+# EvE-Idle Offline — v0.3G-dev151
+
+## dev151
+Select a shared pilot and open **Ships**. Search by name or role, compare base cargo and ore holds, or tick **Qualified** to see the ships you can fly. Dock to buy a ship. The shipyard shows how much more ISK you need if funds are short.
+
+Choose **View training path** on a locked ship or skill. Train the prerequisites from the top down. Scheduled levels count toward the plan. Claim completed training before buying a ship. **Clear filters** returns to the full skill library.
 
 ## dev149
 Open a shared pilot to see the flight overview, wallet and hold gauges. Seven keyboard-accessible shortcuts open the Academy, library, queue, fitting, missions, industry and patrol panels. Ships without an ore hold show “Not fitted”. No new server calls or background jobs are required.

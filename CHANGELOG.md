@@ -1,3 +1,6 @@
+## v0.3G-dev151
+Open Ships in the shared pilot overview to search all offered hulls by role, sort by price or capacity, see wallet shortfalls and follow a locked hull’s training path.
+
 ## v0.3G-dev150
 Shared pilots can follow nested skill requirements in training order, with queued levels credited and a clear filters button.
 

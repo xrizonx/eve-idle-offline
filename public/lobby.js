@@ -30,7 +30,7 @@ function fleetButton(label,action,args={},disabled=false){const b=el('button',la
 if(!group){const create=el('button','Create fleet…');create.type='button';create.onclick=()=>{const name=prompt('Fleet name (3–40 characters)');if(name!==null)run(async()=>{await economyAction('fleet-create',{name});await refreshEconomy();});};fleets.append(create);for(const i of fg.incoming){const r=el('div');r.append(el('span',i.name+' · invitation'),fleetButton('Accept','fleet-accept',{fleet:i.fleet}),fleetButton('Decline','fleet-decline',{fleet:i.fleet}));fleets.append(r);}}
 else{const leader=group.leader===v.pilot;fleets.append(el('p',fg.roster.length+'/'+fg.limit+' members'));for(const m of fg.roster){const r=el('div');r.className='lobby-archive-row';r.append(el('span',m.name+' · '+(m.system||'Unavailable')+(m.pilot===group.leader?' · Leader':'')+(m.ready?' · Ready':'')));if(leader&&m.pilot!==v.pilot)r.append(fleetButton('Remove','fleet-kick',{target:m.pilot}),fleetButton('Make leader','fleet-transfer',{target:m.pilot},!m.active));fleets.append(r);}if(leader){for(const n of fg.nearby)fleets.append(fleetButton('Invite '+n.name,'fleet-invite',{target:n.id}));for(const i of fg.outgoing)fleets.append(fleetButton('Revoke invitation to '+i.name,'fleet-revoke',{target:i.pilot}));if(!f.docked&&!f.travel&&!inCombat&&!v.readyAt&&!f.exploration.pending)for(const system of f.links)fleets.append(fleetButton('Plan jump to '+system,'fleet-plan',{system}));}if(plan){fleets.append(el('p',plan.origin+' → '+plan.destination+' · expires '+new Date(plan.expires).toLocaleTimeString()));const ready=fg.roster.find(m=>m.pilot===v.pilot)?.ready;fleets.append(fleetButton(ready?'Withdraw consent':'Consent to jump','fleet-'+(ready?'unready':'ready'),{plan:plan.id,ship:f.activeShip},!ready&&(f.docked||!!f.travel||inCombat||!!v.readyAt||!!f.exploration.pending||f.system!==plan.origin)));if(leader)fleets.append(fleetButton('Execute fleet jump','fleet-jump',{plan:plan.id},fg.roster.length<2||!fg.roster.every(m=>m.ready)),fleetButton('Cancel plan','fleet-cancel',{plan:plan.id}));}if(leader){const b=fleetButton('Disband fleet','fleet-disband');b.onclick=()=>{if(confirm('Disband the entire fleet?'))run(async()=>{await economyAction('fleet-disband',{fleet:group.id});await refreshEconomy();});};fleets.append(b);}else fleets.append(fleetButton('Leave fleet','fleet-leave'));}state.append(fleets);
 
-const hangar=el('details');hangar.append(el('summary','Owned ships ('+f.ships.length+'/'+f.shipLimit+')'));for(const ship of f.ships){const line=el('div');line.className='lobby-archive-row';line.append(el('span',ship.hull+' · '+ship.system+(ship.active?' · Active':' · Parked')+' · '+ship.cargo.length+' cargo stacks'));if(!ship.active&&f.docked&&ship.system===f.system){const b=el('button','Board ship');b.type='button';b.onclick=()=>run(async()=>{await economyAction('select-ship',{ship:ship.id});await refreshEconomy();});line.append(b);const pack=el('button','Repackage…');pack.type='button';pack.disabled=!!ship.repackReason;pack.title=ship.repackReason||'Convert empty parked ship into one packaged hull';pack.onclick=()=>{if(confirm('Repackage '+ship.hull+' into station stock? This removes the assembled ship.'))run(async()=>{await economyAction('repackage-ship',{ship:ship.id,asset:'Packaged '+ship.hull});await refreshEconomy();});};line.append(pack);if(ship.repackReason)line.append(el('span',ship.repackReason));}hangar.append(line);}if(f.docked){const purchase=el('div');purchase.className='lobby-archive-row';const sel=el('select');for(const offer of f.shipOffers){const o=el('option',offer.hull+' · '+offer.price.toLocaleString()+' ISK');o.value=offer.hull;sel.append(o);}const buy=el('button','Buy ship…');buy.type='button';buy.disabled=f.ships.length>=f.shipLimit;buy.onclick=()=>{const offer=f.shipOffers.find(x=>x.hull===sel.value);if(offer&&confirm('Buy and park '+offer.hull+' at '+f.system+' for '+offer.price.toLocaleString()+' ISK?'))run(async()=>{await economyAction('buy-ship',{hull:offer.hull});await refreshEconomy();});};purchase.append(sel,buy);hangar.append(purchase);for(const offer of f.shipOffers){const packed=v.inventory.find(x=>x.asset==='Packaged '+offer.hull);if(!packed)continue;const line=el('div');line.className='lobby-archive-row';line.append(el('span',packed.asset+' × '+packed.amount));const assemble=el('button','Assemble ship…');assemble.type='button';assemble.disabled=f.ships.length>=f.shipLimit;assemble.onclick=()=>{if(confirm('Consume one '+packed.asset+' and park the assembled ship here?'))run(async()=>{await economyAction('assemble-ship',{asset:packed.asset});await refreshEconomy();});};line.append(assemble);hangar.append(line);}}state.append(hangar);
+const hangar=el('details');hangar.append(el('summary','Hangar & shipyard ('+f.ships.length+'/'+f.shipLimit+')'));for(const ship of f.ships){const line=el('div');line.className='lobby-archive-row';line.append(el('span',ship.hull+' · '+ship.system+(ship.active?' · Active':' · Parked')+' · '+ship.cargo.length+' cargo stacks'));if(!ship.active&&f.docked&&ship.system===f.system){const b=el('button','Board ship');b.type='button';b.onclick=()=>run(async()=>{await economyAction('select-ship',{ship:ship.id});await refreshEconomy();});line.append(b);const pack=el('button','Repackage…');pack.type='button';pack.disabled=!!ship.repackReason;pack.title=ship.repackReason||'Convert empty parked ship into one packaged hull';pack.onclick=()=>{if(confirm('Repackage '+ship.hull+' into station stock? This removes the assembled ship.'))run(async()=>{await economyAction('repackage-ship',{ship:ship.id,asset:'Packaged '+ship.hull});await refreshEconomy();});};line.append(pack);if(ship.repackReason)line.append(el('span',ship.repackReason));}hangar.append(line);}shipBrowser(v,state,hangar);if(f.docked){for(const offer of f.shipOffers){const packed=v.inventory.find(x=>x.asset==='Packaged '+offer.hull);if(!packed)continue;const line=el('div');line.className='lobby-archive-row';line.append(el('span',packed.asset+' × '+packed.amount));const assemble=el('button','Assemble ship…');assemble.type='button';assemble.disabled=f.ships.length>=f.shipLimit;assemble.onclick=()=>{if(confirm('Consume one '+packed.asset+' and park the assembled ship here?'))run(async()=>{await economyAction('assemble-ship',{asset:packed.asset});await refreshEconomy();});};line.append(assemble);hangar.append(line);}}state.append(hangar);
 const fitting=el('details');fitting.open=economyFittingOpen;fitting.ontoggle=()=>{economyFittingOpen=fitting.open;};fitting.append(el('summary','Ship fitting · '+f.fitting.modules.length+' modules'),el('p','CPU '+f.fitting.used.cpu+' / '+f.fitting.capacity.cpu.toFixed(1)+' · Power grid '+f.fitting.used.grid+' / '+f.fitting.capacity.grid.toFixed(1)),el('p','Fitted mining-yield modules affect extraction. Weapon magazines and basic NPC patrol combat are shared; advanced module effects are not yet migrated.'));
 for(const slot of ['high','medium','low','rig']){const title=el('h4',slot+' · '+f.fitting.used[slot]+'/'+f.fitting.capacity[slot]);fitting.append(title);for(const m of f.fitting.modules.filter(m=>m.slot===slot)){const row=el('div');row.className='lobby-archive-row';row.append(el('span',m.asset));const b=el('button','Unfit to station');b.type='button';b.disabled=!f.docked||!!v.readyAt;b.onclick=()=>run(async()=>{await economyAction('unfit-module',{asset:m.asset,slot:m.slot,position:m.position,ship:f.activeShip});await refreshEconomy();});row.append(b);fitting.append(row);}}
 if(f.docked){const search=el('input');search.placeholder='Search module name';search.setAttribute('aria-label','Search module name');const sel=el('select');sel.setAttribute('aria-label','Equipment module');const desc=el('p');const buy=el('button','Buy 1…'),fit=el('button','Fit from station');buy.type=fit.type='button';function describe(){const m=f.fitting.offers.find(x=>x.asset===sel.value);desc.textContent=m?`${m.slot} · CPU ${m.cpu} · PG ${m.grid} · ${m.stock} in station · ${m.price.toLocaleString()} ISK · ${m.eligible?'Skills ready':'Requires '+Object.entries(m.requires).map(([k,n])=>k+' '+n).join(', ')}`:'No matching equipment';buy.disabled=!m||!!v.readyAt||v.wallet<m.price;fit.disabled=!m||!!v.readyAt||!m.stock||!m.eligible;}function options(){const prev=sel.value;sel.replaceChildren();for(const m of f.fitting.offers.filter(x=>x.asset.toLowerCase().includes(search.value.toLowerCase()))){const o=el('option',m.asset);o.value=m.asset;sel.append(o);}if([...sel.options].some(x=>x.value===prev))sel.value=prev;describe();}search.oninput=options;sel.onchange=describe;options();buy.onclick=()=>{const m=f.fitting.offers.find(x=>x.asset===sel.value);if(m&&confirm('Purchase '+m.asset+' for '+m.price.toLocaleString()+' ISK into station inventory?'))run(async()=>{await economyAction('buy-module',{asset:m.asset,quantity:1,price:m.price,ship:f.activeShip});await refreshEconomy();});};fit.onclick=()=>run(async()=>{await economyAction('fit-module',{asset:sel.value,ship:f.activeShip});await refreshEconomy();});fitting.append(search,sel,desc,buy,fit);}
@@ -181,6 +181,53 @@ function skillLibrary(skills,now){
  box.ontoggle=()=>{draft.open=box.open;if(box.open)draw();};box.open=draft.open;
  return box;
 }
+let shipFilter={};
+function shipBrowser(v,state,hangar){
+ const f=v.flight,pilot=$('economy-pilot').value;
+ if(shipFilter.pilot!==pilot)shipFilter={pilot,query:'',sort:'price',ready:false,open:false};
+ const draft=shipFilter,tools=el('div'),search=el('input'),sort=el('select'),label=el('label'),ready=el('input');
+ hangar.className='pilot-ships';tools.className='library-tools';
+ search.type='search';search.placeholder='Find hull or role';search.setAttribute('aria-label',search.placeholder);search.value=draft.query;
+ sort.setAttribute('aria-label','Sort hulls');
+ for(const [key,name] of [['price','Lowest price'],['cargo','Largest cargo'],['oreHold','Largest ore hold']]){
+  const o=el('option',name);o.value=key;sort.append(o);
+ }
+ sort.value=draft.sort;ready.type='checkbox';ready.checked=draft.ready;
+ label.append(ready,el('span','Qualified'));tools.append(search,sort,label);
+ const count=el('p'),cards=el('div');cards.className='ship-cards';count.setAttribute('role','status');
+ hangar.append(el('h3','Shipyard'),tools,count,cards);
+ const qualified=new Set(f.shipOffers.map(s=>s.hull));
+ function draw(){
+  draft.query=search.value;draft.sort=sort.value;draft.ready=ready.checked;
+  const rows=f.shipCatalog.filter(s=>(!ready.checked||qualified.has(s.hull))&&
+   (s.hull+' '+s.role).toLowerCase().includes(search.value.trim().toLowerCase()));
+  rows.sort((a,b)=>sort.value==='price'?a.price-b.price:b[sort.value]-a[sort.value]||a.price-b.price);
+  count.textContent=rows.length+' hulls · Base capacities before bonuses';
+  cards.replaceChildren();cards.scrollTop=0;
+  for(const s of rows){
+   const card=el('article'),action=el('button'),missing=s.price-v.wallet;
+   action.type='button';
+   card.append(el('small',s.role),el('strong',s.hull),el('b',s.price.toLocaleString()+' ISK'),
+    el('span','Cargo '+s.cargo.toLocaleString()+' m³ · Ore '+s.oreHold.toLocaleString()+' m³'));
+   if(!qualified.has(s.hull)){
+    action.textContent='View training path';
+    action.onclick=()=>state.querySelector('.skill-library').showPlan(s.hull,s.requires);
+   }else{
+    const reason=!f.docked?'Dock to buy':f.ships.length>=f.shipLimit?'Hangar full':missing>0?'Short '+missing.toLocaleString()+' ISK':'';
+    action.disabled=!!reason;action.textContent=reason||'Buy ship…';
+    action.onclick=()=>{
+     if(confirm('Buy and park '+s.hull+' at '+f.system+' for '+s.price.toLocaleString()+' ISK?'))
+      run(async()=>{await economyAction('buy-ship',{hull:s.hull});await refreshEconomy();});
+    };
+   }
+   action.setAttribute('aria-label',s.hull+' · '+action.textContent);card.append(action);cards.append(card);
+  }
+ }
+ search.oninput=ready.onchange=sort.onchange=draw;
+ hangar.ontoggle=()=>{draft.open=hangar.open;if(hangar.open)draw();};hangar.open=draft.open;
+}
+
+
 function trainingStrip(skills,now){
  const section=el('section'),active=skills.training;
  section.className='training-strip';
@@ -210,7 +257,7 @@ function pilotBridge(v,state){
   capacity.append(group);
  }
  const nav=el('nav');nav.setAttribute('aria-label','Pilot shortcuts');
- for(const [label,selector] of [['Academy','.academy'],['Skill library','.skill-library'],['Queue','.pilot-queue'],['Fitting','.pilot-fit'],['Missions','.pilot-missions'],['Industry','.pilot-industry'],['Patrol','.pilot-patrol']]){
+ for(const [label,selector] of [['Academy','.academy'],['Skill library','.skill-library'],['Queue','.pilot-queue'],['Ships','.pilot-ships'],['Fitting','.pilot-fit'],['Missions','.pilot-missions'],['Industry','.pilot-industry'],['Patrol','.pilot-patrol']]){
   const button=el('button',label);button.type='button';
   button.onclick=()=>{
    const target=state.querySelector(selector);if(!target)return;

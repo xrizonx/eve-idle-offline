@@ -5,6 +5,14 @@ function pass(name,fn){fn();console.log('PASS '+name);n++;}function a(action,opt
 try{db.exec(`PRAGMA foreign_keys=ON; CREATE TABLE accounts(id TEXT PRIMARY KEY,suspended INTEGER); CREATE TABLE pilots(id TEXT PRIMARY KEY,account_id TEXT,name TEXT,slot INTEGER); INSERT INTO accounts VALUES('a',0),('b',0); INSERT INTO pilots VALUES('p','a','Pilot',1),('q','b','Other',1);`);e=open(db);for(const id of ['p','q']){db.exec('BEGIN');e.init(id);db.exec('COMMIT');}
 
 const key='Neural Calibration';
+pass('shipyard previews locked hulls without granting purchase rights',()=>{
+ const {shipCatalog,shipOffers,skills}=v().flight;
+ const locked=shipCatalog.find(s=>!shipOffers.some(o=>o.hull===s.hull));
+ assert.ok(locked);
+ for(const s of shipCatalog)for(const key of Object.keys(s.requires))
+  assert.ok(skills.offers.some(o=>o.skill===key),key);
+ assert.throws(()=>a('buy-ship',{hull:locked.hull}),/eligible/);
+});
 pass('reject unmet requirements and foreign pilot',()=>{
  assert.throws(()=>a('train-skill',{skill:key}));
  assert.throws(()=>a('train-skill',{skill:'Engineering'},'q','a'));

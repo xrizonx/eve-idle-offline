@@ -89,6 +89,23 @@ pass('drone payloads survive restart and unload independently without double ext
  assert.equal(view().flight.belt.remaining,before-13);
  assert.equal(view().flight.drones.flight,null);action('dock');
 });
+pass('independent drone targets and early unloading preserve other flights',()=>{
+ const ship=view().flight.activeShip;action('undock');
+ const args={ship,targets:['rock-1','rock-3'],requestId:'split-drones-launch-01'};
+ assert.throws(()=>action('launch-wing',{...args,targets:['rock-1']}));
+ const w=action('launch-wing',args).wing;
+ assert.throws(()=>action('launch-wing',{...args,targets:['rock-3','rock-1']}));
+ assert.deepEqual(w.payloads.map(x=>x.readyAt-w.started),[20000,50000]);
+ const before=view().flight.belt.asteroids.map(x=>x.remaining);
+ const set=db.prepare('UPDATE world_drone_flights SET started=? WHERE ship=?');
+ set.run(Date.now()-22000,ship);
+ const collect=slot=>action('collect-wing',{ship,flight:w.id,slot});
+ assert.throws(()=>collect(2));assert.equal(collect(1).quantity,6);
+ assert.equal(view().flight.drones.flight.quantity,7);
+ set.run(1,ship);assert.equal(collect(2).quantity,7);
+ assert.deepEqual(view().flight.belt.asteroids.map((x,i)=>before[i]-x.remaining),[6,0,7]);
+ action('dock');
+});
 pass('drone boosts mining and cannot be unloaded mid-cycle',()=>{const ship=view().flight.activeShip;action('undock');assert.equal(action('start-mining').plannedYield,113);assert.throws(()=>action('unload-drone',{asset:'Mining Drone I',ship}));ready('p');assert.equal(action('claim-mining').yield,113);action('dock');});
 pass('drone wing persists restart and stays with hull',()=>{db.close();db=new DatabaseSync(file);db.exec('PRAGMA foreign_keys=ON');e=open(db);const v=view(),ship=v.flight.activeShip,old=v.flight.ships.find(x=>x.id!==ship);assert.equal(v.flight.drones.count,2);action('select-ship',{ship:old.id});assert.equal(view().flight.drones.count,0);action('select-ship',{ship});action('unload-drone',{asset:'Mining Drone I',ship});assert.equal(stock('Mining Drone I'),2);assert.equal(view().flight.drones.count,1);});
 const asset='Antimatter Charge S';let job;const fund=db.prepare('INSERT INTO world_ledger_balances VALUES(?,?,?,?) ON CONFLICT(owner,asset,location) DO UPDATE SET amount=excluded.amount');

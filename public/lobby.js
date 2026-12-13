@@ -144,31 +144,36 @@ if(f.docked&&f.drones.bay){const pick=el('select'),desc=el('p'),buy=el('button',
    const o=el('option',rock.distance+' km · '+rock.remaining+' units · '+(10+10*Math.ceil(rock.distance/5))+' s');
    o.value=rock.id;o.disabled=!rock.remaining;target.append(o);
   }
+  const targets=[];
   const command=el('button',sortie?'Collect drone ore':'Launch mining wing');command.type='button';
   if(sortie){
    const rock=f.belt.asteroids.find(x=>x.id===sortie.target);
-   drones.append(el('p',sortie.phase+' · '+rock.distance+' km · up to '+sortie.quantity+' '+f.ore+' · Return '+new Date(sortie.readyAt).toLocaleTimeString()));
+   drones.append(el('p',sortie.phase+' · up to '+sortie.quantity+' '+f.ore+' · Return '+new Date(sortie.readyAt).toLocaleTimeString()));
    const abort=el('button','Recall empty'),refresh=el('button','Check flight');abort.type=refresh.type='button';
    for(const d of sortie.payloads){
     const row=el('div'),take=el('button','Unload #'+d.slot);row.className='lobby-archive-row';
-    take.type='button';take.disabled=v.now<sortie.readyAt;
+    take.type='button';take.disabled=v.now<(d.readyAt||sortie.readyAt);
     take.onclick=()=>run(async()=>{await economyAction('collect-wing',{ship:f.activeShip,flight:sortie.id,slot:d.slot});await refreshEconomy();});
-    row.append(el('span',d.asset+' · '+(sortie.secured?d.amount+' secured':'up to '+d.planned)+' '+f.ore),take);drones.append(row);
+    row.append(el('span',d.asset+' · '+(f.belt.asteroids.find(x=>x.id===d.target)||rock).distance+' km · '+(d.phase||sortie.phase)+' · '+new Date(d.readyAt||sortie.readyAt).toLocaleTimeString()+' · '+(d.amount!=null?d.amount+' secured':'up to '+d.planned)+' '+f.ore),take);drones.append(row);
    }
    if(!sortie.secured){
     const secure=el('button','Secure ore for return');secure.type='button';secure.disabled=v.now<sortie.returnAt;
     secure.onclick=()=>run(async()=>{await economyAction('secure-wing',{ship:f.activeShip,flight:sortie.id});await refreshEconomy();});
     drones.append(el('p','Mining finishes at '+new Date(sortie.returnAt).toLocaleTimeString()+'. Secure ore then or collect directly after return.'),secure);
    }
-   abort.disabled=sortie.secured&&sortie.quantity>0;
+   abort.disabled=sortie.payloads.some(d=>d.amount>0);
    abort.onclick=()=>{if(confirm('Recall the wing without collecting ore?'))run(async()=>{await economyAction('abort-wing',{ship:f.activeShip,flight:sortie.id});await refreshEconomy();});};
    refresh.onclick=()=>run(()=>refreshEconomy());drones.append(refresh,abort);command.disabled=v.now<sortie.readyAt;
   }else{
-   drones.append(el('p','Launch separately before starting a ship cycle. Drones share the belt and reserve hold space until collection. Recall before travel.'),target);
+   drones.append(el('p','Launch separately before starting a ship cycle. Drones share the belt and reserve hold space until collection. Recall before travel.'));
+   for(const d of f.drones.wing)for(let i=0;i<d.amount-d.standby;i++){
+    const pick=target.cloneNode(true),label=el('label',d.asset+' #'+(targets.length+1));
+    pick.setAttribute('aria-label','Drone asteroid '+(targets.length+1));label.append(pick);targets.push(pick);drones.append(label);
+   }
    command.disabled=f.docked||!!f.travel||!!v.readyAt||inCombat||!!f.exploration.pending||!f.belt.remaining;
   }
   command.onclick=()=>run(async()=>{
-   const result=await economyAction(sortie?'collect-wing':'launch-wing',{ship:f.activeShip,...(sortie?{flight:sortie.id}:{target:target.value})});
+   const result=await economyAction(sortie?'collect-wing':'launch-wing',{ship:f.activeShip,...(sortie?{flight:sortie.id}:{targets:targets.map(x=>x.value)})});
    await refreshEconomy();if(sortie)alert('Collected '+result.quantity+' '+result.ore);
   });
   drones.append(command);

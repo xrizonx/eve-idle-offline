@@ -1,3 +1,6 @@
+## v0.3G-dev177
+Assign a different asteroid to each active mining drone. Travel time, extraction and unloading follow each target, so nearby drones can unload before distant drones return.
+
 ## v0.3G-dev176
 Optional standing NPC orders remain eligible after placement and restart. The gateway checks both sides every 30 seconds against escrow limits and shared station quotas. Recent fills are visible to the owner.
 

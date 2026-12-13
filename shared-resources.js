@@ -15,7 +15,10 @@ function open(db,fitting){
   slot INTEGER NOT NULL CHECK(slot BETWEEN 1 AND 5),asset TEXT NOT NULL,
   planned INTEGER NOT NULL CHECK(planned>=0),amount INTEGER CHECK(amount BETWEEN 0 AND planned),
   PRIMARY KEY(flight,slot))`);
- const loads=db.prepare('SELECT slot,asset,planned,amount FROM world_drone_payloads WHERE flight=? ORDER BY slot');
+ db.exec(`CREATE TABLE IF NOT EXISTS world_drone_routes(
+  flight TEXT NOT NULL,slot INTEGER NOT NULL,target TEXT NOT NULL,travel INTEGER NOT NULL,
+  PRIMARY KEY(flight,slot),FOREIGN KEY(flight,slot) REFERENCES world_drone_payloads(flight,slot) ON DELETE CASCADE)`);
+ const loads=db.prepare('SELECT p.slot,p.asset,p.planned,p.amount,r.target,r.travel FROM world_drone_payloads p LEFT JOIN world_drone_routes r USING(flight,slot) WHERE p.flight=? ORDER BY p.slot');
  function manifest(ship,id,quantity){
   const units=list.all(ship).flatMap(d=>Array(d.amount-d.standby).fill(d.asset));
   const total=units.reduce((sum,k)=>sum+DRONES[k].yield,0);
@@ -27,22 +30,23 @@ function open(db,fitting){
    assigned=share;
   }
  }
- function secure(f,wing){
-  if(wing.secured||Date.now()<wing.returnAt)throw Error('Payload already secured or mining incomplete');
+ function secure(f,wing,slot=null){
   if(!wing.payloads.length)manifest(f.ship,wing.id,wing.quantity);
-  const total=extract(f.system,wing.quantity,wing.target);
-  let planned=0,assigned=0;
-  for(const d of loads.all(wing.id)){
-   planned+=d.planned;
-   const share=Math.floor(total*planned/wing.quantity);
-   db.prepare('UPDATE world_drone_payloads SET amount=? WHERE flight=? AND slot=?').run(share-assigned,wing.id,d.slot);
-   assigned=share;
+  const now=Date.now();
+  const ready=flight(f.ship,now).payloads.filter(d=>d.amount===null&&d.returnAt<=now&&(slot==null||slot===d.slot));
+  if(!ready.length)throw Error('Payload already secured or mining incomplete');
+  let total=0;
+  for(const d of ready){
+   const n=extract(f.system,d.planned,d.target);
+   db.prepare('UPDATE world_drone_payloads SET amount=? WHERE flight=? AND slot=?').run(n,wing.id,d.slot);
+   total+=n;
   }
-  if(assigned!==total)throw Error('Invalid wing allocation');
   return total;
  }
  function unload(f,wing,slot){
-  if(!wing.secured)secure(f,wing);
+  if(slot!=null&&!wing.payloads.some(d=>d.slot===slot))throw Error('Payload unavailable');
+  if(wing.payloads.some(d=>(slot==null||d.slot===slot)&&d.readyAt>Date.now()))throw Error('Drones still in flight');
+  if(!wing.payloads.length||wing.payloads.some(d=>(slot==null||d.slot===slot)&&d.amount===null))secure(f,wing,slot);
   const selected=loads.all(wing.id).filter(d=>slot==null||d.slot===slot);
   if(!selected.length)throw Error('Payload unavailable');
   for(const d of selected)db.prepare('DELETE FROM world_drone_payloads WHERE flight=? AND slot=?').run(wing.id,d.slot);
@@ -53,16 +57,36 @@ function open(db,fitting){
  function flight(ship,now=Date.now()){
   const r=airborne.get(ship);
   if(!r)return null;
-  const arrival=r.started+r.travel,returnAt=arrival+10000,readyAt=returnAt+r.travel;
-  const payloads=loads.all(r.id),secured=payloads.length>0&&payloads.every(d=>d.amount!==null);
-  const quantity=secured?payloads.reduce((sum,d)=>sum+d.amount,0):r.quantity;
-  return {...r,quantity,payloads,secured,returnAt,readyAt,phase:now<arrival?'Outbound':now<returnAt?'Mining':now<readyAt?'Returning':'Ready'};
+  const payloads=loads.all(r.id).map(d=>{
+   const travel=d.travel||r.travel,arrival=r.started+travel,returnAt=arrival+10000,readyAt=returnAt+travel;
+   return {...d,target:d.target||r.target,returnAt,readyAt,phase:now<arrival?'Outbound':now<returnAt?'Mining':now<readyAt?'Returning':'Ready'};
+  });
+  const pending=payloads.filter(d=>d.amount===null);
+  const quantity=payloads.length?payloads.reduce((n,d)=>n+(d.amount??d.planned),0):r.quantity;
+  const readyAt=payloads.length?Math.max(...payloads.map(d=>d.readyAt)):r.started+2*r.travel+10000;
+  const returnAt=pending.length?Math.min(...pending.map(d=>d.returnAt)):r.started+r.travel+10000;
+  const phases=new Set(payloads.map(d=>d.phase));
+  return {...r,quantity,payloads,secured:!!payloads.length&&!pending.length,returnAt,readyAt,
+   phase:phases.size>1?'Split flight':payloads[0]?.phase||(now>=readyAt?'Ready':'In flight')};
  }
- function launch(f,target,quantity){
+ function launch(f,target,quantity,targets){
   const rock=belt(f.system).asteroids.find(x=>x.id===target);
+  if(!rock?.remaining)throw Error('Select an asteroid with ore remaining');
   const travel=Math.ceil(rock.distance/5)*5000;
   db.prepare('INSERT INTO world_drone_flights VALUES(?,?,?,?,?,?)').run(f.ship,require('node:crypto').randomUUID(),target,quantity,Date.now(),travel);
   manifest(f.ship,airborne.get(f.ship).id,quantity);
+  if(targets!=null){
+   const wing=flight(f.ship),rocks=belt(f.system).asteroids;
+   if(!Array.isArray(targets)||targets.length!==wing.payloads.length)throw Error('Choose one target per drone');
+   for(const d of wing.payloads){
+    const dest=rocks.find(x=>x.id===targets[d.slot-1]);
+    if(!dest?.remaining)throw Error('Select an asteroid with ore remaining');
+    db.prepare('INSERT INTO world_drone_routes VALUES(?,?,?,?)').run(wing.id,d.slot,dest.id,Math.ceil(dest.distance/5)*5000);
+    const amount=Math.min(dest.remaining,d.planned);
+    dest.remaining-=amount;
+    db.prepare('UPDATE world_drone_payloads SET planned=? WHERE flight=? AND slot=?').run(amount,wing.id,d.slot);
+   }
+  }
   return flight(f.ship);
  }
  function finish(ship){db.prepare('DELETE FROM world_drone_flights WHERE ship=?').run(ship);}

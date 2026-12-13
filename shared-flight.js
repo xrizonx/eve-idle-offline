@@ -104,9 +104,9 @@ function open(db){
   if(action==='secure-wing'||action==='collect-wing'||action==='abort-wing'){
    if(!wing||a.ship!==f.ship||a.flight!==wing.id)throw Error('Refresh the active drone flight');
    if(action==='secure-wing')return {quantity:resources.secure(f,wing)};
-   if(action==='abort-wing'&&wing.secured&&wing.quantity)throw Error('Collect secured cargo first');
+   if(action==='abort-wing'&&wing.payloads.some(d=>d.amount>0))throw Error('Collect secured cargo first');
    const collect=action==='collect-wing';
-   if(collect&&wing.readyAt>Date.now())throw Error('Drones still in flight');
+   if(collect&&a.slot==null&&wing.readyAt>Date.now())throw Error('Drones still in flight');
    const quantity=collect?resources.unload(f,wing,a.slot):0;
    if(quantity)add(f,SYSTEMS[f.system].ore,quantity);
    if(!collect)resources.finish(f.ship);return {quantity,ore:SYSTEMS[f.system].ore};
@@ -116,6 +116,12 @@ function open(db){
    if(a.ship!==f.ship||p.cycle_ready)throw Error('Choose the current idle ship');
    const amount=resources.drones(f,false).yield;
    if(!amount)throw Error('Assign active mining drones first');
+   if(a.targets!=null){
+    if(!Array.isArray(a.targets)||!a.targets.length||a.targets.length>5)throw Error('Invalid drone targets');
+    const wing=resources.launch(f,a.targets[0],amount,a.targets);
+    checkMining(p,wing.quantity);
+    return {wing};
+   }
    const plan=planCycle(p,amount,a.target);
    return {wing:resources.launch(f,plan.target,plan.planned)};
   }

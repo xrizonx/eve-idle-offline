@@ -12,18 +12,22 @@ function open(db,fitting,add,room){
  system TEXT NOT NULL,epoch INTEGER NOT NULL,started INTEGER NOT NULL,rate INTEGER NOT NULL,maximum INTEGER NOT NULL)`);
  const cloud=db.prepare('SELECT * FROM world_gas_clouds WHERE system=?');
  const run=db.prepare('SELECT * FROM world_gas_runs WHERE pilot=?');
+ const prefixes={gas:'',wormhole:'wh:',archive:'archive:'};
  const gasZone=f=>SYSTEMS[f.system].sec<.5;
  const epoch=now=>Math.floor(now/gas.PERIOD);
  function gasSite(f,now,kind='gas'){
   const tier=SYSTEMS[f.system].wormholeClass;
-  const pocket=kind==='wormhole',asset=pocket?'Offline Sleeper Salvage':tier?gas.varieties[Math.floor((tier-1)/2)]:gas.GAS;
-  const key=pocket?'wh:'+f.system:f.system;
+  const archive=kind==='archive',pocket=kind!=='gas';
+  if(archive&&!tier)throw Error('Sleeper archives require wormhole travel');
+  const asset=archive?'Offline Sleeper Data':pocket?'Offline Sleeper Salvage':tier?gas.varieties[Math.floor((tier-1)/2)]:gas.GAS;
+  const key=prefixes[kind]+f.system;
   const skills=fitting.levels(f.pilot),list=modules.all(f.ship).map(m=>m.asset);
   const hull=SHIPS[f.hull],missing=[];
-  const training=pocket?((skills.Astrometrics||0)<3||!skills.Exploration?{Astrometrics:3,Exploration:1}:null):skills.Mining?null:{Mining:1};
+  const requirements={Astrometrics:Math.min(5,3+Math.floor((tier-1)/2)),Hacking:Math.ceil(tier/2),Exploration:1};
+  const training=archive?(Object.entries(requirements).some(([k,n])=>(skills[k]||0)<n)?requirements:null):pocket?((skills.Astrometrics||0)<3||!skills.Exploration?{Astrometrics:3,Exploration:1}:null):skills.Mining?null:{Mining:1};
   if(pocket){
-   if(training)missing.push('Astrometrics III and Exploration I');
-   for(const k of ['Core Probe Launcher I','Relic Analyzer I'])if(!list.includes(k))missing.push(k);
+   if(training)missing.push(Object.entries(training).map(([k,n])=>k+' '+n).join(', '));
+   for(const k of ['Core Probe Launcher I',archive?'Data Analyzer I':'Relic Analyzer I'])if(!list.includes(k))missing.push(k);
   }else{
   if(training)missing.push('Mining I');
   if(hull.role!=='mine')missing.push('mining hull');
@@ -31,8 +35,8 @@ function open(db,fitting,add,room){
   }
   const {free,hold}=room(f,asset);
   if(!free)missing.push(ITEMS[asset].vol+' m³ free in '+hold+' hold');
-  const rate=pocket?1+Math.floor((skills.Astrometrics||0)/2)+(skills['Relic Analysis']||0):gas.cycleYield({modules:list,skills:{Mining:0,...skills},shipTypes:{active:f.hull},ship:'active'},SHIPS);
-  const c=cloud.get(key),capacity=pocket?36:SYSTEMS[f.system].sec<.2?120:80;
+  const rate=archive?1+Math.floor((skills.Hacking||0)/3):pocket?1+Math.floor((skills.Astrometrics||0)/2)+(skills['Relic Analysis']||0):gas.cycleYield({modules:list,skills:{Mining:0,...skills},shipTypes:{active:f.hull},ship:'active'},SHIPS);
+  const c=cloud.get(key),capacity=archive?4+2*tier:pocket?36:SYSTEMS[f.system].sec<.2?120:80;
   const remaining=c?.epoch===epoch(now)?c.remaining:capacity;
   const resetAt=(epoch(now)+1)*gas.PERIOD;
   const cycles=Math.min(6,Math.floor((resetAt-now-1)/gas.CYCLE));
@@ -41,7 +45,7 @@ function open(db,fitting,add,room){
    rate,hold,duration:gas.CYCLE,maximum:Math.min(remaining,free,cycles*rate)};
  }
  function gasState(r,now){
-  return {...r,kind:r.system.startsWith('wh:')?'wormhole':'gas',ready_at:r.started+gas.CYCLE,expired:r.epoch!==epoch(now),
+  return {...r,kind:r.system.startsWith('archive:')?'archive':r.system.startsWith('wh:')?'wormhole':'gas',ready_at:r.started+gas.CYCLE,expired:r.epoch!==epoch(now),
    quantity:Math.min(r.maximum,Math.floor(Math.max(0,now-r.started)/gas.CYCLE)*r.rate)};
  }
  function harvest(f,a,now,r){
@@ -53,7 +57,7 @@ function open(db,fitting,add,room){
    db.prepare('INSERT INTO world_gas_runs VALUES(?,?,?,?,?,?,?)').run(f.pilot,f.ship,s.key,epoch(now),now,s.rate,s.maximum);
    return {kind:s.kind,readyAt:now+gas.CYCLE,quantity:s.maximum};
   }
-  if(!r||r.ship!==f.ship||!['gas','wormhole'].includes(a.kind)||r.system!==(a.kind==='wormhole'?'wh:':'')+f.system)throw Error('Gas operation changed');
+  if(!r||r.ship!==f.ship||typeof a.kind!=='string'||!Object.hasOwn(prefixes,a.kind)||r.system!==prefixes[a.kind]+f.system)throw Error('Gas operation changed');
   const pending=gasState(r,now);
   if(a.action==='cancel-exploration'){
    db.prepare('DELETE FROM world_gas_runs WHERE pilot=?').run(f.pilot);return {cancelled:true};
@@ -121,11 +125,11 @@ function open(db,fitting,add,room){
   const probeStock=cargo.get(f.ship,PROBE)?.amount||0;
   const gasRun=run.get(f.pilot);
   return {pending:gasRun?gasState(gasRun,now):pending?{...pending,hack:visibleHack(pending,now),expired:pending.day!==day(now)}:null,
-   sites:kinds.map(kind=>({...site(f,kind,now),...describe(kind),probeStock})).concat(gasZone(f)?[gasSite(f,now),gasSite(f,now,'wormhole')]:[])};
+   sites:kinds.map(kind=>({...site(f,kind,now),...describe(kind),probeStock})).concat(gasZone(f)?[gasSite(f,now),gasSite(f,now,'wormhole')]:[],SYSTEMS[f.system].wormholeClass?[gasSite(f,now,'archive')]:[])};
  }
  function guard(f){if(run.get(f.pilot)||op.get(f.pilot))throw Error('Claim or cancel the exploration operation first');}
  function act(f,a){const now=Date.now(),d=day(now),pending=op.get(f.pilot);if(a.ship!==f.ship||f.docked||f.arrival_at)throw Error('Use the selected undocked ship');
- const gasRun=run.get(f.pilot);if(gasRun||a.kind==='gas'||a.kind==='wormhole')return harvest(f,a,now,gasRun);
+ const gasRun=run.get(f.pilot);if(gasRun||(typeof a.kind==='string'&&Object.hasOwn(prefixes,a.kind)))return harvest(f,a,now,gasRun);
  if(a.action==='cancel-exploration'){if(!pending||pending.ship!==f.ship||pending.system!==f.system)throw Error('No matching exploration operation');db.prepare('DELETE FROM world_exploration_ops WHERE pilot=?').run(f.pilot);return {cancelled:true};}
  if(a.action==='start-exploration'){if(pending)throw Error('Exploration already pending');const s=site(f,a.kind,now),def=spec(f,a.kind);const info=profile(f)(a.kind);if(!s.remaining||!info.equipped)throw Error('Site depleted or required equipment/skills missing');const duration=info.duration;if(now+duration>=s.resetAt)throw Error('Site resets before cycle completes');if(a.kind!=='ice'){const n=cargo.get(f.ship,PROBE)?.amount||0;if(!n)throw Error('Load scanner probes into ship cargo');db.prepare("UPDATE world_ship_cargo SET amount=amount-1 WHERE ship=? AND hold='cargo' AND asset=?").run(f.ship,PROBE);}
  const quantity=a.kind==='ice'?Math.min(s.remaining,modules.all(f.ship).filter(x=>[ice.LASER,ice.HARVESTER].includes(x.asset)).length):def.quantity;

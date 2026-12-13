@@ -182,5 +182,14 @@ pass('original gift moves all research and rejects stale or busy originals',()=>
  buy(asset);assert.throws(()=>act('transfer-original',{asset,me:0,te:0,target:'q'}),/already owns/);
  assert.equal(offer(asset).me,0);
 });
+pass('wormhole inputs manufacture both decryptors in the shared station',()=>{
+ fund('ISK',10000000);
+ for(const k of ['Accelerant Decryptor','Symmetry Decryptor']){
+  const initial=stock(k);buy(k);
+  for(const [key,n] of Object.entries(offer(k).materials))fund(key,n);
+  const j=install(k,1);assert.equal(stock('Offline Sleeper Data'),0);assert.equal(stock('Offline Fullerite Condensate'),0);
+  ready(j);act('deliver-job',{job:j});assert.equal(stock(k),initial+1);
+ }
+});
 console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

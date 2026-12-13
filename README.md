@@ -1,10 +1,14 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev200
+# EvE-Offline-IDLEL3S — v0.3G-dev201
+
+## dev201
+
+Inside C1–C6 use a Core Probe Launcher I and Data Analyzer I to recover Sleeper Data. Each archive refreshes every half hour. Train Exploration I, Astrometrics III–V and Hacking I–III according to depth. In Industry combine one data unit and two Fullerite Condensate with two Burned Logic Circuits for an Accelerant Decryptor, or two Conductive Polymer for a Symmetry Decryptor.
 
 ## dev198–200
 
 **EvE-Offline-IDLEL3S** includes all 430 published category 6 ships in [CCP static data](https://developers.eveonline.com/static-data) build 3820848, plus 29 legacy designs. The snapshot includes special editions and capsules. Their inclusion does not imply that they are currently obtainable on Tranquility. Hull capabilities, prices, slots and skills follow local game rules. Named hulls reduce travel time by one percentage point per relevant skill level, or two for transport hulls, subject to the travel floor. The shipyard lists each skill.
 
-**Artwork** includes 3,672 original catalog symbols. Run `Import-All-Art.cmd --local --report=art-coverage.json` to export them without network access. See [artwork checks](ARTWORK-v03g23.md). Keep the existing launcher and save folder names when upgrading.
+**Artwork** includes 3,676 original catalog symbols. Run `Import-All-Art.cmd --local --report=art-coverage.json` to export them without network access. See [artwork checks](ARTWORK-v03g23.md). Keep the existing launcher and save folder names when upgrading.
 
 ## dev194–197
 
@@ -196,10 +200,10 @@ Run `node Release-Recovery.js`, `node Shared-Market-SelfTest.js`, and `node Shar
 
 ## Dev138 — expanded manufacturing, ME/TE research and packaged hulls
 
-- The 820 manufacturing recipes include 362 non-hull products and 458 hull recipes mapped to their existing packaged hull inventory items. Original prices remain max(1,000 ISK, five times catalog price); each run produces one inventory unit. Recipe search and owned-original status are available in the lobby.
+- The 822 manufacturing recipes include 364 non-hull products and 458 hull recipes mapped to their existing packaged hull inventory items. Original prices remain max(1,000 ISK, five times catalog price); each run produces one inventory unit. Recipe search and owned-original status are available in the lobby.
 - Docked pilots can research station-local originals to ME 5 and TE 5. ME reduces base material requirements by 2% per level (rounded up per run, minimum one); TE reduces duration by 4% per level. Existing skill modifiers also apply. Research takes 60 seconds times target level, reduced by Research skill; uses a normal concurrent job slot and locks the original until delivery or cancellation. No research fees or skill gates in this initial shared implementation. Quotes bind research level, terms and duration; completed jobs must be delivered. Two new SQLite tables store researched levels and pending research job details.
 - Hull manufacturing delivers a packaged inventory item rather than minting an owned ship. Packages can be sold on the shared market, transported when capacity permits, and consumed by docked assembly into an individual parked ship, subject to existing hull eligibility and 16-ship limit. Assembling never replaces the active ship. Replays cannot create extra ships. Reverse packaging, fitted ship sale and ship loss remain outstanding.
-- All 820 recipes are catalog-available, not necessarily currently obtainable through gameplay: advanced input extraction, invention/copies, facilities, fees, multi-stage supply chains and balanced NPC liquidity are still outstanding. Research and production use elapsed server time with explicit delivery, no new timers/polling or JSON gameplay saves. Run `node Shared-Industry-SelfTest.js` for 15 new direct SQLite assertions.
+- All 822 recipes are catalog-available, not necessarily currently obtainable through gameplay: advanced input extraction, invention/copies, facilities, fees, multi-stage supply chains and balanced NPC liquidity are still outstanding. Research and production use elapsed server time with explicit delivery, no new timers/polling or JSON gameplay saves. Run `node Shared-Industry-SelfTest.js` for 15 new direct SQLite assertions.
 
 ## Dev142 shared NPC patrols
 

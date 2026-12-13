@@ -2,7 +2,7 @@
 
 ## Original symbols and offline export
 
-The game serves its own geometric badges for 459 hulls, 127 skills, 1,446 items and 820 recipes each for originals and copies. They are available without installing art. Use `Import-All-Art.cmd --local --report=art-coverage.json` for an offline export. The file `public/official-art/idle-symbols.json` maps each of the 3,672 local routes to SVG markup. The game produces these symbols directly from the catalog and never executes exported files. Supported existing cache images take precedence in the offline client.
+The game serves its own geometric badges for 459 hulls, 127 skills, 1,446 items and 822 recipes each for originals and copies. They are available without installing art. Use `Import-All-Art.cmd --local --report=art-coverage.json` for an offline export. The file `public/official-art/idle-symbols.json` maps each of the 3,676 local routes to SVG markup. The game produces these symbols directly from the catalog and never executes exported files. Supported existing cache images take precedence in the offline client.
 
 ## Endpoint audit, December 2026
 

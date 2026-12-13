@@ -1,3 +1,6 @@
+## v0.3G-dev201
+Recover Sleeper Data from class-scaled archives and process wormhole materials into two invention decryptors.
+
 ## v0.3G-dev200
 Give every hull, skill, item and blueprint a local symbol, add offline artwork export, and exclude unsupported image requests.
 

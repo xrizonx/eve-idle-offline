@@ -114,7 +114,7 @@ check('gas runs cap output, compete for a shared cloud and persist with hull-spe
   op('cancel-exploration','gas');
   assert.throws(()=>op('start-exploration','wormhole'));
   act('dock');skill('p','Astrometrics',4);skill('p','Exploration',3);skill('p','Relic Analysis',3);
-  for(const asset of ['Core Probe Launcher I','Relic Analyzer I']){
+  for(const asset of ['Core Probe Launcher I','Relic Analyzer I','Data Analyzer I']){
    db.prepare("INSERT INTO world_ledger_balances VALUES('p',?,'Tama',1)").run(asset);
    act('fit-module',{asset,ship:ship('p')});
   }
@@ -135,6 +135,15 @@ check('gas runs cap output, compete for a shared cloud and persist with hull-spe
    assert.equal(qty(k),9);assert.equal(v().flight.cargo.find(x=>x.asset===k).hold,'ore');
   };
   extract(0);
+  db.exec("DELETE FROM world_pilot_skills WHERE pilot='p' AND skill='Hacking'");assert.throws(()=>op('start-exploration','archive'));
+  skill('p','Hacking',3);op('start-exploration','archive');
+  db.close();start();reopen();now+=10000;
+  assert.equal(pending('p').kind,'archive');
+  assert.throws(()=>op('claim-exploration','wormhole'));
+  const req={requestId:'archive-replay-test-01'};
+  assert.equal(op('claim-exploration','archive','p',req).explorationResult.quantity,2);
+  assert(op('claim-exploration','archive','p',req).replayed);
+  assert.equal(site('archive').remaining,4);assert.equal(qty('Offline Sleeper Data'),2);
   now=Math.ceil(now/(3*gas.PERIOD))*3*gas.PERIOD;
   const shortcut=()=>v().flight.passages.find(x=>x.expires);
   assert.equal(shortcut().system,'Offline C4');
@@ -148,7 +157,7 @@ check('gas runs cap output, compete for a shared cloud and persist with hull-spe
   skill('p','Astrometrics',5);jump('Offline C5');jump('Offline C6');extract(2);
   skill('p','Astrometrics',1);
   for(let i=5;i>=1;i--)jump('Offline C'+i);
-  jump('Tama');assert.equal(qty(loot.asset),12);for(const k of gas.varieties)assert.equal(qty(k),9);
+  jump('Tama');assert.throws(()=>op('start-exploration','archive'));assert.equal(qty(loot.asset),12);for(const k of gas.varieties)assert.equal(qty(k),9);
  }finally{Date.now=clock;}
 });
 check('gas refining consumes whole batches, binds skills and credits condensate once',()=>{

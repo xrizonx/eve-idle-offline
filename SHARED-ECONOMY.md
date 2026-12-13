@@ -1,4 +1,11 @@
-# Shared economy — dev176
+# Shared economy — dev181
+
+## dev177–181
+- **Drones** gives every active mining drone an asteroid selector. Each flight uses the target distance for its return time. Check the flight and unload nearby drones while distant ones finish. Securing ore collects only completed mining work.
+- **Industry** supports 26 invention paths. Select a source recipe to see the upgrade, then use a station copy to review science requirements and decryptors. Existing purchases and original recipes remain available. Invented copies require Industry V and the two relevant sciences to manufacture.
+- **Fleets** separates standard patrols from loss-enabled patrols. Every participant must explicitly accept ship loss for the selected plan. Defeat destroys the ship. Surviving participants who dealt damage receive their own bounty and NPC wreck.
+- **Convoys** can visit up to five distinct connected stations. Enter units per carrier per stop and check the total before dispatch. Each pilot completes each arrival separately. The owner receives that stop’s share and the carrier starts the next leg with the remaining sealed cargo.
+- **Trade → Regional prices** compares station bids and asks for the selected item. Choose a region, toggle NPC quotes, or sort by route length. Expand a station to inspect its route and quantities at every price level. The estimate includes gate travel only. Your orders are excluded. Travel to the station to trade.
 
 ## dev172–176
 - **Drones** shows one payload per active drone. After mining finishes, secure ore for the return trip or collect it directly on arrival. Securing debits the shared rock. Unload one drone or the whole wing. The wing shares its flight timer.

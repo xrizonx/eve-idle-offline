@@ -4,7 +4,7 @@ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'eve-commerce-')),file=path.join(
 const pass=(label,fn)=>{fn();n++;console.log('PASS '+label);};
 const owner={p:'a',q:'b',r:'c',s:'a'};const act=(action,opts={},pilot='p')=>e.act(owner[pilot],{pilot,action,requestId:'dev139-commerce-'+String(++seq).padStart(8,'0'),...opts});
 const view=(p='p',item='Tritanium')=>act('view',{item},p),balance=(p,k,station=k==='ISK'?'global':'Jita')=>db.prepare('SELECT amount FROM world_ledger_balances WHERE owner=? AND asset=? AND location=?').get(p,k,station)?.amount||0;
-const fund=(p,k,a)=>db.prepare('INSERT INTO world_ledger_balances VALUES(?,?,?,?) ON CONFLICT(owner,asset,location) DO UPDATE SET amount=excluded.amount').run(p,k,k==='ISK'?'global':'Jita',a);
+const fund=(p,k,a,station='Jita')=>db.prepare('INSERT INTO world_ledger_balances VALUES(?,?,?,?) ON CONFLICT(owner,asset,location) DO UPDATE SET amount=excluded.amount').run(p,k,k==='ISK'?'global':station,a);
 const quote=(p='p',item='Tritanium')=>view(p,item).commerce.npc;const offer=(extra={},p='p')=>act('trade-offer',{target:'q',giveAsset:'Veldspar',giveQty:10,wantAsset:'ISK',wantQty:100,...extra},p).tradeId;
 const reopen=()=>{db.close();db=new DatabaseSync(file);db.exec('PRAGMA foreign_keys=ON');e=open(db);};
 try{db.exec("PRAGMA foreign_keys=ON; CREATE TABLE accounts(id TEXT PRIMARY KEY,suspended INTEGER); CREATE TABLE pilots(id TEXT PRIMARY KEY,account_id TEXT,name TEXT,slot INTEGER); INSERT INTO accounts VALUES('a',0),('b',0),('c',0); INSERT INTO pilots VALUES('p','a','Pilot',1),('q','b','Other',1),('r','c','Third',1),('s','a','Alt',2);");e=open(db);for(const p of Object.keys(owner)){db.exec('BEGIN');e.init(p);db.exec('COMMIT');}
@@ -94,6 +94,25 @@ pass('standing NPC sale restores demand with no offline opt-in for ordinary orde
  const open=view('q').mine;
  assert(open.some(o=>o.id===ordinary.orderId));assert(!open.some(o=>o.id===standing.orderId));
  assert.equal(quote('q',item).availableToSell,q.limit-3);
+});
+pass('regional depth combines public station levels and preserves physical custody',()=>{
+ const item='Veldspar',book=(region)=>act('regional-book',{item,region});
+ assert.throws(()=>book('Unknown region'));
+ assert.throws(()=>act('regional-book',{item:'__proto__'}));
+ db.exec("UPDATE world_flight_pilots SET system='Perimeter',docked=1 WHERE pilot='q';UPDATE world_owned_ships SET system='Perimeter' WHERE pilot='q';UPDATE world_economy_pilots SET station='Perimeter' WHERE id='q'");
+ fund('q',item,50,'Perimeter');
+ const place=(quantity,price)=>act('place',{item,quantity,price,side:'sell'},'q');
+ const o=place(5,103);place(7,103);place(3,105);
+ const station=()=>book().rows.find(x=>x.station==='Perimeter');
+ assert.deepEqual(station().sell,[{price:103,amount:12},{price:105,amount:3}]);
+ assert.deepEqual(station().route,['Jita','Perimeter']);
+ assert.ok(station().bid);assert.ok(station().ask);
+ assert(!book('Lonetrek').rows.some(x=>x.station==='Perimeter'));
+ assert.throws(()=>act('take',{order:o.orderId,price:103,quantity:1}),/station/);
+ assert.equal(act('regional-book',{item},'q').rows.find(r=>r.station==='Perimeter').sell.length,0);
+ db.exec("UPDATE accounts SET suspended=1 WHERE id='b'");assert.equal(station().sell.length,0);
+ db.exec("UPDATE accounts SET suspended=0 WHERE id='b'");
+ assert.equal(balance('q',item,'Perimeter'),35);
 });
 pass('restart persists completed state, quota and foreign keys',()=>{const avail=quote().availableToBuy;reopen();assert.equal(quote().availableToBuy,avail);assert.equal(db.prepare('SELECT status FROM world_direct_trades WHERE id=?').get(trade).status,'completed');assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});
 console.log('TOTAL '+n);

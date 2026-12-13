@@ -335,3 +335,8 @@ header{background:#111d2a}.card,#status,.kpi{border-color:var(--border)}.card>h3
 .site-grid button{margin:0;padding:2px;min-height:54px;min-width:0;overflow-wrap:anywhere;font-size:.8rem;white-space:normal}
 .site-grid .cleared:disabled{background:#123c40;color:#77e7dc;opacity:1}
 .site-grid .defense{color:#ffcd89;border-color:#cc8446}
+
+.regional-market .library-list details{border-top:1px solid #365267;padding:9px 4px}
+.regional-market .library-list summary{cursor:pointer;line-height:1.35;overflow-wrap:anywhere}
+.regional-market .library-list details div{padding:8px 12px;border-left:2px solid #63d7e8}
+.regional-market .library-list b{display:block;color:#7ce5d3;margin-top:10px}

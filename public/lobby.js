@@ -272,8 +272,8 @@ if(f.docked){const search=el('input'),select=el('select'),desc=el('p'),buy=el('b
  }
  industry.append(library);}industry.classList.add('pilot-industry');state.append(industry);
 if(f.docked){const refine=el('details');refine.append(el('summary','Station ore and ice refining'),el('p','Uses catalog reference prices for service fees, not live market quotes.'));for(const i of v.inventory.filter(x=>v.refinable.includes(x.asset))){const b=el('button','Refine '+i.asset+'…');b.type='button';b.onclick=()=>{const qty=prompt('Quantity to refine',String(Math.min(i.amount,100)));if(qty===null)return;run(async()=>{const q=await economyAction('refine-quote',{asset:i.asset,quantity:Number(qty)});if(!q.affordable)throw Error('Insufficient ore or ISK for this quote');if(confirm('Refine '+q.quantity+' '+q.asset+' for '+q.fee+' ISK? Receive '+Object.entries(q.outputs).map(([k,n])=>n+' '+k).join(', ')+' into station inventory.')){await economyAction('refine-ore',{asset:i.asset,quantity:q.quantity,quote:q.quote});await refreshEconomy();}});};refine.append(b);}state.append(refine);for(const i of v.inventory){const b=el('button','Load '+i.asset+'…');b.type='button';b.onclick=()=>{const q=prompt('Quantity to load',String(Math.min(i.amount,100)));if(q!==null)run(async()=>{await economyAction('load',{asset:i.asset,quantity:Number(q)});await refreshEconomy();});};state.append(b);}for(const i of f.cargo){const b=el('button','Unload '+i.amount+' '+i.asset);b.type='button';b.onclick=()=>run(async()=>{await economyAction('unload',{asset:i.asset,quantity:i.amount,hold:i.hold});await refreshEconomy();});state.append(b);}}
-const commerce=el('details');commerce.className='pilot-commerce';commerce.open=economyCommerceOpen;commerce.ontoggle=()=>{economyCommerceOpen=commerce.open;};commerce.append(el('summary','Station NPC supply & direct trade'),el('p','NPC quotas reset daily at 00:00 UTC; limit orders can include current NPC prices at placement. Direct offers do not reserve assets and expire after one hour. Both pilots must remain docked here at acceptance.'));
-commerce.append(vendorBoard(v));const c=v.commerce,q=c.npc;commerce.append(el('h4','NPC supply · '+v.item));if(q){commerce.append(el('p',q.availableToBuy.toLocaleString()+' available at '+q.buyPrice.toLocaleString()+' ISK each · NPC buys up to '+q.availableToSell.toLocaleString()+' at '+q.sellPrice.toLocaleString()+' ISK each'));for(const side of ['buy','sell']){const b=el('button',side==='buy'?'Buy from NPC…':'Sell to NPC…');b.type='button';b.disabled=!f.docked||!(side==='buy'?q.availableToBuy:q.availableToSell);b.onclick=()=>{const qty=prompt('Quantity','1');if(qty===null)return;const n=Number(qty),unit=side==='buy'?q.buyPrice:q.sellPrice;if(!Number.isSafeInteger(n)||n<1)return;if(confirm((side==='buy'?'Buy ':'Sell ')+n+' '+q.asset+' for '+(n*unit).toLocaleString()+' ISK?'))run(async()=>{await economyAction('npc-'+side,{asset:q.asset,quantity:n,quote:q.quote});await refreshEconomy();});};commerce.append(b);}}else commerce.append(el('p','NPC supply is not available for this item. Select a manufacturing input or ore in the market item field.'));
+const commerce=el('details');commerce.className='pilot-commerce';commerce.open=economyCommerceOpen;commerce.ontoggle=()=>{economyCommerceOpen=commerce.open;};commerce.append(el('summary','Regional markets, NPC supply & direct trade'),el('p','NPC quotas reset daily at 00:00 UTC; limit orders can include current NPC prices at placement. Direct offers do not reserve assets and expire after one hour. Both pilots must remain docked here at acceptance.'));
+commerce.append(regionalMarket(v),vendorBoard(v));const c=v.commerce,q=c.npc;commerce.append(el('h4','NPC supply · '+v.item));if(q){commerce.append(el('p',q.availableToBuy.toLocaleString()+' available at '+q.buyPrice.toLocaleString()+' ISK each · NPC buys up to '+q.availableToSell.toLocaleString()+' at '+q.sellPrice.toLocaleString()+' ISK each'));for(const side of ['buy','sell']){const b=el('button',side==='buy'?'Buy from NPC…':'Sell to NPC…');b.type='button';b.disabled=!f.docked||!(side==='buy'?q.availableToBuy:q.availableToSell);b.onclick=()=>{const qty=prompt('Quantity','1');if(qty===null)return;const n=Number(qty),unit=side==='buy'?q.buyPrice:q.sellPrice;if(!Number.isSafeInteger(n)||n<1)return;if(confirm((side==='buy'?'Buy ':'Sell ')+n+' '+q.asset+' for '+(n*unit).toLocaleString()+' ISK?'))run(async()=>{await economyAction('npc-'+side,{asset:q.asset,quantity:n,quote:q.quote});await refreshEconomy();});};commerce.append(b);}}else commerce.append(el('p','NPC supply is not available for this item. Select a manufacturing input or ore in the market item field.'));
 commerce.append(el('h4','Direct trade offers'));for(const t of c.pending){const incoming=t.recipient===v.pilot,r=el('article');r.className='lobby-card';r.append(el('strong',incoming?'From '+t.senderName:'To '+t.recipientName),el('p',t.senderName+' gives '+t.give_qty+' '+t.give_asset+'; '+t.recipientName+' gives '+t.want_qty+' '+t.want_asset),el('p',t.station+' · expires '+new Date(t.expires).toLocaleTimeString()));for(const action of incoming?['trade-accept','trade-decline']:['trade-cancel']){const b=el('button',action==='trade-accept'?'Accept & settle…':action==='trade-decline'?'Decline':'Cancel');b.type='button';b.disabled=action==='trade-accept'&&(!f.docked||f.system!==t.station);b.onclick=()=>{if(action==='trade-accept'&&!confirm('Settle exactly the displayed offer? Both sides must have the stated assets.'))return;run(async()=>{await economyAction(action,{trade:t.id});await refreshEconomy();});};r.append(b);}commerce.append(r);}
 if(f.docked&&c.nearby.length){const form=el('form'),target=el('select');for(const p of c.nearby){const opt=el('option',p.name+' · '+p.id.slice(0,8));opt.value=p.id;target.append(opt);}function field(label,kind,def){const l=el('label',label),i=el('input');i.type=kind;i.required=true;i.value=def;if(kind==='number'){i.min='1';i.max='1000000000';i.step='1';}else{i.maxLength=120;i.setAttribute('list','economy-items');}l.append(i);form.append(l);return i;}const l=el('label','Docked recipient');l.append(target);form.append(l);const give=field('You give (catalog item or ISK)','text',v.item),gq=field('Quantity you give','number','1'),want=field('You receive (catalog item or ISK)','text','ISK'),wq=field('Quantity you receive','number','1'),b=el('button','Send confirmed offer…');form.append(b);form.onsubmit=e=>{e.preventDefault();if(confirm('Offer '+gq.value+' '+give.value+' for '+wq.value+' '+want.value+'? No assets are reserved until acceptance.'))run(async()=>{await economyAction('trade-offer',{target:target.value,giveAsset:give.value.trim(),giveQty:Number(gq.value),wantAsset:want.value.trim(),wantQty:Number(wq.value)});await refreshEconomy();});};commerce.append(form);}else commerce.append(el('p','No eligible docked recipient at this station.'));state.append(commerce);
 const treasury=el('details');treasury.open=economyTreasuryOpen;treasury.ontoggle=()=>{economyTreasuryOpen=treasury.open;};treasury.append(el('summary','Corporation treasury'));const tr=v.treasury;
@@ -298,6 +298,60 @@ book.append(el('h3','Your escrowed orders'));for(const o of v.mine){const row=el
 $('economy-panel').ontoggle=()=>{if($('economy-panel').open)run(()=>refreshEconomy());};$('economy-refresh').onclick=()=>run(()=>refreshEconomy());$('economy-pilot').onchange=()=>run(()=>refreshEconomy());$('economy-order').onsubmit=e=>{e.preventDefault();const a=Object.fromEntries(new FormData(e.currentTarget));if(!confirm('Place '+a.side+' limit order for '+a.quantity+' units at '+a.price+' ISK each? '+(a.standingNpc?'Keep matching NPC quotes until filled or cancelled, including while offline. ':a.includeNpc?'Include NPC quotes. ':'Players only. ')+'Unfilled quantity remains escrowed.'))return;run(async()=>{const r=await economyAction('place',{side:a.side,includeNpc:!!a.includeNpc,standingNpc:!!a.standingNpc,quantity:Number(a.quantity),price:Number(a.price)});await refreshEconomy();const fills=r.fills||[],q=fills.reduce((n,f)=>n+f.quantity,0),v=fills.reduce((n,f)=>n+f.value,0);if(q)alert('Matched '+q.toLocaleString()+' units for '+v.toLocaleString()+' ISK. NPC units: '+fills.filter(x=>x.npc).reduce((n,x)=>n+x.quantity,0)+'. Remaining: '+r.remaining.toLocaleString());});};
 run(refresh);
 
+function regionalMarket(v){
+ const panel=el('details'),tools=el('div'),region=el('select'),order=el('select'),npc=el('input'),label=el('label');
+ const list=el('div'),status=el('p'),refresh=el('button','Refresh prices');
+ panel.className='regional-market';tools.className='library-tools';list.className='library-list';
+ region.setAttribute('aria-label','Market region');order.setAttribute('aria-label','Rank stations');
+ for(const name of ['Lowest ask','Highest bid','Fewest jumps'])order.append(el('option',name));
+ npc.type='checkbox';npc.checked=true;label.append(npc,el('span','Include NPCs'));
+ refresh.type='button';status.setAttribute('role','status');
+ tools.append(region,order,label,refresh);
+ panel.append(el('summary','Regional prices · '+v.item),tools,status,list);
+ let book;
+ function levels(rows,vendor,side){
+  const prices=rows.map(r=>({...r,npc:0}));
+  if(npc.checked&&vendor){
+   const same=prices.find(r=>r.price===vendor.price);
+   if(same){same.amount+=vendor.amount;same.npc=vendor.amount;}
+   else prices.push({...vendor,npc:vendor.amount});
+  }
+  return prices.sort((a,b)=>side*(a.price-b.price));
+ }
+ function draw(){
+  if(!book)return;
+  const rows=book.rows.map(r=>({...r,bids:levels(r.buy,r.bid,-1),asks:levels(r.sell,r.ask,1),jumps:r.route?r.route.length-1:Infinity}));
+  const value=r=>order.selectedIndex===2?r.jumps:order.selectedIndex===1?-(r.bids[0]?.price??-Infinity):r.asks[0]?.price??Infinity;
+  rows.sort((a,b)=>value(a)-value(b)||a.jumps-b.jumps||a.station.localeCompare(b.station));
+  status.textContent=book.region+' · '+rows.length+' stations · '+new Date(book.now).toLocaleTimeString()+' · Your own orders are excluded. Dock locally to trade.';
+  list.replaceChildren();
+  const quote=r=>r?r.price.toLocaleString()+' ISK × '+r.amount.toLocaleString()+(r.npc?' ('+r.npc.toLocaleString()+' NPC)':''):'—';
+  for(const r of rows){
+   const detail=el('details'),summary=el('summary'),line=el('div');
+   const route=r.route?r.jumps?r.jumps+' jumps · '+(v.flight.travelMs*r.jumps/1000).toFixed(1)+' s':'Here':'No station route';
+   summary.append(el('strong',r.station+' · '+route),el('small','Bid '+quote(r.bids[0])),el('small','Ask '+quote(r.asks[0])));
+   detail.append(summary);
+   if(r.route)line.append(el('p',r.route.join(' → ')));
+   for(const [name,data] of [['Buy orders',r.bids],['Sell orders',r.asks]]){
+    line.append(el('b',name+' · '+data.length+' price levels'));
+    for(const row of data)line.append(el('small',quote(row)));
+   }
+   detail.append(line);list.append(detail);
+  }
+ }
+ function load(){
+  const item=$('economy-item').value.trim()||v.item;
+  run(async()=>{
+   const result=await economyAction('regional-book',{item,region:region.value||undefined});
+   book=result;region.replaceChildren(...book.regions.map(name=>el('option',name)));region.value=book.region;
+   panel.querySelector('summary').textContent='Regional prices · '+item;
+   draw();
+  });
+ }
+ panel.ontoggle=()=>{if(panel.open)load();};
+ refresh.onclick=region.onchange=load;order.onchange=npc.onchange=draw;
+ return panel;
+}
 function vendorBoard(v){
  const panel=el('details'),tools=el('div'),search=el('input'),owned=el('input'),label=el('label'),list=el('div'),summary=el('p');
  panel.append(el('summary','Browse NPC bids and asks · '+v.commerce.npcItems+' items'));

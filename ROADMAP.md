@@ -1,4 +1,11 @@
-# EvE-Idle v0.3G-dev176 — release roadmap
+# EvE-Idle v0.3G-dev181 — release roadmap
+
+## dev177–181
+- **Drones** gives every active mining drone an asteroid selector. Each flight uses the target distance for its return time. Check the flight and unload nearby drones while distant ones finish. Securing ore collects only completed mining work.
+- **Industry** supports 26 invention paths. Select a source recipe to see the upgrade, then use a station copy to review science requirements and decryptors. Existing purchases and original recipes remain available. Invented copies require Industry V and the two relevant sciences to manufacture.
+- **Fleets** separates standard patrols from loss-enabled patrols. Every participant must explicitly accept ship loss for the selected plan. Defeat destroys the ship. Surviving participants who dealt damage receive their own bounty and NPC wreck.
+- **Convoys** can visit up to five distinct connected stations. Enter units per carrier per stop and check the total before dispatch. Each pilot completes each arrival separately. The owner receives that stop’s share and the carrier starts the next leg with the remaining sealed cargo.
+- **Trade → Regional prices** compares station bids and asks for the selected item. Choose a region, toggle NPC quotes, or sort by route length. Expand a station to inspect its route and quantities at every price level. The estimate includes gate travel only. Your orders are excluded. Travel to the station to trade.
 
 ## dev172–176
 - **Drones** shows one payload per active drone. After mining finishes, secure ore for the return trip or collect it directly on arrival. Securing debits the shared rock. Unload one drone or the whole wing. The wing shares its flight timer.
@@ -23,11 +30,11 @@ The Station circuit links all five agent specializations. The shared game suppor
 
 | Area | Remaining parity work |
 | --- | --- |
-| Resources | Independent flight destinations, advanced gas sites and depletion rules |
-| Industry | Transfer of blueprint copies and additional invention recipes |
-| Missions | Additional mission variants, multi-stop freight, time bonuses and decline penalties |
-| Economy | Regional depth and receipt retention |
-| Fleets | Higher-risk fleet patrols and multi-stop convoys |
+| Resources | Advanced gas sites and depletion rules |
+| Industry | Blueprint transfer and broader invention coverage |
+| Missions | Additional mission variants, multi-stop agent courier missions, time bonuses and decline penalties |
+| Economy | Receipt retention and regional price history |
+| Fleets | Fleet support roles and variable cargo allocations by stop |
 | Qualification | Multi-worker concurrency, physical mobile devices and endurance testing |
 
 Shared and isolated inventories remain separate. Preserve existing saves. Older release entries below describe their original versions.

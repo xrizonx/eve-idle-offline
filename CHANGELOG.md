@@ -1,3 +1,6 @@
+## v0.3G-dev181
+Regional markets display player depth and optional NPC quotes by station. Compare routes and gate time, expand price levels, and dock locally to trade.
+
 ## v0.3G-dev180
 Plan up to five adjacent convoy stops with an equal delivery per ship at each station. Completing an arrival transfers only that stop’s freight and starts the next leg. The full route is shown before consent.
 

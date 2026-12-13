@@ -2,7 +2,7 @@
 // NPC vendor is an explicit bounded source/sink, NOT a player market maker.
 // Direct offers are immutable, non-reserving until recipient acceptance.
 const crypto=require('node:crypto');
-const {ITEMS,MARKET_DIRECTORY,RECIPES,REFINE}=require('./game');
+const {SYSTEMS,ITEMS,MARKET_DIRECTORY,RECIPES,REFINE}=require('./game');
 const {open:openLedger}=require('./shared-ledger');
 const MAX=1000000000000000,DAY=86400000,EXPIRY=3600000;
 const validItem=k=>typeof k==='string'&&Object.hasOwn(ITEMS,k)&&Object.hasOwn(MARKET_DIRECTORY,k)&&!ITEMS[k].hull;
@@ -24,6 +24,32 @@ function open(db,{saleTax=()=>null}={}){
  const trading=db.prepare("SELECT skill,level FROM world_pilot_skills WHERE pilot=? AND skill IN ('Trade','Broker Relations')");
  function spread(id){
   return 50-trading.all(id).reduce((n,r)=>n+r.level*(r.skill==='Trade'?2:1),0);
+ }
+ const stations=Object.keys(SYSTEMS).filter(k=>SYSTEMS[k].station);
+ const regionOf=k=>SYSTEMS[k]?.reference?.region||'Frontier';
+ const regions=[...new Set(stations.map(regionOf))].sort();
+ const depth=db.prepare(`SELECT o.location,o.side,o.price,SUM(o.remaining) AS amount
+  FROM world_market_orders o JOIN pilots p ON p.id=o.owner JOIN accounts a ON a.id=p.account_id
+  WHERE o.status='open' AND o.asset=? AND o.owner<>? AND a.suspended=0
+  GROUP BY o.location,o.side,o.price ORDER BY o.location,o.side,CASE WHEN o.side='buy' THEN -o.price ELSE o.price END`);
+ function regional(p,item,region=regionOf(p.station)){
+  if(typeof item!=='string'||!Object.hasOwn(MARKET_DIRECTORY,item)||!regions.includes(region))throw Error('Choose a catalog item and known region');
+  const now=Date.now(),margin=spread(p.id),routes=new Map([[p.station,[p.station]]]);
+  for(const [system,path] of routes){
+   for(const next of SYSTEMS[system].links)if(SYSTEMS[next]?.station&&!routes.has(next))routes.set(next,[...path,next]);
+  }
+  const orders=new Map();
+  for(const row of depth.all(item,p.id)){
+   if(!orders.has(row.location))orders.set(row.location,{buy:[],sell:[]});
+   orders.get(row.location)[row.side].push({price:row.price,amount:row.amount});
+  }
+  const rows=stations.filter(k=>regionOf(k)===region).map(station=>{
+   const q=npc({id:p.id,station},item,now,margin);
+   return {station,route:routes.get(station)||null,...(orders.get(station)||{buy:[],sell:[]}),
+    bid:q?.availableToSell?{price:q.sellPrice,amount:q.availableToSell}:null,
+    ask:q?.availableToBuy?{price:q.buyPrice,amount:q.availableToBuy}:null};
+  });
+  return {regions,region,origin:p.station,item,now,rows};
  }
  function board(p){
   const now=Date.now(),margin=spread(p.id);
@@ -77,6 +103,6 @@ function open(db,{saleTax=()=>null}={}){
   }else throw Error('Unknown trade action');
   const status={'trade-accept':'completed','trade-cancel':'cancelled','trade-decline':'declined'}[a.action];db.prepare('UPDATE world_direct_trades SET status=? WHERE id=?').run(status,t.id);return {tradeId:t.id,status};
  }
- return {state,act,board,npc};
+ return {state,act,board,npc,regional};
 }
 module.exports={open,stockItems};

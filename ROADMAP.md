@@ -1,4 +1,4 @@
-# EvE-Idle v0.3G-dev197 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev197 — release roadmap
 
 ## dev194–197
 

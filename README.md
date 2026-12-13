@@ -1,4 +1,4 @@
-# EvE-Idle Offline — v0.3G-dev197
+# EvE-Offline-IDLEL3S — v0.3G-dev197
 
 ## dev194–197
 

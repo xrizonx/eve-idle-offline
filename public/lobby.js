@@ -721,3 +721,5 @@ function pilotBridge(v,state){
  bridge.append(banner,capacity,nav);
  return bridge;
 }
+
+const creditYear=document.getElementById('copyright-year');if(creditYear)creditYear.textContent=String(new Date().getFullYear());

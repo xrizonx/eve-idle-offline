@@ -1,3 +1,6 @@
+## v0.3G-dev198
+Rename the game EvE-Offline-IDLEL3S and unify both headers and linked Level 3 Solutions credits.
+
 ## v0.3G-dev197
 Plan and consent to fleet wormhole travel with individual access checks, shortcut deadlines and stable return passages.
 

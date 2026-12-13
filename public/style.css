@@ -340,3 +340,10 @@ header{background:#111d2a}.card,#status,.kpi{border-color:var(--border)}.card>h3
 .regional-market .library-list summary{cursor:pointer;line-height:1.35;overflow-wrap:anywhere}
 .regional-market .library-list details div{padding:8px 12px;border-left:2px solid #63d7e8}
 .regional-market .library-list b{display:block;color:#7ce5d3;margin-top:10px}
+
+/* Shared flight deck identity */
+.l3-mark{display:grid;place-items:center;flex:none;width:52px;height:48px;background:linear-gradient(145deg,#bcfff6,#55c8e2);color:#081928;clip-path:polygon(18% 0,100% 0,100% 76%,78% 100%,0 100%,0 20%);font:900 italic 24px/1 system-ui;letter-spacing:-.06em}
+.brand h1,.lobby-header h1{font:750 clamp(15px,2.2vw,23px)/1.15 system-ui;letter-spacing:.015em;overflow-wrap:anywhere}
+.l3-credit{padding:18px 8px;text-align:center;font-size:12px;line-height:1.6}
+.l3-credit a{color:inherit;text-underline-offset:3px}
+@media(max-width:540px){.l3-mark{width:34px;height:34px;font-size:17px}.lobby-header>div,.brand>div{min-width:0}.lobby-header .tag{font-size:9px;letter-spacing:.08em}.lobby-header{flex-wrap:wrap}}

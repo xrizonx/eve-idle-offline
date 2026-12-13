@@ -1,3 +1,6 @@
+## v0.3G-dev174
+Fleet members can opt into a shared non-loss NPC patrol. The target scales with group size. Each pilot controls their own turns and active contributors earn their own bounty and mission credit on victory.
+
 ## v0.3G-dev173
 Invent three Tech II blueprint copies from station copies using trained sciences, datacores and optional decryptors. Delivery consumes a run even on failure. Existing originals remain owned.
 

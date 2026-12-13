@@ -9,6 +9,30 @@ function open(db,weapons,onVictory=()=>{},wrecks){
  db.exec(`CREATE TABLE IF NOT EXISTS world_ship_damage(ship TEXT PRIMARY KEY REFERENCES world_owned_ships(id),shield INTEGER NOT NULL CHECK(shield>=0),armor INTEGER NOT NULL CHECK(armor>=0),hull INTEGER NOT NULL CHECK(hull>=1));
  CREATE TABLE IF NOT EXISTS world_npc_patrols(pilot TEXT PRIMARY KEY REFERENCES world_flight_pilots(pilot),id TEXT NOT NULL UNIQUE,ship TEXT NOT NULL REFERENCES world_owned_ships(id),system TEXT NOT NULL,faction TEXT NOT NULL,hp INTEGER NOT NULL CHECK(hp>=0),status TEXT NOT NULL CHECK(status IN ('active','victory','retreated','defeated')),ready_at INTEGER NOT NULL CHECK(ready_at>=0));`);
  if(!db.prepare('PRAGMA table_info(world_npc_patrols)').all().some(c=>c.name==='risk'))db.exec('ALTER TABLE world_npc_patrols ADD COLUMN risk INTEGER NOT NULL DEFAULT 0 CHECK(risk IN(0,1))');
+ db.exec(`CREATE TABLE IF NOT EXISTS world_group_patrols(
+  pilot TEXT PRIMARY KEY REFERENCES world_npc_patrols(pilot) ON DELETE CASCADE,
+  encounter TEXT NOT NULL,team TEXT NOT NULL,size INTEGER NOT NULL CHECK(size BETWEEN 2 AND 8),
+  contributed INTEGER NOT NULL DEFAULT 0);
+ CREATE INDEX IF NOT EXISTS world_group_team ON world_group_patrols(team)`);
+ const membership=db.prepare('SELECT * FROM world_group_patrols WHERE pilot=? AND encounter=?');
+ function strike(f,r,target,dealt,left,shot,group){
+  db.prepare('UPDATE world_group_patrols SET contributed=contributed+? WHERE pilot=?').run(dealt,f.pilot);
+  const team=db.prepare(`SELECT g.pilot,g.contributed FROM world_group_patrols g
+   JOIN world_npc_patrols p ON p.id=g.encounter AND p.pilot=g.pilot
+   WHERE g.team=? AND p.status='active'`).all(group.team);
+  let bounty=0;
+  for(const {pilot,contributed} of team){
+   if(left){db.prepare('UPDATE world_npc_patrols SET hp=? WHERE pilot=?').run(left,pilot);continue;}
+   finish({pilot},null,'victory',0);
+   if(!contributed)continue;
+   const n=balance.get(pilot)?.amount||0;
+   if(n+target.bounty>MAX)throw Error('Wallet limit reached');
+   setBalance.run(n+target.bounty,pilot);
+   onVictory({pilot,system:f.system});
+   if(pilot===f.pilot)bounty=target.bounty;
+  }
+  return {dealt,bounty,victory:true,shot};
+ }
  const get=db.prepare('SELECT * FROM world_npc_patrols WHERE pilot=?'), damage=db.prepare('SELECT shield,armor,hull FROM world_ship_damage WHERE ship=?');
  const put=db.prepare('INSERT INTO world_ship_damage VALUES(?,?,?,?) ON CONFLICT(ship) DO UPDATE SET shield=excluded.shield,armor=excluded.armor,hull=excluded.hull');
  const balance=db.prepare("SELECT amount FROM world_ledger_balances WHERE owner=? AND asset='ISK' AND location='global'");
@@ -16,7 +40,7 @@ function open(db,weapons,onVictory=()=>{},wrecks){
  const max=f=>{const h=SHIPS[f.hull];return Object.fromEntries(['shield','armor','hull'].map(k=>[k,Math.max(1,Math.round(h[k]||h.hp/3))]));};
  const hp=f=>{const m=max(f),d=damage.get(f.ship);return d?Object.fromEntries(Object.keys(m).map(k=>[k,Math.min(m[k],d[k])])):m;};
  const spec=faction=>factions.patrolSpec(faction,1,false);
- function state(f){const r=get.get(f.pilot),m=max(f),d=hp(f),faction=factions.patrolFaction[f.system];return {health:d,maxHealth:m,repairCost:Object.keys(m).reduce((n,k)=>n+m[k]-d[k],0),available:!!faction,patrol:r?{...r,name:spec(r.faction).name,maxHp:spec(r.faction).maxHp,bounty:spec(r.faction).bounty}:null};}
+ function state(f){const r=get.get(f.pilot),group=r&&membership.get(f.pilot,r.id),m=max(f),d=hp(f),faction=factions.patrolFaction[f.system];return {health:d,maxHealth:m,repairCost:Object.keys(m).reduce((n,k)=>n+m[k]-d[k],0),available:!!faction,patrol:r?{...r,name:spec(r.faction).name,groupSize:group?.size,contributed:group?.contributed,maxHp:spec(r.faction).maxHp*(group?.size||1),bounty:spec(r.faction).bounty}:null};}
  function active(f){return get.get(f.pilot)?.status==='active';}
  function guard(f){if(active(f))throw Error('Finish or retreat from the active NPC patrol first');}
  function finish(f,r,status,hpLeft){db.prepare('UPDATE world_npc_patrols SET hp=?,status=?,ready_at=? WHERE pilot=?').run(hpLeft,status,Date.now()+COOLDOWN,f.pilot);}
@@ -32,6 +56,11 @@ function open(db,weapons,onVictory=()=>{},wrecks){
   const res=factions.resist(target),mult=1-charge.profile.reduce((n,x,i)=>n+x*res[i],0);
   const raw=SHIPS[f.hull].dps*(1+Math.max(0,Number(MODULES[shot.weapon]?.[5])||0))*charge.damage;
   const dealt=Math.max(1,Math.min(r.hp,Math.round(raw*mult))),left=r.hp-dealt;
+  const group=membership.get(f.pilot,r.id);
+  if(group){
+   const result=strike(f,r,target,dealt,left,shot,group);
+   if(!left)return result;
+  }
   if(!left){const n=balance.get(f.pilot)?.amount||0;if(n+target.bounty>MAX)throw Error('Wallet limit reached');setBalance.run(n+target.bounty,f.pilot);finish(f,r,'victory',0);onVictory(f);return {dealt,bounty:target.bounty,victory:true,shot,...(r.risk?{wreck:wrecks.npc(f,r)}:{})};}
   let incoming=Math.max(1,Math.ceil(target.dps*5)),d=hp(f),remaining=incoming;for(const k of ['shield','armor','hull']){const n=Math.min(d[k]-(k==='hull'&&!r.risk?1:0),remaining);d[k]-=n;remaining-=n;}
   if(r.risk&&d.hull===0){finish(f,r,'defeated',left);return {dealt,incoming,defeated:true,shot,...wrecks.destroy(f,r)};}

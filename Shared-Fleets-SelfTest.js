@@ -11,6 +11,37 @@ const f=(id,action,args={})=>act(id,'fleet-'+action,{fleet,...args}),consent=id=
 check('create replay and foreign ownership',()=>{const args={name:'Mining Wing',requestId:'create-fleet-replay'};fleet=act('p','fleet-create',args).fleet.id;assert(act('p','fleet-create',args).replayed);assert.throws(()=>act('p','fleet-create',{...args,name:'Changed'}));assert.throws(()=>act('p','fleet-create',args,'b'));assert.throws(()=>f('r','accept'));});
 check('invitation authorization and decline',()=>{f('p','invite',{target:'q'});assert.equal(v('q').fleets.incoming.length,1);assert.throws(()=>f('r','revoke',{target:'q'}));f('q','decline');assert.equal(v('q').fleets.incoming.length,0);assert.throws(()=>f('q','accept'));});
 check('invitation expiry and acceptance',()=>{f('p','invite',{target:'q'});db.exec('UPDATE world_fleet_invites SET expires=1');assert.throws(()=>f('q','accept'));f('p','invite',{target:'q'});f('q','accept');assert.equal(v('p').fleets.roster.length,2);assert.throws(()=>f('q','invite',{target:'r'}));assert.throws(()=>f('q','disband'));assert.throws(()=>f('p','leave'));});
+check('patrol consent, shared target, withdrawal of stale turns and reward replay',()=>{
+ const asset='Projectile Turret';
+ const equip=id=>{
+  db.prepare('INSERT INTO world_pilot_skills VALUES(?,?,1)').run(id,'Gunnery');
+  for(const k of [asset,'EMP S'])db.prepare("INSERT INTO world_ledger_balances VALUES(?,?,'Jita',30)").run(id,k);
+  act(id,'fit-module',{asset,ship:ship(id)});
+  const w=v(id).flight.weapons.find(x=>x.asset===asset);
+  const args={ship:ship(id),weapon:asset,slot:w.slot,position:w.position,asset:'EMP S'};
+  act(id,'load-ammo',{...args,source:'station',quantity:16});act(id,'undock');return args;
+ };
+ const args={p:equip('p'),q:equip('q')};
+ db.exec('UPDATE world_weapon_magazines SET ready_at=0,reload_at=0');
+ plan=f('p','patrol-plan').plan.id;consent('p');assert.throws(()=>f('p','patrol',{plan}));
+ consent('q');assert.throws(()=>f('p','mine',{plan}));
+ const wallets=['p','q'].map(id=>v(id).wallet);
+ f('p','patrol',{plan});
+ const patrol=id=>v(id).flight.combat.patrol;
+ assert.equal(patrol('p').hp,60);
+ let req,id;
+ for(let i=0;i<15&&patrol('p').status==='active';i++){
+  id=i%2?'q':'p';db.exec('UPDATE world_weapon_magazines SET ready_at=0');
+  req={...args[id],encounter:patrol(id).id,requestId:'group-attack-replay-'+i};
+  act(id,'fire-patrol',req);assert.equal(patrol('p').hp,patrol('q').hp);
+ }
+ assert(act(id,'fire-patrol',req).replayed);
+ for(const [i,key] of ['p','q'].entries()){
+  assert.equal(patrol(key).status,'victory');assert.equal(v(key).wallet,wallets[i]+patrol(key).bounty);
+  act(key,'dock');
+ }
+ db.exec("UPDATE world_ledger_balances SET amount=100000 WHERE asset='ISK'");
+});
 check('docked and invalid gate denied',()=>{assert.throws(()=>f('p','plan',{system:'Perimeter'}));act('p','undock');act('q','undock');assert.throws(()=>f('p','plan',{system:'invalid'}));makePlan();assert.throws(()=>f('q','ready',{plan,ship:ship('p')}));assert.throws(()=>f('r','ready',{plan,ship:ship('r')}));});
 check('cooperative mining binds consent, command skill, cargo and atomic starts',()=>{
  db.exec("INSERT INTO world_pilot_skills VALUES('p','Fleet Command',3)");

@@ -244,6 +244,18 @@ if(f.docked){const search=el('input'),select=el('select'),desc=el('p'),buy=el('b
   });
  };
  industry.append(search,select,desc,buy,install,me,te,duplicate);
+ if(v.commerce?.nearby.length){
+  const recipient=el('select'),gift=el('button','Gift selected original…');
+  recipient.setAttribute('aria-label','Original blueprint recipient');
+  for(const p of v.commerce.nearby){const opt=el('option',p.name);opt.value=p.id;recipient.append(opt);}
+  gift.type='button';gift.onclick=()=>{
+   const o=f.industry.offers.find(x=>x.asset===select.value),target=recipient.value;
+   if(!o?.owned)return alert('Choose an original you own at this station.');
+   if(confirm('Give the unlimited '+o.asset+' original and all research (ME '+o.me+', TE '+o.te+') to '+recipient.selectedOptions[0].textContent+' for free? This is permanent.'))
+    run(async()=>{await economyAction('transfer-original',{asset:o.asset,me:o.me,te:o.te,target});await refreshEconomy();});
+  };
+  industry.append(recipient,gift);
+ }
  const library=el('details');library.append(el('summary','Station blueprint copies · '+f.industry.copies.length));
  for(const c of f.industry.copies){
   const row=el('div'),use=el('button',c.job?'In use':'Manufacture…');row.className='lobby-archive-row';

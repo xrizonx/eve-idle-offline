@@ -121,11 +121,21 @@ function open(db,fitting){
   }
   return {id,readyAt};
  }
- if(a.action==='transfer-copy'){
-  const copy=copies.all(f.pilot,f.system).find(c=>c.id===a.copy);
-  if(!copy||copy.job)throw Error('Choose an idle local copy');
+ if(['transfer-copy','transfer-original'].includes(a.action)){
   const target=a.target;
   if(typeof target!=='string'||!db.prepare('SELECT 1 FROM pilots p JOIN accounts a ON a.id=p.account_id JOIN world_flight_pilots w ON w.pilot=p.id WHERE p.id=? AND p.account_id<>(SELECT account_id FROM pilots WHERE id=?) AND a.suspended=0 AND w.docked=1 AND w.system=? AND w.arrival_at=0').get(target,f.pilot,f.system))throw Error('Choose another account at this station');
+  if(a.action==='transfer-original'){
+   const original=owned.all(f.pilot,f.system).find(x=>x.asset===k);
+   if(!original||original.me!==a.me||original.te!==a.te)throw Error('Original or research changed');
+   if(jobs.all(f.pilot).some(j=>!j.copy&&j.asset===k&&j.station===f.system))throw Error('Original in use');
+   if(bp.get(target,f.system,k))throw Error('Recipient already owns this original here');
+   db.prepare('INSERT INTO world_industry_blueprints VALUES(?,?,?)').run(target,f.system,k);
+   db.prepare('UPDATE world_industry_research SET pilot=? WHERE pilot=? AND station=? AND asset=?').run(target,f.pilot,f.system,k);
+   db.prepare('DELETE FROM world_industry_blueprints WHERE pilot=? AND station=? AND asset=?').run(f.pilot,f.system,k);
+   return {...original,target};
+  }
+  const copy=copies.all(f.pilot,f.system).find(c=>c.id===a.copy);
+  if(!copy||copy.job)throw Error('Choose an idle local copy');
   const count=db.prepare('SELECT COUNT(*) n FROM world_blueprint_copies WHERE pilot=?').get(target).n;
   if(count+jobs.all(target).filter(j=>['copy','invent'].includes(j.kind)).length>=2000)throw Error('Recipient library full');
   db.prepare('UPDATE world_blueprint_copies SET pilot=? WHERE id=? AND pilot=?').run(target,copy.id,f.pilot);

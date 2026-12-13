@@ -163,5 +163,15 @@ pass('local gift preserves invented runs and research exactly once',()=>{
  assert.deepEqual([c.invented,c.runs,c.te],[1,12,6]);
 });
 pass('reopen preserves researched originals, manufactured hull and integrity',()=>{reopen();assert.equal(offer(asset).me,5);assert.equal(offer(asset).te,1);assert.equal(view('q').flight.ships.length,2);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});
+pass('original gift moves all research and rejects stale or busy originals',()=>{
+ const r={asset,me:5,te:1,target:'q',requestId:'gift-original-test-001'};
+ assert.throws(()=>act('transfer-original',{...r,te:0}),/changed/);
+ const j=installResearch(asset,'te');
+ assert.throws(()=>act('transfer-original',r),/in use/);act('cancel-job',{job:j});
+ act('transfer-original',r);reopen();assert(act('transfer-original',r).replayed);
+ assert(!offer(asset).owned);const o=offer(asset,'q');assert(o.owned);assert.deepEqual([o.me,o.te],[5,1]);
+ buy(asset);assert.throws(()=>act('transfer-original',{asset,me:0,te:0,target:'q'}),/already owns/);
+ assert.equal(offer(asset).me,0);
+});
 console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

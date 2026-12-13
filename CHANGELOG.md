@@ -1,3 +1,6 @@
+## v0.3G-dev187
+Transfer idle station originals with their research to a co-docked pilot, protecting active jobs and duplicate ownership.
+
 ## v0.3G-dev186
 Low-security wormhole expeditions recover shared Sleeper Salvage using scanning skills and relic equipment.
 

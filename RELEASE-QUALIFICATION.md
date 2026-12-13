@@ -1,4 +1,10 @@
-# dev146 — release qualification scope
+# dev147 — release qualification scope
+
+## dev147
+Flight Academy brings the catalog to 127 skills. Engineering II unlocks Neural Calibration (+2% training speed per level). Salvaging II unlocks Wreck Sorting (+1 circuit per NPC wreck in shared play, +3 percentage points of base salvage in isolated play). Exploration II unlocks Relic Analysis (400 ms shorter shared scans or +4 percentage points of base relic yield). Each caps at V. Projected training dates include earlier levels in the queue. No background polling or save conversion.
+
+Windows Node 26 checks cover shared queues, failed promotion rollback, restart and replay. A DOM test against a live loopback gateway registered an account, created a shared pilot, scheduled both prerequisite levels and Calibration, then reloaded. Browser rendering and endurance remain unqualified. The dev146 notes below are historical. Insurance and active defensive modules remain open.
+
 
 Development checkpoint, not stable release. Gateway integration, migration, standalone SQLite checks, syntax and package integrity are separate from Windows endurance, browser accessibility and physical network acceptance. The release health and qualification tools target the standalone SQLite server; authenticated gateway health needs its own qualification harness. Baseline 18/20 gates are historical and are not evidence of multiplayer readiness. See LIVE-TEST.md.
 

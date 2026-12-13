@@ -11,7 +11,8 @@ function open(db,add){
  const stock=db.prepare('INSERT INTO world_wreck_items VALUES(?,?,?) ON CONFLICT(wreck,asset) DO UPDATE SET amount=amount+excluded.amount');
  function prepare(f){db.prepare('DELETE FROM world_wrecks WHERE pilot=? AND (expires<=? OR NOT EXISTS(SELECT 1 FROM world_wreck_items WHERE wreck=world_wrecks.id))').run(f.pilot,Date.now());if(db.prepare('SELECT count(*) n FROM world_wrecks WHERE pilot=?').get(f.pilot).n>=LIMIT)throw Error('Recover existing wrecks or wait for expiration');}
  function create(f,r,kind){const id=randomUUID();db.prepare('INSERT INTO world_wrecks VALUES(?,?,?,?,?,?,?,?)').run(id,f.pilot,f.system,r.id,kind,kind==='ship'?f.ship:null,kind==='ship'?f.hull:null,Date.now()+TTL);return id;}
- function npc(f,r){const id=create(f,r,'npc');stock.run(id,'Burned Logic Circuit',3);return id;}
+ const sorting=db.prepare("SELECT level FROM world_pilot_skills WHERE pilot=? AND skill='Wreck Sorting'");
+ function npc(f,r){const id=create(f,r,'npc');stock.run(id,'Burned Logic Circuit',3+(sorting.get(f.pilot)?.level||0));return id;}
  function destroy(f,r){const id=create(f,r,'ship');
   // Aggregate each distinct physical custody location exactly once, including loaded crystals.
   for(const [table,asset,amount] of [['world_ship_cargo','asset','amount'],['world_ship_modules','asset','1'],['world_ship_mining_drones','asset','amount'],['world_weapon_magazines','ammo','quantity']]){

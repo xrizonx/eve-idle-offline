@@ -64,4 +64,30 @@ const defaults={skillRate:1,miningRate:1,combatRate:1,missionRate:1,industryRate
 Object.assign(skills,require('./expansion-v03d1').skills,require('./expansion-v03d3').skills,require('./expansion-v03d4').skills,require('./expansion-v03d6').skills,require('./industry-v03e').skills,require('./industry-v03e1').skills,require('./mining-v03e3').skills,require('./planetary').skills,require('./hauler-v03e4').skills);
 Object.assign(skills,require('./expansion-v03g42').skills);
 Object.assign(skills,require("./expansion-v03g76").skills,require("./ice-mining").skills);
+for(const [name,base,category,rank,description] of [
+  [
+    "Neural Calibration",
+    "Engineering",
+    "Core",
+    2,
+    "2% faster skill training per level after completion"
+  ],
+  [
+    "Wreck Sorting",
+    "Salvaging",
+    "Industry",
+    3,
+    "3% extra base salvage yield per level"
+  ],
+  [
+    "Relic Analysis",
+    "Exploration",
+    "Core",
+    3,
+    "4% extra base relic yield per level"
+  ]
+]){
+  if(Object.hasOwn(skills,name)||!Object.hasOwn(skills,base)) throw Error('Invalid academy skill '+name);
+  skills[name]={category,rank,description,requires:{[base]:2}};
+}
 module.exports={skills,extraShips,modules,defaults};

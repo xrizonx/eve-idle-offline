@@ -1,5 +1,11 @@
 # Goal: one authoritative shared EvE-Idle gameplay universe
 
+## dev147
+Flight Academy brings the catalog to 127 skills. Engineering II unlocks Neural Calibration (+2% training speed per level). Salvaging II unlocks Wreck Sorting (+1 circuit per NPC wreck in shared play, +3 percentage points of base salvage in isolated play). Exploration II unlocks Relic Analysis (400 ms shorter shared scans or +4 percentage points of base relic yield). Each caps at V. Projected training dates include earlier levels in the queue. No background polling or save conversion.
+
+Windows Node 26 checks cover shared queues, failed promotion rollback, restart and replay. A DOM test against a live loopback gateway registered an account, created a shared pilot, scheduled both prerequisite levels and Calibration, then reloaded. Browser rendering and endurance remain unqualified. The dev146 notes below are historical. Insurance and active defensive modules remain open.
+
+
 This is the persistent development checklist. Update it after each build using actual test evidence. Do not equate SQLite snapshot storage with unified gameplay or mark a system complete until its shared implementation has feature parity. There are no user saves requiring migration from the old system. Do not delete the full simulation until its replacement is qualified.
 
 ## Acceptance gates

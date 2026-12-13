@@ -247,3 +247,28 @@ header{background:#111d2a}.card,#status,.kpi{border-color:var(--border)}.card>h3
 .operations-disclosure>summary{cursor:pointer;font-size:16px;font-weight:650;min-height:44px;padding:8px 0}.operations-disclosure[open]>summary{margin-bottom:10px;border-bottom:1px solid var(--border)}.operations-disclosure>.card{margin-top:8px}
 
 .lobby-archive{margin-top:8px;background:transparent;border:1px solid var(--border);color:var(--muted)}.lobby-archive-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border)}.lobby-shell select{min-height:44px;max-width:100%;font-size:16px}.lobby-archive-row strong{flex:1;min-width:100px}
+
+/* Flight Academy • isolated from the general workspace grid */
+.academy{margin:12px 0;color:#e5f2fc;background:linear-gradient(110deg,#101f2e,#0a111c);padding:clamp(10px,1.6vw,20px);border:1px solid #30465b}
+.academy header,.academy footer,.academy-signal{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.academy header{margin:0 0 14px;border:0;background:none;padding:0;position:static;height:auto}
+.academy h3{margin:0;font-size:16px;letter-spacing:.06em}
+.academy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
+.academy-track{--tone:#62deef;min-width:0;padding:14px;border-top:2px solid var(--tone);background:radial-gradient(ellipse at 100% 0%,#ffffff0e,transparent 65%),repeating-linear-gradient(120deg,transparent 0 11px,#ffffff03 11px 12px),#101c2b}
+.academy-track:nth-child(2){--tone:#ffbe70}
+.academy-track:nth-child(3){--tone:#c7a5ff}
+.academy-active{box-shadow:inset 0 0 0 1px var(--tone)}
+.academy-signal{color:var(--tone);text-transform:uppercase;font:600 11px/1.4 system-ui;letter-spacing:.1em}
+.academy-signal svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6}
+.academy-signal b{margin-left:auto;font:600 22px monospace}
+.academy .academy-name{background:none;border:0;padding:6px 0;font-size:16px;color:#fff;text-align:left;white-space:normal}
+.academy .academy-name:hover{text-decoration:underline}
+.academy button:focus-visible{outline:2px solid white;outline-offset:3px}
+.academy-pips{display:flex;gap:4px;margin:6px 0 10px}
+.academy-pips i{flex:1;height:6px;background:#35475b}
+.academy-pips .done{background:var(--tone)}
+.academy-pips .planned{background:repeating-linear-gradient(120deg,var(--tone) 0 2px,transparent 2px 5px)}
+.academy small,.academy footer,.academy header span{color:#b8cddd;font-size:12px;font-variant-numeric:tabular-nums}
+.academy footer{margin-top:12px}
+.academy footer span{color:var(--tone)}
+@media(forced-colors:active){.academy-pips i{border:1px solid CanvasText}.academy-pips .done{background:Highlight;forced-color-adjust:none}.academy-pips .planned{border-style:dashed}}

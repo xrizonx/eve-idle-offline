@@ -1,3 +1,6 @@
+## v0.3G-dev166
+The Station circuit guides shared pilots through five agent specialties with station routes and persistent ordered claim progress. Existing qualifying claims count without duplicate payments.
+
 ## v0.3G-dev165
 Distribution agents offer sealed station deliveries. Cargo occupies the accepting hull through travel and restart. Deliver at the destination and return to the issuing agent for payment. Losing the carrier abandons the shipment.
 

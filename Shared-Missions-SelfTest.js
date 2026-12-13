@@ -100,6 +100,14 @@ check('sealed courier reserves capacity until destination handoff, then requires
  assert.throws(()=>mission('claim-mission'));travel('New Caldari');mission('claim-mission');
  assert.equal(m(),null);
 });
+check('ordered campaign credits claims across upgrades and ignores unrelated work',()=>{
+ const arc=()=>v().flight.missions.campaign;
+ assert.equal(arc().completed,3);
+ assert.equal(arc().next.system,'Urlen');
+ assert.deepEqual(arc().route,['New Caldari','Urlen']);
+ db.close();start();reopen();assert.equal(arc().completed,3);
+ assert.equal(act('view',{},'q','b').flight.missions.campaign.completed,0);
+});
 check('foreign key and integrity checks',()=>{assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');});
 console.log('TOTAL '+n);
 }finally{db?.close();fs.rmSync(dir,{recursive:true,force:true});}

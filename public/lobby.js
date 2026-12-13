@@ -65,13 +65,34 @@ const exp=el('details');exp.className='pilot-sites';exp.open=!!f.exploration.pen
  }
  expButton('Start '+site.kind,'start-exploration',site.kind,f.docked||!!f.travel||!!v.readyAt||inCombat||!site.remaining||!site.equipped||(site.kind!=='ice'&&!site.probeStock));}state.append(exp);
 const objective={distribution:'sealed delivery',security:'patrol victories',salvage:'NPC wrecks emptied after risk patrols',exploration:'data or relic caches claimed'};
-const missions=el('details');missions.open=!!f.missions.current;missions.append(el('summary','Agents and missions'),el('p','Security, procurement, distribution, salvage and exploration · Access uses your best effective agent, corporation or faction standing. Return to the issuing station to accept, decline or claim.'));const m=f.missions.current;function missionButton(label,action,args,disabled){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=()=>run(async()=>{await economyAction(action,args);await refreshEconomy();});missions.append(b);}if(m){const local=f.docked&&!f.travel&&f.system===m.system;missions.append(el('p',m.kind+' · '+m.system+' · '+(m.expired?'expired':m.status)+' · '+(m.kind!=='mining'?m.progress+'/'+m.target+' '+objective[m.kind]:m.available+'/'+m.target+' '+m.asset+' in station')+' · '+m.reward+' ISK + '+m.lp+' LP'));if(m.route){
+const missions=el('details');missions.open=!!f.missions.current;missions.append(el('summary','Agents and missions'),el('p','Security, procurement, distribution, salvage and exploration · Access uses your best effective agent, corporation or faction standing. Return to the issuing station to accept, decline or claim.'));const m=f.missions.current;
+ const arc=f.missions.campaign,guide=el('section'),meter=el('progress');
+ guide.className='station-circuit';meter.max=arc.total;meter.value=arc.completed;meter.setAttribute('aria-label','Campaign progress');
+ guide.append(el('strong','Station circuit · '+arc.completed+' / '+arc.total),meter);
+ if(arc.next){
+  const next=arc.next;
+  guide.append(el('b',next.name+' · '+next.system+' · '+next.specialization));
+  if(m&&m.agent!==next.id)guide.append(el('span','Finish your current mission first. Other jobs keep your place in the circuit.'));
+  else{
+   if(arc.route.length>1)guide.append(el('span','Route · '+arc.route.join(' → ')));
+   const hint={
+    security:'Use Patrol to win five encounters in Jita. Repair between flights.',
+    mining:'Deliver 80 Scordite from station stock in Perimeter.',
+    distribution:'Reserve 25 m³ of cargo space. Deliver the shipment and return to New Caldari.',
+    exploration:'Equip a launcher and analyzer, load probes, then hack and claim six caches in Urlen.',
+    salvage:'Recover all loot from six NPC wrecks in Tama. Risk patrols can cost you your ship.'
+   };
+   guide.append(el('span',hint[next.specialization]));
+  }
+ }else guide.append(el('b','Circuit complete · All five assignments claimed'));
+ missions.append(guide);
+ function missionButton(label,action,args,disabled){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=()=>run(async()=>{await economyAction(action,args);await refreshEconomy();});missions.append(b);}if(m){const local=f.docked&&!f.travel&&f.system===m.system;missions.append(el('p',m.kind+' · '+m.system+' · '+(m.expired?'expired':m.status)+' · '+(m.kind!=='mining'?m.progress+'/'+m.target+' '+objective[m.kind]:m.available+'/'+m.target+' '+m.asset+' in station')+' · '+m.reward+' ISK + '+m.lp+' LP'));if(m.route){
   missions.append(el('p',m.progress?'Delivered · Return to '+m.system+' for payment':m.route.volume+' m³ sealed freight → '+m.route.destination+
    (m.route.ship&&m.route.ship!==f.activeShip?' · Board the original ship':' ')));
   if(m.status==='active'&&!m.expired&&!m.progress)missionButton('Deliver sealed freight','deliver-mission',{mission:m.id},!f.docked||f.system!==m.route.destination||m.route.ship!==f.activeShip);
  }
  if(m.expired)missionButton('Close expired mission','expire-mission',{mission:m.id},!local);else if(m.status==='offered'){missionButton('Accept','accept-mission',{mission:m.id},!local);missionButton('Decline','decline-mission',{mission:m.id},!local);}else{missionButton('Claim reward','claim-mission',{mission:m.id},!local||(m.kind!=='mining'?m.progress<m.target:m.available<m.target));missionButton('Abandon','abandon-mission',{mission:m.id},!local);}}else for(const a of f.missions.agents){missions.append(el('p','Level '+a.level+' · '+a.name+' · '+a.specialization+' · '+(a.route?'':a.target+' ')+(a.route?a.route.volume+' m³ to '+a.route.destination:a.asset||objective[a.specialization])+' · '+a.reward.toLocaleString()+' ISK + '+a.lp+' LP · Standing '+a.standing.toFixed(2)+(a.level>1?' / '+a.required:' ')));
- missionButton('Request mission','request-mission',{agent:a.id},!f.docked||!!f.travel||!a.eligible);
+ missionButton(a.id===arc.next?.id?'Request circuit mission':'Request mission','request-mission',{agent:a.id},!f.docked||!!f.travel||!a.eligible);
  if(!a.eligible&&(f.skills.levels.Connections||0)<5){
   const path=el('button','Train Connections');path.type='button';
   path.onclick=()=>state.querySelector('.skill-library').showPlan('Connections',{Connections:(f.skills.levels.Connections||0)+1});

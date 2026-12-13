@@ -1,5 +1,8 @@
 # Goal: one authoritative shared EvE-Idle gameplay universe
 
+## dev166
+See [the current roadmap](ROADMAP.md) for shared-world progress and remaining gaps. The two save modes remain separate.
+
 ## dev149
 Open a shared pilot to see the flight overview, wallet and hold gauges. Seven keyboard-accessible shortcuts open the Academy, library, queue, fitting, missions, industry and patrol panels. Ships without an ore hold show “Not fitted”. No new server calls or background jobs are required.
 

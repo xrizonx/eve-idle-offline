@@ -1,9 +1,23 @@
-# EvE-Idle v0.3G-dev156 — release roadmap
+# EvE-Idle v0.3G-dev166 — release roadmap
+
+## dev166 shared-world status
+The Station circuit links all five agent specializations. The shared game supports individual mining drone commands, three targetable rocks, hacking encounters, skill-based industry slots, batch delivery, ranked agents, sealed courier shipments, corporation rewards and a searchable NPC board.
+
+| Area | Remaining parity work |
+| --- | --- |
+| Resources | Separate drone flight timers and payloads, advanced gas sites and depletion rules |
+| Industry | Blueprint copies, invention and queued production beyond available slots |
+| Missions | Additional mission variants, multi-stop freight, time bonuses and decline penalties |
+| Economy | NPC orders competing with player orders, regional depth and receipt retention |
+| Fleets | Cooperative extraction and fleet combat |
+| Qualification | Multi-worker concurrency, physical mobile devices and endurance testing |
+
+Shared and isolated inventories remain separate. Preserve existing saves. Older release entries below describe their original versions.
 
 ## dev152–156
 Shared pilots use offline capacity and gate travel formulas, mining laser multipliers and scan and ice timing. The fitting preview checks a proposed addition against the current ship. Coverage includes overweight refit rollback, fleet arrival snapshots, specialist mining restrictions and training during scans.
 
-Remaining shared-world work includes independent drone commands, multiple asteroids per belt, hacking encounters, expanded mission chains and advanced industry. Keep saves separate while these systems differ.
+
 
 ## dev149
 Open a shared pilot to see the flight overview, wallet and hold gauges. Seven keyboard-accessible shortcuts open the Academy, library, queue, fitting, missions, industry and patrol panels. Ships without an ore hold show “Not fitted”. No new server calls or background jobs are required.

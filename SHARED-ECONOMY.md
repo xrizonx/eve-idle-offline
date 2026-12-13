@@ -1,4 +1,9 @@
-# Shared economy — dev149
+# Shared economy — dev166
+
+## dev166
+Shared belts preserve a 20,000-unit total split into 4,500, 6,500 and 9,000 units. Older saves allocate remaining stock nearest first. Individual mining drones can stand by between cycles. New scans use server-side move history and masked nodes. Pre-upgrade scans retain their original claim terms.
+
+Industry, mission, courier, loyalty and trading actions use the shared flight transaction and receipt boundary. The NPC vendor remains separate from the player order book. Level-one through level-five missions use station-specific objectives and effective standings. The Station circuit reads ordered claims and never duplicates payouts.
 
 ## dev149
 Open a shared pilot to see the flight overview, wallet and hold gauges. Seven keyboard-accessible shortcuts open the Academy, library, queue, fitting, missions, industry and patrol panels. Ships without an ore hold show “Not fitted”. No new server calls or background jobs are required.

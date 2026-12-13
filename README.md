@@ -1,4 +1,19 @@
-# EvE-Idle Offline — v0.3G-dev156
+# EvE-Idle Offline — v0.3G-dev166
+
+## dev157–166
+Open **Missions** on a shared pilot to follow the Station circuit. Claim the five assignments in order. Earlier qualifying claims count. Other missions do not reset the circuit. Each stage pays its normal ISK, standing and loyalty points.
+
+| Station | Assignment | How to complete it |
+| --- | --- | --- |
+| Jita | Security | Win five local patrols. |
+| Perimeter | Procurement | Deliver 80 Scordite from station inventory. |
+| New Caldari | Distribution | Accept with 25 m³ free, deliver the sealed shipment in the same ship and return for payment. |
+| Urlen | Exploration | Claim six data or relic caches. Reveal connected nodes, use utility repairs and defeat each core. |
+| Tama | Salvage | Fully loot six NPC wrecks from risk patrols. Ship loss is possible. |
+
+**Drones** recalls and deploys individual mining drones between cycles. **Asteroid survey** selects one of three shared rocks. **Sites** opens the hacking grid after scanning. **Industry** uses one to thirteen slots based on skills. Existing jobs can finish above the new limit.
+
+Use **Trade** for station NPC bids and asks. Vendor stock and demand are shared, prices reflect your skills, and quotas reset at UTC midnight. Check **Missions** while docked to spend corporation LP. Hull rewards arrive packaged and must be assembled locally.
 
 ## dev152–156
 Dock and open **Fitting**. Select a module and choose **Preview fit** to check hull restrictions, CPU, power grid, cargo capacity and jump time without spending ISK. A training path appears for missing skills. The server checks the actual fit again at installation.

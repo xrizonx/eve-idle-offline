@@ -10,17 +10,59 @@ function open(db,fitting){
   ship TEXT PRIMARY KEY REFERENCES world_owned_ships(id) ON DELETE CASCADE,
   id TEXT NOT NULL UNIQUE, target TEXT NOT NULL, quantity INTEGER NOT NULL CHECK(quantity>0),
   started INTEGER NOT NULL, travel INTEGER NOT NULL CHECK(travel>0))`);
+ db.exec(`CREATE TABLE IF NOT EXISTS world_drone_payloads(
+  flight TEXT NOT NULL REFERENCES world_drone_flights(id) ON DELETE CASCADE,
+  slot INTEGER NOT NULL CHECK(slot BETWEEN 1 AND 5),asset TEXT NOT NULL,
+  planned INTEGER NOT NULL CHECK(planned>=0),amount INTEGER CHECK(amount BETWEEN 0 AND planned),
+  PRIMARY KEY(flight,slot))`);
+ const loads=db.prepare('SELECT slot,asset,planned,amount FROM world_drone_payloads WHERE flight=? ORDER BY slot');
+ function manifest(ship,id,quantity){
+  const units=list.all(ship).flatMap(d=>Array(d.amount-d.standby).fill(d.asset));
+  const total=units.reduce((sum,k)=>sum+DRONES[k].yield,0);
+  let weight=0,assigned=0;
+  for(const [i,asset] of units.entries()){
+   weight+=DRONES[asset].yield;
+   const share=Math.floor(quantity*weight/total);
+   db.prepare('INSERT INTO world_drone_payloads VALUES(?,?,?,?,NULL)').run(id,i+1,asset,share-assigned);
+   assigned=share;
+  }
+ }
+ function secure(f,wing){
+  if(wing.secured||Date.now()<wing.returnAt)throw Error('Payload already secured or mining incomplete');
+  if(!wing.payloads.length)manifest(f.ship,wing.id,wing.quantity);
+  const total=extract(f.system,wing.quantity,wing.target);
+  let planned=0,assigned=0;
+  for(const d of loads.all(wing.id)){
+   planned+=d.planned;
+   const share=Math.floor(total*planned/wing.quantity);
+   db.prepare('UPDATE world_drone_payloads SET amount=? WHERE flight=? AND slot=?').run(share-assigned,wing.id,d.slot);
+   assigned=share;
+  }
+  if(assigned!==total)throw Error('Invalid wing allocation');
+  return total;
+ }
+ function unload(f,wing,slot){
+  if(!wing.secured)secure(f,wing);
+  const selected=loads.all(wing.id).filter(d=>slot==null||d.slot===slot);
+  if(!selected.length)throw Error('Payload unavailable');
+  for(const d of selected)db.prepare('DELETE FROM world_drone_payloads WHERE flight=? AND slot=?').run(wing.id,d.slot);
+  if(!loads.all(wing.id).length)finish(f.ship);
+  return selected.reduce((sum,d)=>sum+d.amount,0);
+ }
  const airborne=db.prepare('SELECT * FROM world_drone_flights WHERE ship=?');
  function flight(ship,now=Date.now()){
   const r=airborne.get(ship);
   if(!r)return null;
   const arrival=r.started+r.travel,returnAt=arrival+10000,readyAt=returnAt+r.travel;
-  return {...r,readyAt,phase:now<arrival?'Outbound':now<returnAt?'Mining':now<readyAt?'Returning':'Ready'};
+  const payloads=loads.all(r.id),secured=payloads.length>0&&payloads.every(d=>d.amount!==null);
+  const quantity=secured?payloads.reduce((sum,d)=>sum+d.amount,0):r.quantity;
+  return {...r,quantity,payloads,secured,returnAt,readyAt,phase:now<arrival?'Outbound':now<returnAt?'Mining':now<readyAt?'Returning':'Ready'};
  }
  function launch(f,target,quantity){
   const rock=belt(f.system).asteroids.find(x=>x.id===target);
   const travel=Math.ceil(rock.distance/5)*5000;
   db.prepare('INSERT INTO world_drone_flights VALUES(?,?,?,?,?,?)').run(f.ship,require('node:crypto').randomUUID(),target,quantity,Date.now(),travel);
+  manifest(f.ship,airborne.get(f.ship).id,quantity);
   return flight(f.ship);
  }
  function finish(ship){db.prepare('DELETE FROM world_drone_flights WHERE ship=?').run(ship);}
@@ -94,6 +136,6 @@ function open(db,fitting){
  if(a.action==='load-drone'){if(!fitting.reqMet(fitting.levels(f.pilot),d.requires)||stock<1||wing.count>=wing.limit||wing.volume+d.vol>wing.bay||wing.bandwidth+d.bandwidth>wing.bandwidthLimit)throw Error('Drone skills, stock, bay or bandwidth insufficient');put.run(f.pilot,k,f.system,stock-1);db.prepare('INSERT INTO world_ship_mining_drones VALUES(?,?,1) ON CONFLICT(ship,asset) DO UPDATE SET amount=amount+1').run(f.ship,k);return;}
  if(a.action==='unload-drone'){if(!owned||stock>=MAX)throw Error('No drone in bay or station full');if(resting)standby(f.ship,k,resting-1);if(owned===1)db.prepare('DELETE FROM world_ship_mining_drones WHERE ship=? AND asset=?').run(f.ship,k);else db.prepare('UPDATE world_ship_mining_drones SET amount=amount-1 WHERE ship=? AND asset=?').run(f.ship,k);put.run(f.pilot,k,f.system,stock+1);return;}
  throw Error('Unknown drone action');}
- return {belt,extract,drones,act,flight,launch,finish};
+ return {belt,extract,drones,act,flight,launch,finish,secure,unload};
 }
 module.exports={open};

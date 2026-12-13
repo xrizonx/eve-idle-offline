@@ -71,13 +71,15 @@ function open(db){
  function refine(f,a){const q=refineQuote(f.pilot,a.asset,a.quantity);if(a.quote!==q.quote)throw Error('Refining quote changed; refresh');if(!q.affordable)throw Error('Insufficient station ore or ISK');for(const [k,n] of Object.entries(q.outputs)){if((balances.get(f.pilot,k,f.system)?.amount||0)+n>MAX_AMOUNT)throw Error('Station stock limit reached');}put.run(f.pilot,q.asset,f.system,q.stock-q.quantity);put.run(f.pilot,'ISK','global',q.wallet-q.fee);for(const [k,n] of Object.entries(q.outputs))put.run(f.pilot,k,f.system,(balances.get(f.pilot,k,f.system)?.amount||0)+n);return {asset:q.asset,quantity:q.quantity,outputs:q.outputs,fee:q.fee};}
  function act(p,a){const f=row.get(p.id);if(!f)throw Error('Shared ship not found');const action=a.action;
   const wing=resources.flight(f.ship);
-  if(action==='collect-wing'||action==='abort-wing'){
+  if(action==='secure-wing'||action==='collect-wing'||action==='abort-wing'){
    if(!wing||a.ship!==f.ship||a.flight!==wing.id)throw Error('Refresh the active drone flight');
+   if(action==='secure-wing')return {quantity:resources.secure(f,wing)};
+   if(action==='abort-wing'&&wing.secured&&wing.quantity)throw Error('Collect secured cargo first');
    const collect=action==='collect-wing';
    if(collect&&wing.readyAt>Date.now())throw Error('Drones still in flight');
-   const quantity=collect?resources.extract(f.system,wing.quantity,wing.target):0;
+   const quantity=collect?resources.unload(f,wing,a.slot):0;
    if(quantity)add(f,SYSTEMS[f.system].ore,quantity);
-   resources.finish(f.ship);return {quantity,ore:SYSTEMS[f.system].ore};
+   if(!collect)resources.finish(f.ship);return {quantity,ore:SYSTEMS[f.system].ore};
   }
   if(wing)throw Error('Collect or recall the mining wing first');
   if(action==='launch-wing'){

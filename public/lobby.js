@@ -137,6 +137,18 @@ if(f.docked&&f.drones.bay){const pick=el('select'),desc=el('p'),buy=el('button',
    const rock=f.belt.asteroids.find(x=>x.id===sortie.target);
    drones.append(el('p',sortie.phase+' · '+rock.distance+' km · up to '+sortie.quantity+' '+f.ore+' · Return '+new Date(sortie.readyAt).toLocaleTimeString()));
    const abort=el('button','Recall empty'),refresh=el('button','Check flight');abort.type=refresh.type='button';
+   for(const d of sortie.payloads){
+    const row=el('div'),take=el('button','Unload #'+d.slot);row.className='lobby-archive-row';
+    take.type='button';take.disabled=v.now<sortie.readyAt;
+    take.onclick=()=>run(async()=>{await economyAction('collect-wing',{ship:f.activeShip,flight:sortie.id,slot:d.slot});await refreshEconomy();});
+    row.append(el('span',d.asset+' · '+(sortie.secured?d.amount+' secured':'up to '+d.planned)+' '+f.ore),take);drones.append(row);
+   }
+   if(!sortie.secured){
+    const secure=el('button','Secure ore for return');secure.type='button';secure.disabled=v.now<sortie.returnAt;
+    secure.onclick=()=>run(async()=>{await economyAction('secure-wing',{ship:f.activeShip,flight:sortie.id});await refreshEconomy();});
+    drones.append(el('p','Mining finishes at '+new Date(sortie.returnAt).toLocaleTimeString()+'. Secure ore then or collect directly after return.'),secure);
+   }
+   abort.disabled=sortie.secured&&sortie.quantity>0;
    abort.onclick=()=>{if(confirm('Recall the wing without collecting ore?'))run(async()=>{await economyAction('abort-wing',{ship:f.activeShip,flight:sortie.id});await refreshEconomy();});};
    refresh.onclick=()=>run(()=>refreshEconomy());drones.append(refresh,abort);command.disabled=v.now<sortie.readyAt;
   }else{

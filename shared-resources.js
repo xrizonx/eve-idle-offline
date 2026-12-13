@@ -8,8 +8,43 @@ function open(db,fitting){
  CREATE TABLE IF NOT EXISTS world_ship_mining_drones(ship TEXT NOT NULL REFERENCES world_owned_ships(id),asset TEXT NOT NULL,amount INTEGER NOT NULL CHECK(amount BETWEEN 1 AND 5),PRIMARY KEY(ship,asset));`);
  const beltRow=db.prepare('SELECT remaining,respawn_at FROM world_asteroid_belts WHERE system=?');
  const writeBelt=db.prepare('INSERT INTO world_asteroid_belts VALUES(?,?,?) ON CONFLICT(system) DO UPDATE SET remaining=excluded.remaining,respawn_at=excluded.respawn_at');
- function belt(system,now=Date.now()){const r=beltRow.get(system);return {system,ore:SYSTEMS[system].ore,capacity:CAPACITY,remaining:!r||r.remaining===0&&now>=r.respawn_at?CAPACITY:r.remaining,respawnAt:r&&r.remaining===0&&now<r.respawn_at?r.respawn_at:0};}
- function extract(system,planned){const now=Date.now(),b=belt(system,now),q=Math.min(planned,b.remaining);if(q)writeBelt.run(system,b.remaining-q,b.remaining===q?now+RESPAWN_MS:0);return q;}
+ db.exec(`CREATE TABLE IF NOT EXISTS world_belt_distribution(
+  system TEXT PRIMARY KEY REFERENCES world_asteroid_belts(system) ON DELETE CASCADE,
+  near INTEGER NOT NULL CHECK(near BETWEEN 0 AND 4500),
+  middle INTEGER NOT NULL CHECK(middle BETWEEN 0 AND 6500),
+  far INTEGER NOT NULL CHECK(far BETWEEN 0 AND 9000))`);
+ const distribution=db.prepare('SELECT near,middle,far FROM world_belt_distribution WHERE system=?');
+ const save=db.prepare('INSERT INTO world_belt_distribution VALUES(?,?,?,?) ON CONFLICT(system) DO UPDATE SET near=excluded.near,middle=excluded.middle,far=excluded.far');
+ function belt(system,now=Date.now()){
+  const r=beltRow.get(system),waiting=r?.remaining===0&&now<r.respawn_at;
+  const remaining=!r||(!r.remaining&&!waiting)?CAPACITY:r.remaining;
+  const stored=distribution.get(system);
+  // Older saves only have a total. Fill nearest first without creating ore.
+  const known=stored&&stored.near+stored.middle+stored.far===remaining;
+  const amounts=known?[stored.near,stored.middle,stored.far]:null;
+  let left=remaining;
+  const asteroids=[4500,6500,9000].map((capacity,i)=>{
+   const amount=amounts?amounts[i]:Math.min(capacity,left);
+   left-=amount;
+   return {id:'rock-'+(i+1),distance:[5,12,18][i],capacity,remaining:amount};
+  });
+  return {system,ore:SYSTEMS[system].ore,capacity:CAPACITY,remaining,respawnAt:waiting?r.respawn_at:0,asteroids};
+ }
+ function extract(system,planned,target){
+  const now=Date.now(),b=belt(system,now);
+  let q=0;
+  // Only cycles started before target selection was introduced may span rocks.
+  for(const rock of b.asteroids){
+   if(target&&rock.id!==target)continue;
+   const take=Math.min(planned-q,rock.remaining);
+   rock.remaining-=take;q+=take;
+  }
+  if(q){
+   writeBelt.run(system,b.remaining-q,b.remaining===q?now+RESPAWN_MS:0);
+   save.run(system,...b.asteroids.map(x=>x.remaining));
+  }
+  return q;
+ }
  db.exec(`CREATE TABLE IF NOT EXISTS world_drone_standby(
   ship TEXT NOT NULL,asset TEXT NOT NULL,amount INTEGER NOT NULL CHECK(amount BETWEEN 1 AND 5),
   PRIMARY KEY(ship,asset),FOREIGN KEY(ship,asset) REFERENCES world_ship_mining_drones(ship,asset) ON DELETE CASCADE)`);

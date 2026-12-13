@@ -1,3 +1,6 @@
+## v0.3G-dev158
+Survey three shared asteroids per belt. A cycle locks its chosen rock through restarts and cannot take ore from another rock. Existing belt totals and respawn times are preserved.
+
 ## v0.3G-dev157
 Recall and deploy individual mining drones between cycles. Recalled units stay with their ship. The Drones shortcut also provides training paths.
 

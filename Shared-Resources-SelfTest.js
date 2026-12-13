@@ -11,6 +11,19 @@ pass('empty belt blocks new cycle and shows cooldown',()=>{assert.throws(()=>act
 pass('lazy respawn without idle write',()=>{db.prepare('UPDATE world_asteroid_belts SET respawn_at=1').run();assert.equal(view().flight.belt.remaining,20000);assert.equal(db.prepare('SELECT remaining FROM world_asteroid_belts').get().remaining,0);});
 pass('zero yield when another player drains pending cycle',()=>{action('start-mining',{},'q');db.prepare('UPDATE world_asteroid_belts SET remaining=0,respawn_at=?').run(Date.now()+60000);ready('q');const r={requestId:'zero-claim-test-00001'};assert.equal(action('claim-mining',r,'q').yield,0);assert.equal(action('claim-mining',r,'q').replayed,true);assert.equal(view('q').readyAt,0);});
 pass('cancel has no depletion',()=>{db.prepare('UPDATE world_asteroid_belts SET remaining=20000,respawn_at=0').run();action('start-mining',{},'q');action('cancel-mining',{},'q');assert.equal(view('q').flight.belt.remaining,20000);});
+pass('asteroid selection is bound to the receipt, survives restart and isolates stock',()=>{
+ const r={target:'rock-2',requestId:'rock-selection-test-001'};
+ assert.throws(()=>action('start-mining',{target:'rock-4'},'q'));
+ action('start-mining',r,'q');
+ assert.equal(action('start-mining',r,'q').replayed,true);
+ assert.throws(()=>action('start-mining',{...r,target:'rock-1'},'q'));
+ db.close();db=new DatabaseSync(file);db.exec('PRAGMA foreign_keys=ON');e=open(db);
+ assert.equal(view('q').miningTarget,'rock-2');
+ ready('q');
+ assert.equal(action('claim-mining',{},'q').yield,100);
+ assert.deepEqual(view().flight.belt.asteroids.map(x=>x.remaining),[4500,6400,9000]);
+ assert.equal(view().flight.belt.remaining,19900);
+});
 pass('drone purchase and skills/bay checks',()=>{action('dock');const ship=view().flight.activeShip;action('buy-drone',{asset:'Mining Drone I',price:4000,quantity:2,ship});assert.equal(stock('Mining Drone I'),2);assert.throws(()=>action('load-drone',{asset:'Mining Drone I',ship}));action('upgrade-venture');const venture=view().flight.activeShip;assert.throws(()=>action('load-drone',{asset:'Mining Drone I',ship:venture}));db.prepare('INSERT INTO world_pilot_skills VALUES(?,?,?)').run('p','Drones',3);assert.throws(()=>action('load-drone',{asset:'Mining Drone I',ship}));});
 pass('wing custody, bandwidth and replay',()=>{const ship=view().flight.activeShip,r={asset:'Mining Drone I',ship,requestId:'load-drone-replay-001'};action('load-drone',r);assert.equal(action('load-drone',r).replayed,true);assert.equal(stock('Mining Drone I'),1);action('load-drone',{asset:'Mining Drone I',ship});assert.equal(view().flight.drones.bandwidth,10);assert.equal(view().flight.drones.count,2);action('buy-drone',{asset:'Mining Drone I',price:4000,quantity:1,ship});assert.throws(()=>action('load-drone',{asset:'Mining Drone I',ship}));assert.equal(stock('Mining Drone I'),1);});
 pass('individual drone commands preserve bay inventory and bind receipts',()=>{

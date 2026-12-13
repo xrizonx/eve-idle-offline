@@ -101,8 +101,17 @@ function open(db){
  }
  function miningPlan(id){const f=row.get(id),bonus=fitting.miningBonus(f);const droneYield=resources.drones(f,false).yield;return {...bonus,droneYield,quantity:Math.floor(100*(1+bonus.equipment+bonus.skills)*bonus.factor+1e-9)+droneYield};}
  function checkMining(p,quantity){const f=row.get(p.id);combat.guard(f);exploration.guard(f);if(f.docked||f.arrival_at)throw Error('Undock and finish travel before mining');const ore=SYSTEMS[f.system].ore,h=holdFor(f,ore);if(used(f,h)+BigInt(quantity)*BigInt(volume(ore))>BigInt(limits(f)[h]))throw Error('Not enough ship hold capacity');}
- function mine(p,quantity){checkMining(p,quantity);const f=row.get(p.id),ore=SYSTEMS[f.system].ore,actual=resources.extract(f.system,quantity);return {ore,hold:holdFor(f,ore),quantity:actual,...(actual?{hold:add(f,ore,actual)}:{})};}
- function planCycle(p,quantity){if(!quantity)throw Error(miningPlan(p.id).reason);const f=row.get(p.id),b=resources.belt(f.system);if(!b.remaining)throw Error('Asteroid belt depleted; wait for respawn');const planned=Math.min(quantity,b.remaining);checkMining(p,planned);return planned;}
+ function mine(p,quantity){checkMining(p,quantity);const f=row.get(p.id),ore=SYSTEMS[f.system].ore,actual=resources.extract(f.system,quantity,p.cycle_target);return {ore,hold:holdFor(f,ore),quantity:actual,...(actual?{hold:add(f,ore,actual)}:{})};}
+ function planCycle(p,quantity,target){
+  if(!quantity)throw Error(miningPlan(p.id).reason);
+  const f=row.get(p.id),b=resources.belt(f.system);
+  if(!b.remaining)throw Error('Asteroid belt depleted; wait for respawn');
+  const rock=b.asteroids.find(r=>target==null?r.remaining>0:r.id===target);
+  if(!rock?.remaining)throw Error('Select an asteroid with ore remaining');
+  const planned=Math.min(quantity,rock.remaining);
+  checkMining(p,planned);
+  return {planned,target:rock.id};
+ }
  function industryQuote(id,asset,quantity){return industry.quote(row.get(id),asset,quantity);}
  function researchQuote(id,asset,kind){return industry.researchQuote(row.get(id),asset,kind);}
  return {fitPreview,init,state,act,mine,checkMining,miningPlan,refineQuote,planCycle,industryQuote,researchQuote};

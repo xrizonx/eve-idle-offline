@@ -1,12 +1,18 @@
 # Goal: one authoritative shared EvE-Idle gameplay universe
 
+## dev149
+Open a shared pilot to see the flight overview, wallet and hold gauges. Seven keyboard-accessible shortcuts open the Academy, library, queue, fitting, missions, industry and patrol panels. Ships without an ore hold show “Not fitted”. No new server calls or background jobs are required.
+
+Windows 11 with Node 26.13.1 and headless Chromium exercised account registration, pilot creation, keyboard focus on all shortcuts, library filtering, prerequisite training and reloading. Desktop and narrow viewports were checked at 1366, 390 and 320 pixels. Physical mobile testing, 24-hour endurance, and full shared-world parity remain open. Earlier notes are historical.
+
+
 ## dev148
 Shared pilots can filter 127 skills by effect, category and eligibility. Claim completed levels together in one SQLite transaction. Later levels retain their original dates. Search state stays with the current pilot and catalog rows are built on demand. No new timers.
 
 Windows Node 26 and headless Chromium passed registration, pilot creation, prerequisite scheduling and reload. The Academy fit 1366, 390 and 320 CSS pixels without horizontal overflow. DOM checks verified filtering and queueing. Forced failure during the second promotion rolled back the batch. The dated dev146 checkpoint and its remaining parity work are retained below.
 
 
-## dev148
+## dev147
 Flight Academy brings the catalog to 127 skills. Engineering II unlocks Neural Calibration (+2% training speed per level). Salvaging II unlocks Wreck Sorting (+1 circuit per NPC wreck in shared play, +3 percentage points of base salvage in isolated play). Exploration II unlocks Relic Analysis (400 ms shorter shared scans or +4 percentage points of base relic yield). Each caps at V. Projected training dates include earlier levels in the queue. No background polling or save conversion.
 
 Windows Node 26 checks cover shared queues, failed promotion rollback, restart and replay. A DOM test against a live loopback gateway registered an account, created a shared pilot, scheduled both prerequisite levels and Calibration, then reloaded. Browser rendering and endurance remain unqualified. The dev146 notes below are historical. Insurance and active defensive modules remain open.
@@ -167,3 +173,6 @@ This is the persistent development checklist. Update it after each build using a
 
 ## Dev146 evidence
 - Linux Node 22.16.0: 11/11 new wreck direct SQLite checks, 10/10 focused live gateway checks, 193/193 inherited extended HTTP regression checks, all 15 inherited shared-system suites (216 checks) and 8/8 synthetic SQLite recovery checks passed. Direct tests seed equipment and set damage/cooldown to exercise lethal outcomes; actual account sessions, restart and receipt replay verified. A synthetic assertion initially compared SQLite null-prototype rows with plain objects and was corrected; a dev145 fixture now explicitly names its insert columns. Injected hull deletion and cargo write failures roll back. Full native Windows/mobile/browser and 24-hour endurance qualification not performed. No hosted CI/CD or direct GitHub publication. G01–G03 complete, G04–G10 partial, G11–G13 outstanding.
+
+## Dev149 verification
+Windows Node 26.13.1 passed all 17 shared suites (235 PASS lines), 8 synthetic recovery checks, and Chromium account, training, shortcut and reload checks. Isolated training matched a simulated offline interval and 895 one-second steps.

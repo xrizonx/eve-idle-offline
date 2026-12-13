@@ -58,4 +58,15 @@ pass('bulk claim rolls back on second write, keeps future dates and replays once
  assert.equal(s.levels.Mining,2);assert.equal(s.training.readyAt,future[0].readyAt);
  assert.equal(s.queue[0].readyAt,future[1].readyAt);assert.equal(s.queue[0].position,1);
 });
+pass('isolated training forecast matches offline progress and split ticks',()=>{
+ const game=require('./game'),start=1700000000000,s=game.fresh(start);
+ s.skills.Engineering=2;
+ for(const key of ['Neural Calibration','Mining'])game.act(s,{type:'train',key});
+ const forecast=game.view(s).trainingDetails.queue.at(-1).cumulativeSeconds;
+ assert(Math.abs(forecast-(600+300/1.02))<1e-6);
+ const other=structuredClone(s);game.advance(s,start+895000);
+ for(let i=1;i<=895;i++)game.advance(other,start+i*1000);
+ assert.equal(s.skills.Mining,1);assert.equal(s.skills['Neural Calibration'],1);
+ assert.deepEqual(s.skills,other.skills);assert.equal(s.training.length,0);
+});
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

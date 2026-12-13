@@ -298,3 +298,24 @@ header{background:#111d2a}.card,#status,.kpi{border-color:var(--border)}.card>h3
 .library-list button:focus-visible,.training-strip button:focus-visible{outline:2px solid #8ce5ff}
 @media(max-width:580px){.lobby-page .lobby-card{padding:12px}.lobby-page .lobby-header{gap:10px;padding:12px}.library-list button{width:100%}.lobby-shell select{max-width:100%}}
 
+
+.pilot-bridge{margin:18px 0;padding:clamp(12px,2vw,24px);background:radial-gradient(ellipse at 5% 20%,#12425299,transparent 50%),linear-gradient(120deg,#112233,#0c1421);border:1px solid #365168;border-top:2px solid #6edeee;color:#def3ff}
+.bridge-banner{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding-bottom:18px}
+.bridge-banner>div{min-width:0}
+.bridge-banner>div:last-child{margin-left:auto;text-align:right}
+.bridge-banner small{display:block;color:#90e1ee;letter-spacing:.14em;font:600 11px system-ui;text-transform:uppercase}
+.bridge-banner h3{font-size:clamp(20px,3vw,28px);margin:4px 0}
+.bridge-banner strong{display:block;font:600 clamp(18px,2vw,24px) monospace;color:#f3cf8d;margin-top:5px}
+.bridge-orbit{width:64px;aspect-ratio:1;border:1px solid #6398ad;border-radius:50%;position:relative;background:radial-gradient(circle at 34% 28%,#ceffff,#47b8c9 15%,#1f5270 36%,#0c1729 50%,transparent 51%),repeating-conic-gradient(#7fbbc9 0 1deg,transparent 1deg 15deg);box-shadow:0 0 25px #35cbd02e}
+.bridge-orbit:after{content:'';position:absolute;inset:34% -16%;transform:rotate(-30deg);border:1px solid #b8f5ff;border-top-color:transparent;border-radius:50%}
+.bridge-holds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px;font-size:13px;color:#bdd5e7}
+.bridge-holds progress{width:100%;height:8px;accent-color:#66dce4}
+.bridge-holds label+label progress{accent-color:#efbc76}
+.pilot-bridge nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+.pilot-bridge nav button{flex:auto;margin:0;min-width:0;border-radius:3px;border:1px solid #436078;background:#14273a;color:#dfedf7;padding:8px 12px}
+.pilot-bridge nav button:hover,.pilot-bridge nav button:focus-visible{background:#21506a;border-color:#86f1fa}
+#economy-state>details,.academy{scroll-margin-top:16px}
+.lobby-page .academy header{min-height:0;padding:0;margin-bottom:14px}
+@media(max-width:580px){.bridge-banner{gap:10px}.bridge-banner>div:last-child{text-align:left;margin:0;width:100%}.bridge-orbit{width:44px}.pilot-bridge nav button{flex:1 1 42%}}
+[data-eve-theme=contrast] .pilot-bridge,[data-eve-theme=contrast] .lobby-page .lobby-card,[data-eve-theme=contrast] .academy-track{background:#000;color:#fff;border-color:#fff}
+

@@ -127,6 +127,27 @@ pass('invention locks a copy, refunds cancellation and settles one private roll 
  const built=act('install-job',{...make,quote:build().quote}).industryResult.id;
  ready(built);act('deliver-job',{job:built});assert.equal(stock(product.asset),1);
 });
+pass('new drone and ship equipment paths have stocked datacores and buildable products',()=>{
+ const paths=view().flight.industry.paths;
+ assert.equal(Object.keys(paths).length,26);
+ const vendors=require('./shared-commerce').stockItems;
+ for(const [name,path] of Object.entries(paths)){
+  assert(PRODUCTS.includes(name)&&PRODUCTS.includes(path.product));
+  for(const science of path.science)assert(vendors.has('Datacore - '+science));
+ }
+ const id='drone-recipe-copy';
+ db.prepare("INSERT INTO world_blueprint_copies VALUES(?,'p','Jita','Mining Drone I',0,0,2)").run(id);
+ db.exec("INSERT OR REPLACE INTO world_pilot_skills VALUES('p','Nanite Engineering',2)");
+ const args={copy:id,decryptor:'Symmetry Decryptor'},terms=act('invention-quote',args);
+ assert.equal(terms.product,'Mining Drone II');assert.equal(terms.outRuns,12);
+ for(const key of Object.keys(terms.reserved))fund(key,10);
+ const job=act('install-invention',{...args,quote:terms.quote}).industryResult.id;
+ db.prepare('UPDATE world_inventions SET success=1 WHERE job=?').run(job);
+ ready(job);act('deliver-job',{job});
+ const copy=view().flight.industry.copies.find(c=>c.id===job);
+ assert.equal(copy.invented,1);assert.equal(copy.runs,12);assert.equal(copy.te,6);
+ assert.equal(offer('Mining Drone II').invented,false);
+});
 pass('reopen preserves researched originals, manufactured hull and integrity',()=>{reopen();assert.equal(offer(asset).me,5);assert.equal(offer(asset).te,1);assert.equal(view('q').flight.ships.length,2);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});
 console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

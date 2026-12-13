@@ -1,3 +1,6 @@
+## v0.3G-dev178
+Added 23 invention paths for drones, propulsion, cargo, lasers, defenses and capacitor equipment. Source listings show the upgrade. Existing original recipes stay available. Invented copies provide a manufacturing training path.
+
 ## v0.3G-dev177
 Assign a different asteroid to each active mining drone. Travel time, extraction and unloading follow each target, so nearby drones can unload before distant drones return.
 

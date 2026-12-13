@@ -5,6 +5,22 @@ const recipes=Object.create(null),packages=new Map(Object.entries(ITEMS).filter(
 for(const [k,materials] of Object.entries(RECIPES)){const asset=ITEMS[k]?.hull?packages.get(k):k;if(asset&&ITEMS[asset]&&Object.hasOwn(MARKET_DIRECTORY,asset)&&Number.isSafeInteger(ITEMS[asset].price)&&ITEMS[asset].price>0&&Object.entries(materials).length&&Object.entries(materials).every(([a,n])=>Object.hasOwn(ITEMS,a)&&Number.isSafeInteger(n)&&n>0))recipes[asset]=materials;}
 const classic=require('./industry-v03e'),extended=require('./industry-v03e1');
 const paths={...extended.chains,[classic.source]:{product:classic.product,science:['High Energy Physics','Quantum Physics'],encryption:'Amarr Encryption Methods'}};
+// Original-only restrictions apply to the three products introduced in dev173.
+const exclusive=new Set(Object.values(paths).map(p=>p.product));
+function registerCopies(names,science,encryption){
+ for(const name of names){
+  const source=name+' I',product=name+' II';
+  if(!recipes[source]||!recipes[product])throw Error('Missing invention recipe: '+source);
+  paths[source]={product,science,encryption};
+ }
+}
+registerCopies(['Mining Drone','Salvage Drone','Light Combat Drone','Medium Combat Drone','Heavy Combat Drone','Drone Damage Amplifier','Salvager'],
+ ['Nanite Engineering','Mechanical Engineering'],'Gallente Encryption Methods');
+registerCopies(['1MN Afterburner','10MN Afterburner','100MN Afterburner','Expanded Cargohold','200mm Steel Plates','400mm Steel Plates','800mm Steel Plates','1600mm Steel Plates'],
+ ['Mechanical Engineering','Molecular Engineering'],'Gallente Encryption Methods');
+registerCopies(['Small Shield Extender','Medium Shield Extender','Large Shield Extender','Multispectrum Shield Hardener','Small Cap Battery','Medium Cap Battery','Large Cap Battery'],
+ ['High Energy Physics','Quantum Physics'],'Amarr Encryption Methods');
+registerCopies(['Mining Laser'],['Laser Physics','High Energy Physics'],'Amarr Encryption Methods');
 const advanced=new Map(Object.values(paths).map(x=>[x.product,x]));
 const PRODUCTS=Object.keys(recipes).sort((a,b)=>a.localeCompare(b));
 const supported=new Set(PRODUCTS),MAX=1000000000000000,RESEARCH_MAX=5;
@@ -25,10 +41,12 @@ function open(db,fitting){
  CREATE INDEX IF NOT EXISTS world_copy_library ON world_blueprint_copies(pilot,station);
  CREATE TABLE IF NOT EXISTS world_copy_jobs(job TEXT PRIMARY KEY REFERENCES world_industry_jobs(id) ON DELETE CASCADE,
  source TEXT UNIQUE REFERENCES world_blueprint_copies(id),me INTEGER NOT NULL,te INTEGER NOT NULL,fee INTEGER NOT NULL);`);
- const copies=db.prepare('SELECT c.*,j.job FROM world_blueprint_copies c LEFT JOIN world_copy_jobs j ON j.source=c.id WHERE c.pilot=? AND c.station=? ORDER BY c.asset,c.id');
+ db.exec('CREATE TABLE IF NOT EXISTS world_invented_copies(copy TEXT PRIMARY KEY REFERENCES world_blueprint_copies(id) ON DELETE CASCADE)');
+ const copies=db.prepare('SELECT c.*,j.job,EXISTS(SELECT 1 FROM world_invented_copies WHERE copy=c.id) AS invented FROM world_blueprint_copies c LEFT JOIN world_copy_jobs j ON j.source=c.id WHERE c.pilot=? AND c.station=? ORDER BY c.asset,c.id');
  db.exec(`CREATE TABLE IF NOT EXISTS world_inventions(
  job TEXT PRIMARY KEY REFERENCES world_industry_jobs(id) ON DELETE CASCADE,
  product TEXT NOT NULL,output INTEGER NOT NULL,success INTEGER NOT NULL CHECK(success IN (0,1)))`);
+
  const queueLimit=10;
  const jobs=db.prepare("SELECT j.id,j.station,j.asset,j.runs,j.ready_at AS readyAt,COALESCE(t.starts,0) AS starts,c.source AS copy,CASE WHEN i.job IS NOT NULL THEN 'invent' WHEN c.job IS NOT NULL AND c.source IS NULL THEN 'copy' ELSE COALESCE(r.kind,'manufacture') END kind,r.target FROM world_industry_jobs j LEFT JOIN world_inventions i ON i.job=j.id LEFT JOIN world_copy_jobs c ON c.job=j.id LEFT JOIN world_industry_schedule t ON t.job=j.id LEFT JOIN world_industry_research_jobs r ON r.job=j.id WHERE j.pilot=? ORDER BY j.ready_at,j.id");
  const stock=db.prepare('SELECT amount FROM world_ledger_balances WHERE owner=? AND asset=? AND location=?');
@@ -54,13 +72,13 @@ function open(db,fitting){
   return null;
  }
  const free=(f,k,active)=>active.filter(j=>j.readyAt>Date.now()).length<slots(f)&&active.length<slots(f)+queueLimit&&!active.some(j=>!j.copy&&j.station===f.system&&j.asset===k);
- function state(f){const local=new Map(owned.all(f.pilot,f.system).map(x=>[x.asset,x]));return {paths,copies:copies.all(f.pilot,f.system),queueLimit,limit:slots(f),researchMax:RESEARCH_MAX,jobs:jobs.all(f.pilot),offers:PRODUCTS.map(asset=>({asset,invented:advanced.has(asset),price:price(asset),owned:local.has(asset),me:local.get(asset)?.me||0,te:local.get(asset)?.te||0,materials:recipes[asset]}))};}
+ function state(f){const local=new Map(owned.all(f.pilot,f.system).map(x=>[x.asset,x]));return {paths,copies:copies.all(f.pilot,f.system),queueLimit,limit:slots(f),researchMax:RESEARCH_MAX,jobs:jobs.all(f.pilot),offers:PRODUCTS.map(asset=>({asset,invented:exclusive.has(asset),price:price(asset),owned:local.has(asset),me:local.get(asset)?.me||0,te:local.get(asset)?.te||0,materials:recipes[asset]}))};}
  function inventQuote(f,a){
   const source=copies.all(f.pilot,f.system).find(x=>x.id===a.copy);
   if(!f.docked||f.arrival_at||!source||source.job||!Object.hasOwn(paths,source.asset))throw Error('Select an eligible local copy');
   const k=source.asset,skills=fitting.levels(f.pilot),active=jobs.all(f.pilot);
   const engine=k===classic.source?classic:extended;
-  const t=engine.inventionTerms({skills,settings:{industryRate:1}},{recipe:k,runs:source.runs},a.decryptor??false);
+  const t=engine.inventionTerms({skills,settings:{industryRate:1}},{recipe:k,runs:source.runs},a.decryptor??false,paths);
   const terms={...t,station:f.system,copy:a.copy,asset:k,product:paths[k].product,duration:Math.ceil(t.duration*1000)};
   const missing=Object.entries(t.reserved).filter(([key,n])=>amt(f,key)<n).map(([key])=>key);
   const count=db.prepare('SELECT COUNT(*) n FROM world_blueprint_copies WHERE pilot=?').get(f.pilot).n;
@@ -83,12 +101,12 @@ function open(db,fitting){
  function quote(f,k,runs,copy=null){if(!f.docked||f.arrival_at||!supported.has(k)||!Number.isSafeInteger(runs)||runs<1||runs>100)throw Error('Dock and choose a supported recipe and 1–100 runs');
  const source=copy===null?null:copies.all(f.pilot,f.system).find(c=>c.id===copy&&c.asset===k);
  if(copy!==null&&(!source||source.job||source.runs<runs))throw Error('Copy unavailable or insufficient runs');
- const l=fitting.levels(f.pilot),r=source||levels(f,k),reserved=Object.fromEntries(Object.entries(recipes[k]).map(([a,n])=>[a,Math.max(1,Math.ceil(n*(1-.03*(l['Material Efficiency']||0))*(1-.02*r.me)))*runs])),duration=Math.ceil(60000*runs*Math.max(.2,1-.05*(l.Industry||0)-.03*(l['Production Management']||0)-.02*(l.Research||0))*(1-.03*(l['Advanced Industry']||0))*(1-.04*r.te));const terms={station:f.system,asset:k,runs,reserved,duration,me:r.me,te:r.te},missing=Object.fromEntries(Object.entries(reserved).filter(([a,n])=>amt(f,a)<n).map(([a,n])=>[a,n-amt(f,a)])),has=!!bp.get(f.pilot,f.system,k),active=jobs.all(f.pilot);if(source)terms.copy=source.id;terms.starts=schedule(f,k,active,duration,copy);const path=advanced.get(k);
+ const l=fitting.levels(f.pilot),r=source||levels(f,k),reserved=Object.fromEntries(Object.entries(recipes[k]).map(([a,n])=>[a,Math.max(1,Math.ceil(n*(1-.03*(l['Material Efficiency']||0))*(1-.02*r.me)))*runs])),duration=Math.ceil(60000*runs*Math.max(.2,1-.05*(l.Industry||0)-.03*(l['Production Management']||0)-.02*(l.Research||0))*(1-.03*(l['Advanced Industry']||0))*(1-.04*r.te));const terms={station:f.system,asset:k,runs,reserved,duration,me:r.me,te:r.te},missing=Object.fromEntries(Object.entries(reserved).filter(([a,n])=>amt(f,a)<n).map(([a,n])=>[a,n-amt(f,a)])),has=!!bp.get(f.pilot,f.system,k),active=jobs.all(f.pilot);if(source)terms.copy=source.id;terms.starts=schedule(f,k,active,duration,copy);const path=(exclusive.has(k)||source?.invented)&&advanced.get(k);
  const trained=!path||(l.Industry>=5&&path.science.every(x=>l[x]>=1));
  return {...terms,missing,trained,owned:has,available:trained&&(has||!!source)&&terms.starts!==null&&Object.keys(missing).length===0,quote:digest(terms)};}
  function researchQuote(f,k,kind){if(!f.docked||f.arrival_at||!supported.has(k)||!['me','te'].includes(kind))throw Error('Dock and choose a research type and recipe');const r=levels(f,k),target=r[kind]+1,l=fitting.levels(f.pilot),duration=Math.ceil(60000*target*(1-.05*(l.Research||0)));const terms={station:f.system,asset:k,kind,target,duration};return {...terms,available:!!bp.get(f.pilot,f.system,k)&&target<=RESEARCH_MAX&&free(f,k,jobs.all(f.pilot)),quote:digest(terms)};}
  function act(f,a){if(!f.docked||f.arrival_at)throw Error('Dock to manage manufacturing');const k=a.asset;
- if(a.action==='buy-blueprint'){if(advanced.has(k)||!supported.has(k)||a.price!==price(k)||bp.get(f.pilot,f.system,k))throw Error('Invalid or already owned blueprint');const isk=amt(f,'ISK','global');if(isk<a.price)throw Error('Insufficient ISK');put.run(f.pilot,'ISK','global',isk-a.price);db.prepare('INSERT INTO world_industry_blueprints VALUES(?,?,?)').run(f.pilot,f.system,k);return {asset:k,price:a.price};}
+ if(a.action==='buy-blueprint'){if(exclusive.has(k)||!supported.has(k)||a.price!==price(k)||bp.get(f.pilot,f.system,k))throw Error('Invalid or already owned blueprint');const isk=amt(f,'ISK','global');if(isk<a.price)throw Error('Insufficient ISK');put.run(f.pilot,'ISK','global',isk-a.price);db.prepare('INSERT INTO world_industry_blueprints VALUES(?,?,?)').run(f.pilot,f.system,k);return {asset:k,price:a.price};}
  if(a.action==='install-invention'){
   const q=inventQuote(f,a);
   if(q.reason||q.quote!==a.quote)throw Error(q.reason||'Invention quote changed');
@@ -129,6 +147,7 @@ function open(db,fitting){
    const result=db.prepare('SELECT i.*,c.me,c.te FROM world_inventions i JOIN world_copy_jobs c ON c.job=i.job WHERE i.job=?').get(job.id);
    success=!!result.success;
    if(success)db.prepare('INSERT INTO world_blueprint_copies VALUES(?,?,?,?,?,?,?)').run(job.id,f.pilot,f.system,result.product,result.me,result.te,result.output);
+   if(success)db.prepare('INSERT INTO world_invented_copies VALUES(?)').run(job.id);
   }
   if(job.copy){
    db.prepare('DELETE FROM world_copy_jobs WHERE job=?').run(job.id);

@@ -87,6 +87,16 @@ check('patrol consent, shared target, withdrawal of stale turns and reward repla
    assert(act('q','support-patrol',aid).replayed);
    assert.throws(()=>act('q','support-patrol',{...aid,requestId:'support-shield-test-002'}));
   }
+  if(i===1){
+   // Substitute the transmitter in the test fixture after exercising remote repair.
+   db.exec("INSERT INTO world_pilot_skills VALUES('q','Energy Storage',2);UPDATE world_group_patrols SET support_ready=0 WHERE pilot='q'");
+   db.prepare("UPDATE world_ship_modules SET asset='Offline Capacitor Transmitter I' WHERE ship=? AND asset='Offline Remote Shield Booster I'").run(ship('q'));
+   const aid={ship:ship('q'),encounter:patrol('q').id,target:'p',layer:'capacitor',requestId:'support-cap-test-001'};
+   act('q','support-patrol',aid);assert(act('q','support-patrol',aid).replayed);
+   assert.equal(patrol('p').buffer,10);assert.equal(patrol('q').support.reserve,30);
+   assert.throws(()=>act('q','support-patrol',{...aid,requestId:'support-cap-test-002'}));
+  }
+  if(i===2)assert.equal(patrol('p').buffer,0);
   id='p';db.exec('UPDATE world_weapon_magazines SET ready_at=0');
   req={...args[id],encounter:patrol(id).id,requestId:'group-attack-replay-'+i};
   act(id,'fire-patrol',req);assert.equal(patrol('p').hp,patrol('q').hp);

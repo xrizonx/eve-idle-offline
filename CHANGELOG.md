@@ -1,3 +1,6 @@
+## v0.3G-dev188
+Patrol capacitor transmitters supply allies with defensive charge using finite Energy Storage reserves and shared support cooldowns.
+
 ## v0.3G-dev187
 Transfer idle station originals with their research to a co-docked pilot, protecting active jobs and duplicate ownership.
 

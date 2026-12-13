@@ -14,7 +14,7 @@ function open(db,weapons,onVictory=()=>{},wrecks){
   encounter TEXT NOT NULL,team TEXT NOT NULL,size INTEGER NOT NULL CHECK(size BETWEEN 2 AND 8),
   contributed INTEGER NOT NULL DEFAULT 0);
  CREATE INDEX IF NOT EXISTS world_group_team ON world_group_patrols(team)`);
- for(const column of ['repaired','support_ready']){
+ for(const column of ['repaired','support_ready','sent','buffer']){
   if(!db.prepare('PRAGMA table_info(world_group_patrols)').all().some(c=>c.name===column))
    db.exec('ALTER TABLE world_group_patrols ADD COLUMN '+column+' INTEGER NOT NULL DEFAULT 0');
  }
@@ -22,25 +22,32 @@ function open(db,weapons,onVictory=()=>{},wrecks){
   const power={};
   for(const {asset} of db.prepare('SELECT asset FROM world_ship_modules WHERE ship=?').all(f.ship)){
    const m=MODULES[asset];
-   if(m?.[4]!=='fleetSupport'||!asset.startsWith('Offline Remote '))continue;
+   if(m?.[4]!=='fleetSupport')continue;
+   if(asset.includes('Capacitor')){
+    power.capacitor=(power.capacitor||0)+m[5];
+    continue;
+   }
    const layer=asset.includes('Shield')?'shield':'armor';
    const level=db.prepare('SELECT * FROM world_pilot_skills WHERE pilot=? AND skill=?').get(f.pilot,layer==='shield'?'Shield Management':'Hull Plating')?.level||0;
    power[layer]=(power[layer]||0)+Math.round(m[5]*(1+level*.05));
   }
-  const allies=db.prepare("SELECT p.pilot,p.ship,s.hull,u.name FROM world_group_patrols g JOIN world_npc_patrols p ON p.id=g.encounter AND p.pilot=g.pilot JOIN world_owned_ships s ON s.id=p.ship JOIN pilots u ON u.id=p.pilot WHERE g.team=? AND p.status='active' AND p.system=? AND p.pilot<>?").all(g.team,f.system,f.pilot);
-  return {power,ready:g.support_ready,allies:allies.map(x=>({...x,hp:hp(x),max:max(x)}))};
+  const allies=db.prepare("SELECT g.buffer,p.pilot,p.ship,s.hull,u.name FROM world_group_patrols g JOIN world_npc_patrols p ON p.id=g.encounter AND p.pilot=g.pilot JOIN world_owned_ships s ON s.id=p.ship JOIN pilots u ON u.id=p.pilot WHERE g.team=? AND p.status='active' AND p.system=? AND p.pilot<>?").all(g.team,f.system,f.pilot);
+  const storage=db.prepare("SELECT level FROM world_pilot_skills WHERE pilot=? AND skill='Energy Storage'").get(f.pilot)?.level||0;
+  const reserve=Math.max(0,30+5*storage-g.sent);
+  if(power.capacitor)power.capacitor=Math.min(power.capacitor,reserve);
+  return {power,reserve,ready:g.support_ready,allies:allies.map(x=>({...x,hp:{...hp(x),capacitor:x.buffer},max:{...max(x),capacitor:20}}))};
  }
  const membership=db.prepare('SELECT * FROM world_group_patrols WHERE pilot=? AND encounter=?');
  function strike(f,r,target,dealt,left,shot,group){
   db.prepare('UPDATE world_group_patrols SET contributed=contributed+? WHERE pilot=?').run(dealt,f.pilot);
-  const team=db.prepare(`SELECT g.pilot,g.contributed,g.repaired,g.encounter FROM world_group_patrols g
+  const team=db.prepare(`SELECT g.pilot,g.contributed,g.repaired,g.sent,g.encounter FROM world_group_patrols g
    JOIN world_npc_patrols p ON p.id=g.encounter AND p.pilot=g.pilot
    WHERE g.team=? AND p.status='active'`).all(group.team);
   let bounty=0;
-  for(const {pilot,contributed,repaired,encounter} of team){
+  for(const {pilot,contributed,repaired,sent,encounter} of team){
    if(left){db.prepare('UPDATE world_npc_patrols SET hp=? WHERE pilot=?').run(left,pilot);continue;}
    finish({pilot},null,'victory',0);
-   if(!contributed&&!repaired)continue;
+   if(!contributed&&!repaired&&!sent)continue;
    const n=balance.get(pilot)?.amount||0;
    if(n+target.bounty>MAX)throw Error('Wallet limit reached');
    setBalance.run(n+target.bounty,pilot);
@@ -57,7 +64,7 @@ function open(db,weapons,onVictory=()=>{},wrecks){
  const max=f=>{const h=SHIPS[f.hull];return Object.fromEntries(['shield','armor','hull'].map(k=>[k,Math.max(1,Math.round(h[k]||h.hp/3))]));};
  const hp=f=>{const m=max(f),d=damage.get(f.ship);return d?Object.fromEntries(Object.keys(m).map(k=>[k,Math.min(m[k],d[k])])):m;};
  const spec=faction=>factions.patrolSpec(faction,1,false);
- function state(f){const r=get.get(f.pilot),group=r&&membership.get(f.pilot,r.id),m=max(f),d=hp(f),faction=factions.patrolFaction[f.system];return {health:d,maxHealth:m,repairCost:Object.keys(m).reduce((n,k)=>n+m[k]-d[k],0),available:!!faction,patrol:r?{...r,name:spec(r.faction).name,repaired:group?.repaired,support:group&&r.status==='active'?support(f,group):null,groupSize:group?.size,contributed:group?.contributed,maxHp:spec(r.faction).maxHp*(group?.size||1),bounty:spec(r.faction).bounty}:null};}
+ function state(f){const r=get.get(f.pilot),group=r&&membership.get(f.pilot,r.id),m=max(f),d=hp(f),faction=factions.patrolFaction[f.system];return {health:d,maxHealth:m,repairCost:Object.keys(m).reduce((n,k)=>n+m[k]-d[k],0),available:!!faction,patrol:r?{...r,name:spec(r.faction).name,sent:group?.sent,buffer:group?.buffer,repaired:group?.repaired,support:group&&r.status==='active'?support(f,group):null,groupSize:group?.size,contributed:group?.contributed,maxHp:spec(r.faction).maxHp*(group?.size||1),bounty:spec(r.faction).bounty}:null};}
  function active(f){return get.get(f.pilot)?.status==='active';}
  function guard(f){if(active(f))throw Error('Finish or retreat from the active NPC patrol first');}
  function finish(f,r,status,hpLeft){db.prepare('UPDATE world_npc_patrols SET hp=?,status=?,ready_at=? WHERE pilot=?').run(hpLeft,status,Date.now()+COOLDOWN,f.pilot);}
@@ -70,9 +77,14 @@ function open(db,weapons,onVictory=()=>{},wrecks){
    const g=membership.get(f.pilot,r.id),now=Date.now();
    if(!g||g.support_ready>now)throw Error('Fleet support unavailable');
    const {power,allies}=support(f,g),ally=allies.find(x=>x.pilot===a.target),k=a.layer;
-   if(!ally||!['shield','armor'].includes(k)||!power[k])throw Error('Check ally and fitted support module');
+   if(!ally||!['shield','armor','capacitor'].includes(k)||!power[k])throw Error('Check ally and fitted support module');
    const d=ally.hp,repaired=Math.min(power[k],ally.max[k]-d[k]);
    if(!repaired)throw Error('Ally already at capacity');
+   if(k==='capacitor'){
+    db.prepare('UPDATE world_group_patrols SET buffer=buffer+? WHERE pilot=?').run(repaired,ally.pilot);
+    db.prepare('UPDATE world_group_patrols SET sent=sent+?,support_ready=? WHERE pilot=?').run(repaired,now+5000,f.pilot);
+    return {transferred:repaired,target:a.target,layer:k};
+   }
    d[k]+=repaired;put.run(ally.ship,d.shield,d.armor,d.hull);
    db.prepare('UPDATE world_group_patrols SET repaired=repaired+?,support_ready=? WHERE pilot=?').run(repaired,now+5000,f.pilot);
    return {repaired,target:a.target,layer:k};
@@ -90,7 +102,9 @@ function open(db,weapons,onVictory=()=>{},wrecks){
    if(!left)return result;
   }
   if(!left){const n=balance.get(f.pilot)?.amount||0;if(n+target.bounty>MAX)throw Error('Wallet limit reached');setBalance.run(n+target.bounty,f.pilot);finish(f,r,'victory',0);onVictory(f);return {dealt,bounty:target.bounty,victory:true,shot,...(r.risk?{wreck:wrecks.npc(f,r)}:{})};}
-  let incoming=Math.max(1,Math.ceil(target.dps*5)),d=hp(f),remaining=incoming;for(const k of ['shield','armor','hull']){const n=Math.min(d[k]-(k==='hull'&&!r.risk?1:0),remaining);d[k]-=n;remaining-=n;}
+  const boost=Math.min(10,group?.buffer||0);
+  if(boost)db.prepare('UPDATE world_group_patrols SET buffer=buffer-? WHERE pilot=?').run(boost,f.pilot);
+  let incoming=Math.max(1,Math.ceil(target.dps*5*(1-boost*.03))),d=hp(f),remaining=incoming;for(const k of ['shield','armor','hull']){const n=Math.min(d[k]-(k==='hull'&&!r.risk?1:0),remaining);d[k]-=n;remaining-=n;}
   if(r.risk&&d.hull===0){finish(f,r,'defeated',left);return {dealt,incoming,defeated:true,shot,...wrecks.destroy(f,r)};}
   put.run(f.ship,d.shield,d.armor,d.hull);if(d.hull===1){finish(f,r,'defeated',left);return {dealt,incoming,defeated:true,shot};}
   db.prepare('UPDATE world_npc_patrols SET hp=? WHERE pilot=?').run(left,f.pilot);return {dealt,incoming,shot};

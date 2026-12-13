@@ -1,3 +1,6 @@
+## v0.3G-dev196
+Assign different freight items per stop, reserve combined station stock and track exact remaining cargo volume across deliveries.
+
 ## v0.3G-dev195
 Refine four gas grades into Fullerite Condensate in whole batches with skill bonuses and confirmed station fees.
 

@@ -36,12 +36,15 @@ function open(db,flight,cycleMs=60000){
   position INTEGER NOT NULL,system TEXT NOT NULL,PRIMARY KEY(plan,position))`);
  if(!db.prepare('PRAGMA table_info(world_convoy_stops)').all().some(c=>c.name==='units'))
   db.exec('ALTER TABLE world_convoy_stops ADD COLUMN units INTEGER CHECK(units BETWEEN 1 AND 1000000)');
+ if(!db.prepare('PRAGMA table_info(world_convoy_stops)').all().some(c=>c.name==='asset'))
+  db.exec('ALTER TABLE world_convoy_stops ADD COLUMN asset TEXT');
  function manifest(pl){
   const tail=stops.all(pl.id);
   pl.route=[pl.destination,...tail.map(s=>s.system)];
+  pl.assets=[pl.asset,...tail.map(s=>s.asset??pl.asset)];
   pl.quantities=[pl.units,...tail.map(s=>s.units??pl.units)];
  }
- const stops=db.prepare('SELECT system,units FROM world_convoy_stops WHERE plan=? ORDER BY position');
+ const stops=db.prepare('SELECT system,units,asset FROM world_convoy_stops WHERE plan=? ORDER BY position');
  const graph=Object.fromEntries(Object.entries(SYSTEMS).filter(([,x])=>x.station)
   .map(([name,x])=>[name,x.links.filter(k=>SYSTEMS[k]?.station)]));
  const plan=db.prepare('SELECT p.*,m.duration,t.plan AS patrol,r.plan AS risk,h.asset,h.units FROM world_fleet_plans p LEFT JOIN world_fleet_haul_plan h ON h.plan=p.id LEFT JOIN world_fleet_patrol_plan t ON t.plan=p.id LEFT JOIN world_risk_plans r ON r.plan=p.id LEFT JOIN world_fleet_mining m ON m.plan=p.id WHERE fleet=?');
@@ -110,6 +113,9 @@ function open(db,flight,cycleMs=60000){
    const quantities=a.quantities===undefined?Array(route.length+1).fill(a.quantity):a.quantities;
    if(!Array.isArray(quantities)||quantities.length!==route.length+1||quantities[0]!==a.quantity||
       quantities.some(n=>!Number.isSafeInteger(n)||n<1||n>1000000))throw Error('Enter 1–1000000 units per carrier at every stop');
+   const assets=a.assets===undefined?Array(route.length+1).fill(k):a.assets;
+   if(!Array.isArray(assets)||assets.length!==route.length+1||assets[0]!==k||
+      assets.some(x=>typeof x!=='string'||!Object.hasOwn(ITEMS,x)||ITEMS[x].hull||!ITEMS[x].vol))throw Error('Select one physical item per stop');
    let previous=a.system;
    for(const stop of route){
     if(!graph[previous]?.includes(stop))throw Error('Every convoy stop needs a direct connection');
@@ -119,7 +125,7 @@ function open(db,flight,cycleMs=60000){
 
    db.prepare('INSERT INTO world_fleet_plans VALUES(?,?,?,?,?)').run(g.id,token,leader.system,a.system,now+READY);
    db.prepare('INSERT INTO world_fleet_haul_plan VALUES(?,?,?)').run(token,k,a.quantity);
-   route.forEach((system,i)=>db.prepare('INSERT INTO world_convoy_stops(plan,position,system,units) VALUES(?,?,?,?)').run(token,i+1,system,quantities[i+1]));
+   route.forEach((system,i)=>db.prepare('INSERT INTO world_convoy_stops(plan,position,system,units,asset) VALUES(?,?,?,?,?)').run(token,i+1,system,quantities[i+1],assets[i+1]));
   }
   else if(action==='fleet-plan'){const f=active.get(id),dest=a.system;if(f.docked||f.arrival_at||typeof dest!=='string'||!Object.hasOwn(SYSTEMS,dest)||!SYSTEMS[dest].station||!SYSTEMS[f.system].links.includes(dest))throw Error('Undock and choose a connected station system');clear.run(g.id);db.prepare('INSERT INTO world_fleet_plans VALUES(?,?,?,?,?)').run(g.id,crypto.randomUUID(),f.system,dest,now+READY);}
   else if(action==='fleet-cancel'){if(plan.get(g.id)?.id!==a.plan)throw Error('Fleet plan changed');clear.run(g.id);}

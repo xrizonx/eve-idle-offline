@@ -65,23 +65,35 @@ function open(db){
  db.exec(`CREATE TABLE IF NOT EXISTS world_convoy_legs(
   ship TEXT NOT NULL REFERENCES world_convoy_cargo(ship) ON DELETE CASCADE,
   position INTEGER NOT NULL,destination TEXT NOT NULL,units INTEGER NOT NULL CHECK(units>0),PRIMARY KEY(ship,position))`);
- const legs=db.prepare('SELECT position,destination,units FROM world_convoy_legs WHERE ship=? ORDER BY position');
+ if(!db.prepare('PRAGMA table_info(world_convoy_legs)').all().some(c=>c.name==='asset'))
+  db.exec('ALTER TABLE world_convoy_legs ADD COLUMN asset TEXT');
+ const legs=db.prepare('SELECT position,destination,units,asset FROM world_convoy_legs WHERE ship=? ORDER BY position');
  const freight=db.prepare('SELECT * FROM world_convoy_cargo WHERE ship=?');
  function shipment(ship){
   const c=freight.get(ship);
-  return c?BigInt(c.amount)*BigInt(volume(c.asset)):0n;
+  if(!c)return 0n;
+  const route=legs.all(ship);
+  return route.length?route.reduce((sum,x)=>sum+BigInt(x.units)*BigInt(volume(x.asset??c.asset)),0n):BigInt(c.amount)*BigInt(volume(c.asset));
  }
  function convoy(owner,group,plan){
   const load=plan.quantities.reduce((sum,n)=>sum+n,0),total=group.length*load;
-  const stock=balances.get(owner,plan.asset,plan.origin)?.amount||0;
-  if(stock<total)throw Error('Leader station stock insufficient');
-  put.run(owner,plan.asset,plan.origin,stock-total);
+  const required=new Map();
+  let space=0n;
+  plan.assets.forEach((asset,i)=>{
+   required.set(asset,(required.get(asset)||0)+plan.quantities[i]*group.length);
+   space+=BigInt(plan.quantities[i])*BigInt(volume(asset));
+  });
+  for(const [asset,amount] of required){
+   const stock=balances.get(owner,asset,plan.origin)?.amount||0;
+   if(stock<amount)throw Error('Leader station stock insufficient for '+asset);
+   put.run(owner,asset,plan.origin,stock-amount);
+  }
   for(const {pilot} of group){
    const f=row.get(pilot);
    if(!f.docked||f.system!==plan.origin||f.arrival_at)throw Error('Dock together before dispatch');
-   if(used(f,'cargo')+BigInt(load)*BigInt(volume(plan.asset))>BigInt(limits(f).cargo))throw Error('A carrier lacks cargo space');
+   if(used(f,'cargo')+space>BigInt(limits(f).cargo))throw Error('A carrier lacks cargo space');
    db.prepare('INSERT INTO world_convoy_cargo VALUES(?,?,?,?,?)').run(f.ship,owner,plan.asset,load,plan.destination);
-   plan.route.forEach((dest,i)=>db.prepare('INSERT INTO world_convoy_legs VALUES(?,?,?,?)').run(f.ship,i,dest,plan.quantities[i]));
+   plan.route.forEach((dest,i)=>db.prepare('INSERT INTO world_convoy_legs(ship,position,destination,units,asset) VALUES(?,?,?,?,?)').run(f.ship,i,dest,plan.quantities[i],plan.assets[i]));
    db.prepare('UPDATE world_flight_pilots SET docked=0,destination=?,arrival_at=? WHERE pilot=?').run(plan.destination,Date.now()+travelMs(f),pilot);
   }
   return {total,asset:plan.asset,destination:plan.destination};
@@ -95,7 +107,7 @@ function open(db){
   put.run(c.owner,c.asset,c.destination,n+units);
   if(next){
    db.prepare('DELETE FROM world_convoy_legs WHERE ship=? AND position=?').run(f.ship,here.position);
-   db.prepare('UPDATE world_convoy_cargo SET destination=?,amount=amount-? WHERE ship=?').run(next.destination,units,f.ship);
+   db.prepare('UPDATE world_convoy_cargo SET destination=?,amount=amount-?,asset=? WHERE ship=?').run(next.destination,units,next.asset??c.asset,f.ship);
    return next.destination;
   }
   db.prepare('DELETE FROM world_convoy_cargo WHERE ship=?').run(f.ship);

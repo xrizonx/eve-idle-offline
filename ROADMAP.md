@@ -1,4 +1,11 @@
-# EvE-Idle v0.3G-dev181 — release roadmap
+# EvE-Idle v0.3G-dev185 — release roadmap
+
+## dev182–185
+
+- **Sites** offers gas extraction below 0.5 security. Fit an Offline Gas Harvester I and train Mining. Each run lasts up to six ten-second cycles. Claim before the half-hour reset. Other pilots draw from the same cloud.
+- **Industry** lets you gift an idle copy to another account docked at your station. Confirm the recipient and remaining runs. The recipient keeps the copy’s ME, TE and invention status. Originals stay with their owner.
+- **Group patrols** show allied shield and armor. Fit remote shield boosters or armor repairers before launch. Shield Management and Hull Plating improve their respective repairs by 5% per level. Repairs share a five-second cooldown. Active pilots who restore missing HP qualify for victory rewards even without dealing damage. Patrol entry still requires a loaded weapon.
+- **Trade → Regional prices → Trade history** shows the last 30 UTC days with recorded fills from dev185 onward. Each active day shows units, range and volume-weighted average before tax. Clear Include NPCs to isolate player order fills. Private gifts and barter are excluded.
 
 ## dev177–181
 - **Drones** gives every active mining drone an asteroid selector. Each flight uses the target distance for its return time. Check the flight and unload nearby drones while distant ones finish. Securing ore collects only completed mining work.
@@ -30,11 +37,11 @@ The Station circuit links all five agent specializations. The shared game suppor
 
 | Area | Remaining parity work |
 | --- | --- |
-| Resources | Advanced gas sites and depletion rules |
-| Industry | Blueprint transfer and broader invention coverage |
+| Resources | Wormhole access and additional gas varieties |
+| Industry | Original blueprint transfers and broader invention coverage |
 | Missions | Additional mission variants, multi-stop agent courier missions, time bonuses and decline penalties |
-| Economy | Receipt retention and regional price history |
-| Fleets | Fleet support roles and variable cargo allocations by stop |
+| Economy | Receipt retention and longer historical comparisons |
+| Fleets | Capacitor support and variable cargo allocations by stop |
 | Qualification | Multi-worker concurrency, physical mobile devices and endurance testing |
 
 Shared and isolated inventories remain separate. Preserve existing saves. Older release entries below describe their original versions.

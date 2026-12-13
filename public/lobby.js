@@ -335,7 +335,9 @@ function regionalMarket(v){
  npc.type='checkbox';npc.checked=true;label.append(npc,el('span','Include NPCs'));
  refresh.type='button';status.setAttribute('role','status');
  tools.append(region,order,label,refresh);
- panel.append(el('summary','Regional prices · '+v.item),tools,status,list);
+ const trend=el('details'),days=el('div');
+ trend.append(el('summary','Trade history · Last 30 days (UTC)'),days);
+ panel.append(el('summary','Regional prices · '+v.item),tools,status,trend,list);
  let book;
  function levels(rows,vendor,side){
   const prices=rows.map(r=>({...r,npc:0}));
@@ -348,6 +350,18 @@ function regionalMarket(v){
  }
  function draw(){
   if(!book)return;
+  const totals=new Map();
+  for(const h of book.history||[]){
+   if(h.npc&&!npc.checked)continue;
+   const t=totals.get(h.day)||{volume:0,value:0,low:Infinity,high:0};
+   t.volume+=h.volume;t.value+=h.value;t.low=Math.min(t.low,h.low);t.high=Math.max(t.high,h.high);totals.set(h.day,t);
+  }
+  days.replaceChildren(el('p',totals.size?'Volume-weighted average and daily range in ISK · Bars show units traded':'No recorded trades for this selection since history began in dev185.'));
+  const peak=Math.max(1,...Array.from(totals.values(),x=>x.volume));
+  for(const [day,t] of totals){
+   const bar=el('meter');bar.max=peak;bar.value=t.volume;bar.setAttribute('aria-label','Units traded');
+   days.append(el('p',new Date(day*86400000).toISOString().slice(0,10)+' · Avg '+(t.value/t.volume).toFixed(2)+' · '+t.low+'–'+t.high+' ISK · '+t.volume.toLocaleString()+' units'),bar);
+  }
   const rows=book.rows.map(r=>({...r,bids:levels(r.buy,r.bid,-1),asks:levels(r.sell,r.ask,1),jumps:r.route?r.route.length-1:Infinity}));
   const value=r=>order.selectedIndex===2?r.jumps:order.selectedIndex===1?-(r.bids[0]?.price??-Infinity):r.asks[0]?.price??Infinity;
   rows.sort((a,b)=>value(a)-value(b)||a.jumps-b.jumps||a.station.localeCompare(b.station));

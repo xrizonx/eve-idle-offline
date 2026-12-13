@@ -1,4 +1,11 @@
-# Shared economy — dev181
+# Shared economy — dev185
+
+## dev182–185
+
+- **Sites** offers gas extraction below 0.5 security. Fit an Offline Gas Harvester I and train Mining. Each run lasts up to six ten-second cycles. Claim before the half-hour reset. Other pilots draw from the same cloud.
+- **Industry** lets you gift an idle copy to another account docked at your station. Confirm the recipient and remaining runs. The recipient keeps the copy’s ME, TE and invention status. Originals stay with their owner.
+- **Group patrols** show allied shield and armor. Fit remote shield boosters or armor repairers before launch. Shield Management and Hull Plating improve their respective repairs by 5% per level. Repairs share a five-second cooldown. Active pilots who restore missing HP qualify for victory rewards even without dealing damage. Patrol entry still requires a loaded weapon.
+- **Trade → Regional prices → Trade history** shows the last 30 UTC days with recorded fills from dev185 onward. Each active day shows units, range and volume-weighted average before tax. Clear Include NPCs to isolate player order fills. Private gifts and barter are excluded.
 
 ## dev177–181
 - **Drones** gives every active mining drone an asteroid selector. Each flight uses the target distance for its return time. Check the flight and unload nearby drones while distant ones finish. Securing ore collects only completed mining work.

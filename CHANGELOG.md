@@ -1,3 +1,6 @@
+## v0.3G-dev185
+Regional trade history shows daily ranges, volume and weighted prices for 30 UTC days with optional NPC fills.
+
 ## v0.3G-dev184
 Group patrols allow remote shield and armor support with skill scaling, shared cooldown and victory credit for effective repairs.
 

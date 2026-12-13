@@ -10,6 +10,7 @@ const stockItems=new Set(['Scrap','Accelerant Decryptor','Symmetry Decryptor',..
 const amount=q=>Number.isSafeInteger(q)&&q>0&&q<=1000000000;
 const hash=o=>crypto.createHash('sha256').update(JSON.stringify(o)).digest('hex');
 function open(db,{saleTax=()=>null}={}){
+ const record=require('./shared-market').history(db);
  const ledger=openLedger(db);
  db.exec(`CREATE TABLE IF NOT EXISTS world_npc_vendor_usage(station TEXT NOT NULL,asset TEXT NOT NULL,day INTEGER NOT NULL,sold INTEGER NOT NULL CHECK(sold>=0),bought INTEGER NOT NULL CHECK(bought>=0),PRIMARY KEY(station,asset));
  CREATE TABLE IF NOT EXISTS world_direct_trades(id TEXT PRIMARY KEY,sender TEXT NOT NULL REFERENCES world_ledger_accounts(id),recipient TEXT NOT NULL REFERENCES world_ledger_accounts(id),station TEXT NOT NULL,give_asset TEXT NOT NULL,give_qty INTEGER NOT NULL CHECK(give_qty>0),want_asset TEXT NOT NULL,want_qty INTEGER NOT NULL CHECK(want_qty>0),expires INTEGER NOT NULL,status TEXT NOT NULL CHECK(status IN ('pending','completed','cancelled','declined','expired')));
@@ -49,7 +50,9 @@ function open(db,{saleTax=()=>null}={}){
     bid:q?.availableToSell?{price:q.sellPrice,amount:q.availableToSell}:null,
     ask:q?.availableToBuy?{price:q.buyPrice,amount:q.availableToBuy}:null};
   });
-  return {regions,region,origin:p.station,item,now,rows};
+  const day=Math.floor(now/DAY),locations=rows.map(r=>r.station);
+  const history=db.prepare('SELECT day,npc,SUM(volume) volume,SUM(value) value,MIN(low) low,MAX(high) high FROM world_market_history WHERE asset=? AND day BETWEEN ? AND ? AND station IN ('+locations.map(()=>'?').join(',')+') GROUP BY day,npc ORDER BY day DESC').all(item,day-29,day,...locations);
+  return {regions,region,origin:p.station,item,now,rows,history};
  }
  function board(p){
   const now=Date.now(),margin=spread(p.id);
@@ -79,6 +82,7 @@ function open(db,{saleTax=()=>null}={}){
    if(tax){const balance=ledger.balance(tax.to,'ISK','global')+tax.amount;if(balance>MAX)throw Error('Corporation treasury balance overflow');put.run(tax.to,'ISK','global',balance);}
    const sold=q.limit-q.availableToBuy+(buying?n:0),bought=q.limit-q.availableToSell+(buying?0:n);
    db.prepare('INSERT INTO world_npc_vendor_usage VALUES(?,?,?,?,?) ON CONFLICT(station,asset) DO UPDATE SET day=excluded.day,sold=excluded.sold,bought=excluded.bought').run(p.station,a.asset,q.day,sold,bought);
+   record(a.asset,p.station,1,n,unit,now);
    return {asset:a.asset,quantity:n,unit,value,tax:tax?.amount||0,side:buying?'buy':'sell'};
   }
   if(a.action==='trade-offer'){

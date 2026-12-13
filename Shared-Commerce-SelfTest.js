@@ -114,6 +114,21 @@ pass('regional depth combines public station levels and preserves physical custo
  db.exec("UPDATE accounts SET suspended=0 WHERE id='b'");
  assert.equal(balance('q',item,'Perimeter'),35);
 });
+pass('regional fills persist once, separate NPC trades and exclude other regions',()=>{
+ const item='Veldspar',history=region=>act('regional-book',{item,region}).history;
+ fund('p',item,100);fund('p','ISK',100000);
+ const r={asset:item,quantity:2,quote:act('view',{item}).commerce.npc.quote,requestId:'history-npc-replay-01'};
+ const before=history().find(x=>x.npc)?.volume||0;
+ act('npc-buy',r);assert(act('npc-buy',r).replayed);
+ db.exec("UPDATE world_flight_pilots SET system='Jita' WHERE pilot='q';UPDATE world_owned_ships SET system='Jita' WHERE pilot='q';UPDATE world_economy_pilots SET station='Jita' WHERE id='q'");
+ fund('q',item,10);
+ for(const price of [71,81])act('place',{item,quantity:2,price,side:'sell'},'q');
+ act('place',{item,quantity:3,price:81,side:'buy'});reopen();
+ const h=history().find(x=>!x.npc);
+ assert.deepEqual([h.volume,h.low,h.high,h.value],[3,71,81,223]);
+ assert.equal(history().find(x=>x.npc).volume,before+2);
+ assert.equal(history('Lonetrek').length,0);
+});
 pass('restart persists completed state, quota and foreign keys',()=>{const avail=quote().availableToBuy;reopen();assert.equal(quote().availableToBuy,avail);assert.equal(db.prepare('SELECT status FROM world_direct_trades WHERE id=?').get(trade).status,'completed');assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});
 console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

@@ -6,7 +6,13 @@ const id=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(v);
 const label=v=>typeof v==='string'&&v.length>0&&v.length<=120&&!/[\x00-\x1f\x7f]/.test(v);
 const number=v=>Number.isSafeInteger(v)&&v>0&&v<=MAX;
 const cost=(q,p)=>{const n=BigInt(q)*BigInt(p);if(n>BigInt(MAX))throw Error('Order value overflow');return Number(n);};
+function history(db){
+ db.exec('CREATE TABLE IF NOT EXISTS world_market_history(asset TEXT,day INTEGER,station TEXT,npc INTEGER,volume REAL,value REAL,low INTEGER,high INTEGER,PRIMARY KEY(asset,day,station,npc))');
+ const add=db.prepare('INSERT INTO world_market_history VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(asset,day,station,npc) DO UPDATE SET volume=volume+excluded.volume,value=value+excluded.value,low=min(low,excluded.low),high=max(high,excluded.high)');
+ return (asset,station,npc,quantity,price,now=Date.now())=>add.run(asset,Math.floor(now/86400000),station,npc,quantity,quantity*price,price,price);
+}
 function open(db,{eligible=()=>true,saleTax=()=>null}={}){
+ const record=history(db);
  const ledger=openLedger(db);
  db.exec(`CREATE TABLE IF NOT EXISTS world_market_orders(id TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES world_ledger_accounts(id),side TEXT NOT NULL CHECK(side IN ('buy','sell')),asset TEXT NOT NULL,location TEXT NOT NULL,price INTEGER NOT NULL CHECK(price>0),remaining INTEGER NOT NULL CHECK(remaining>=0),status TEXT NOT NULL CHECK(status IN ('open','filled','cancelled')),escrow TEXT NOT NULL UNIQUE REFERENCES world_ledger_accounts(id));
  CREATE INDEX IF NOT EXISTS world_market_book ON world_market_orders(location,asset,side,status,price,id);
@@ -121,7 +127,7 @@ function open(db,{eligible=()=>true,saleTax=()=>null}={}){
     }
     if(!eligible(maker.owner))continue;const q=Math.min(remaining,maker.remaining),v=cost(q,maker.price),buy=side==='buy'?{owner,escrow,price}:maker,sell=side==='sell'?{owner,escrow}:maker,refund=cost(q,buy.price)-v;
     const legs=[...proceeds(buy.escrow,sell.owner,v),move(sell.escrow,buy.owner,asset,location,q)];if(refund)legs.push(move(buy.escrow,buy.owner,'ISK','global',refund));
-    ledger.transfer('market-fill:'+require('node:crypto').createHash('sha256').update(rid+':'+fills.length).digest('hex'),legs);remaining-=q;const left=maker.remaining-q;db.prepare('UPDATE world_market_orders SET remaining=?,status=? WHERE id=?').run(left,left?'open':'filled',maker.id);fills.push({orderId:maker.id,quantity:q,price:maker.price,value:v,refund});
+    ledger.transfer('market-fill:'+require('node:crypto').createHash('sha256').update(rid+':'+fills.length).digest('hex'),legs);remaining-=q;const left=maker.remaining-q;db.prepare('UPDATE world_market_orders SET remaining=?,status=? WHERE id=?').run(left,left?'open':'filled',maker.id);record(asset,location,0,q,maker.price);fills.push({orderId:maker.id,quantity:q,price:maker.price,value:v,refund});
    }
    if(persist&&remaining)subscribe(orderId,location,asset,opposite);
    const status=remaining?'open':'filled';db.prepare('UPDATE world_market_orders SET remaining=?,status=? WHERE id=?').run(remaining,status,orderId);return {orderId,remaining,status,fills};
@@ -133,7 +139,7 @@ function open(db,{eligible=()=>true,saleTax=()=>null}={}){
    pilot(taker);const o=read.get(orderId);if(!o||o.status!=='open'||quantity>o.remaining)throw Error('Order unavailable');if(o.owner===taker)throw Error('Self trade forbidden');if(o.price!==expectedPrice)throw Error('Price changed');
    const value=cost(quantity,o.price);
    const legs=o.side==='sell'?[...proceeds(taker,o.owner,value),move(o.escrow,taker,o.asset,o.location,quantity)]:[move(taker,o.owner,o.asset,o.location,quantity),...proceeds(o.escrow,taker,value)];
-   ledger.transfer(rid,legs);const remaining=o.remaining-quantity,status=remaining?'open':'filled';db.prepare('UPDATE world_market_orders SET remaining=?,status=? WHERE id=?').run(remaining,status,orderId);return {orderId,remaining,status,quantity,value};
+   ledger.transfer(rid,legs);record(o.asset,o.location,0,quantity,o.price);const remaining=o.remaining-quantity,status=remaining?'open':'filled';db.prepare('UPDATE world_market_orders SET remaining=?,status=? WHERE id=?').run(remaining,status,orderId);return {orderId,remaining,status,quantity,value};
   });
  }
  function cancel(requestId,owner,orderId){
@@ -147,4 +153,4 @@ function open(db,{eligible=()=>true,saleTax=()=>null}={}){
  function book(asset,location,side,limit=24,offset=0){if(!label(asset)||!label(location)||!['buy','sell'].includes(side)||!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0||offset>100000)throw Error('Invalid book filter');const direction=side==='buy'?'DESC':'ASC';return db.prepare(`SELECT id,owner,side,asset,location,price,remaining FROM world_market_orders WHERE asset=? AND location=? AND side=? AND status='open' ORDER BY price ${direction},priority LIMIT ? OFFSET ?`).all(asset,location,side,limit,offset);}
  return {place,take,cancel,book,sweep,balance:ledger.balance};
 }
-module.exports={open};
+module.exports={open,history};

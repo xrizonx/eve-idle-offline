@@ -1,3 +1,6 @@
+## v0.3G-dev155
+Sites shows equipment, probe stock and training paths. Shared scans use offline acquisition and scan-duration bonuses, with Relic Analysis applied afterward and a one-second minimum. Ice cycles use offline skill and hull timing.
+
 ## v0.3G-dev154
 Shared ore mining uses the offline Astrogeology, Venture, barge and expedition laser factors. Specialist hulls need compatible equipment or mining drones. The shared base remains 100 units per minute.
 

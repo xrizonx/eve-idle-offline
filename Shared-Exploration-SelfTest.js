@@ -10,15 +10,32 @@ const op=(action,kind='data',id='p',args={})=>act(action,{kind,ship:ship(id),...
 const seed=(id,asset,n)=>db.prepare('INSERT INTO world_ledger_balances VALUES(?,?,?,?) ON CONFLICT(owner,asset,location) DO UPDATE SET amount=excluded.amount').run(id,asset,'Jita',n);
 const skill=(id,k,l)=>db.prepare('INSERT INTO world_pilot_skills VALUES(?,?,?) ON CONFLICT(pilot,skill) DO UPDATE SET level=excluded.level').run(id,k,l);
 const ready=id=>db.prepare('UPDATE world_exploration_ops SET ready_at=1 WHERE pilot=?').run(id);
+check('missing site skills and fittings are identified',()=>{
+ assert.deepEqual(site('data').training,{Astrometrics:1,Exploration:1});
+ assert.ok(site('relic').missing.includes('Relic Analyzer I'));
+});
 check('docked and missing equipment denied',()=>{assert.throws(()=>op('start-exploration'));act('undock');assert.throws(()=>op('start-exploration'));act('dock');});
 for(const id of ['p','q']){skill(id,'Astrometrics',1);skill(id,'Exploration',1);seed(id,'Core Probe Launcher I',1);seed(id,'Data Analyzer I',1);seed(id,'Core Scanner Probe I',5);act('fit-module',{ship:ship(id),asset:'Core Probe Launcher I'},id);act('fit-module',{ship:ship(id),asset:'Data Analyzer I'},id);act('load',{asset:'Core Scanner Probe I',quantity:5},id);act('undock',{},id);}
+check('offline scan timing and training goals',()=>{
+ assert.equal(site('data').duration,9000);
+ assert.equal(site('data').training,null);
+ skill('p','Astrometric Acquisition',2);
+ assert.equal(site('data').duration,8100);
+ assert.deepEqual(site('relic').missing,['Relic Analyzer I']);
+});
 check('probe consumption, replay, incompatible analyzer and receipt binding',()=>{const args={requestId:'exploration-start-replay'};assert.throws(()=>op('start-exploration','relic'));op('start-exploration','data','p',args);assert(op('start-exploration','data','p',args).replayed);assert.equal(qty('Core Scanner Probe I'),4);assert.throws(()=>op('start-exploration','relic','p',args));assert.throws(()=>op('claim-exploration'));});
+check('training mid-scan preserves the pending deadline',()=>{
+ const deadline=pending('p').ready_at;
+ skill('p','Astrometrics',3);
+ assert.equal(site('data').duration,6300);
+ assert.equal(pending('p').ready_at,deadline);
+});
 check('active operation blocks mining, docking, travel and other account',()=>{assert.throws(()=>act('start-mining'));assert.throws(()=>act('dock'));assert.throws(()=>act('jump',{system:'Perimeter'}));assert.throws(()=>act('claim-exploration',{ship:ship('p'),kind:'data'},'p','b'));});
 check('restart preserves pending scan',()=>{const before=pending('p');db.close();start();reopen();assert.deepEqual(pending('p'),before);});
 check('shared finite site, competing final cache',()=>{op('start-exploration','data','q');db.prepare('INSERT INTO world_exploration_stock VALUES(?,?,?,?)').run('Jita','data',Math.floor(Date.now()/86400000),1);ready('p');ready('q');const a={requestId:'exploration-claim-replay'};assert.equal(op('claim-exploration','data','p',a).explorationResult.quantity,3);assert(op('claim-exploration','data','p',a).replayed);assert.equal(qty('Burned Logic Circuit'),3);assert.equal(op('claim-exploration','data','q').explorationResult.quantity,0);assert.equal(qty('Burned Logic Circuit','q'),0);assert.equal(site('data').remaining,0);assert.throws(()=>op('start-exploration'));});
 check('lazy reset and expired operation cancellation',()=>{db.prepare('UPDATE world_exploration_stock SET day=day-1').run();assert.equal(site('data').remaining,10);op('start-exploration');db.prepare('UPDATE world_exploration_ops SET day=day-1 WHERE pilot=?').run('p');assert(pending('p').expired);assert.throws(()=>op('claim-exploration'));op('cancel-exploration');assert.equal(pending('p'),null);});
 check('injected cargo write failure rolls back stock and claim',()=>{op('start-exploration');ready('p');db.exec("CREATE TRIGGER fail_explore BEFORE UPDATE ON world_ship_cargo WHEN NEW.asset='Burned Logic Circuit' BEGIN SELECT RAISE(ABORT,'injected');END");assert.throws(()=>op('claim-exploration'),/injected/);assert.equal(site('data').remaining,10);assert(pending('p'));assert.equal(qty('Burned Logic Circuit'),3);db.exec('DROP TRIGGER fail_explore');op('claim-exploration');assert.equal(qty('Burned Logic Circuit'),6);});
 check('ice fit, harvest, physical hold and refine',()=>{act('dock'); // Synthetic hull/skill setup; actual fitting and inventory transactions.
- db.prepare('UPDATE world_owned_ships SET hull=? WHERE id=?').run('Perseverance',ship('p'));skill('p','Ice Harvesting',1);skill('p','Mining Destroyer',2);seed('p','Ice Mining Laser I',1);act('fit-module',{ship:ship('p'),asset:'Ice Mining Laser I'});act('undock');op('start-exploration','ice');ready('p');const r=op('claim-exploration','ice').explorationResult;assert.equal(r.quantity,1);assert.equal(r.asset,'Blue Ice');assert.equal(v().flight.cargo.find(x=>x.asset==='Blue Ice').hold,'ore');assert.equal(site('ice').remaining,119);act('dock');act('unload',{asset:'Blue Ice',quantity:1,hold:'ore'});const quote=act('refine-quote',{asset:'Blue Ice',quantity:1});act('refine-ore',{asset:'Blue Ice',quantity:1,quote:quote.quote});assert.equal(v().inventory.find(x=>x.asset==='Heavy Water').amount,25);});
+ db.prepare('UPDATE world_owned_ships SET hull=? WHERE id=?').run('Perseverance',ship('p'));skill('p','Ice Harvesting',1);skill('p','Mining Destroyer',2);assert.equal(site('ice').duration,55000);seed('p','Ice Mining Laser I',1);act('fit-module',{ship:ship('p'),asset:'Ice Mining Laser I'});act('undock');op('start-exploration','ice');ready('p');const r=op('claim-exploration','ice').explorationResult;assert.equal(r.quantity,1);assert.equal(r.asset,'Blue Ice');assert.equal(v().flight.cargo.find(x=>x.asset==='Blue Ice').hold,'ore');assert.equal(site('ice').remaining,119);act('dock');act('unload',{asset:'Blue Ice',quantity:1,hold:'ore'});const quote=act('refine-quote',{asset:'Blue Ice',quantity:1});act('refine-ore',{asset:'Blue Ice',quantity:1,quote:quote.quote});assert.equal(v().inventory.find(x=>x.asset==='Heavy Water').amount,25);});
 check('foreign key and integrity checks',()=>{assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');});console.log('TOTAL '+n);
 }finally{db?.close();fs.rmSync(dir,{recursive:true,force:true});}

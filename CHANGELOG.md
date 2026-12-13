@@ -1,3 +1,6 @@
+## v0.3G-dev199
+Include 430 published hull names plus 29 legacy designs with game-specific skill bonuses, shipyard filters and class profiles.
+
 ## v0.3G-dev198
 Rename the game EvE-Offline-IDLEL3S and unify both headers and linked Level 3 Solutions credits.
 

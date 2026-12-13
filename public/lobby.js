@@ -649,15 +649,24 @@ function shipBrowser(v,state,hangar){
  function draw(){
   draft.query=search.value;draft.sort=sort.value;draft.ready=ready.checked;
   const rows=f.shipCatalog.filter(s=>(!ready.checked||qualified.has(s.hull))&&
-   (s.hull+' '+s.role).toLowerCase().includes(search.value.trim().toLowerCase()));
+   [s.hull,s.role,s.shipClass,s.faction,s.idleBonus?.skill].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()));
   rows.sort((a,b)=>sort.value==='price'?a.price-b.price:b[sort.value]-a[sort.value]||a.price-b.price);
   count.textContent=rows.length+' hulls · Base capacities before bonuses';
   cards.replaceChildren();cards.scrollTop=0;
   for(const s of rows){
    const card=el('article'),action=el('button'),missing=s.price-v.wallet;
    action.type='button';
-   card.append(el('small',s.role),el('strong',s.hull),el('b',s.price.toLocaleString()+' ISK'),
+   card.dataset.role=s.role;
+   card.append(el('small',[s.faction,s.shipClass||s.role].filter(Boolean).join(' · ')),el('strong',s.hull),el('b',s.price.toLocaleString()+' ISK'),
     el('span','Cargo '+s.cargo.toLocaleString()+' m³ · Ore '+s.oreHold.toLocaleString()+' m³'));
+   if(s.slots)card.append(el('span',s.hp.toLocaleString()+' HP · '+s.droneBay+' m³ drones'),el('span','Slots H / M / L / R   '+[s.slots.high,s.slots.medium,s.slots.low,s.slots.rig].join(' / ')));
+   if(s.idleBonus){
+    const {skill,percent}=s.idleBonus,level=f.skills.levels[skill]||0;
+    const detail=el('div',skill+' · '+level+'/5');
+    detail.className='hull-mastery';
+    detail.append(el('div','Travel time −'+level*percent+'% · '+percent+'% per level'));
+    const meter=el('meter');meter.max=5;meter.value=level;meter.setAttribute('aria-label',skill);detail.append(meter);card.append(detail);
+   }
    if(!qualified.has(s.hull)){
     action.textContent='View training path';
     action.onclick=()=>state.querySelector('.skill-library').showPlan(s.hull,s.requires);

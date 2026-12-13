@@ -5,6 +5,17 @@ function pass(name,fn){fn();console.log('PASS '+name);n++;}function a(action,opt
 try{db.exec(`PRAGMA foreign_keys=ON; CREATE TABLE accounts(id TEXT PRIMARY KEY,suspended INTEGER); CREATE TABLE pilots(id TEXT PRIMARY KEY,account_id TEXT,name TEXT,slot INTEGER); INSERT INTO accounts VALUES('a',0),('b',0); INSERT INTO pilots VALUES('p','a','Pilot',1),('q','b','Other',1);`);e=open(db);for(const id of ['p','q']){db.exec('BEGIN');e.init(id);db.exec('COMMIT');}
 
 const key='Neural Calibration';
+pass('published ship catalog supports training, travel and physical hull packages',()=>{
+ const {SHIPS,ITEMS,RECIPES,travelFactor,SKILL_DATA}=require('./game'),data=require('./ship-roadmap.json');
+ const names=Object.values(data.groups).flat(),offers=new Set(v().flight.shipCatalog.map(x=>x.hull));
+ assert.equal(new Set(names).size,430);assert.equal(new Set(Object.values(data.typeIDs)).size,430);
+ for(const name of names){
+  const h=SHIPS[name];assert(offers.has(name),name);assert.equal(h.typeID,data.typeIDs[name]);
+  assert.equal(ITEMS['Packaged '+name].packagedHull,name);assert(RECIPES[name]);
+  const {skill,percent}=h.idleBonus;assert(SKILL_DATA[skill]);assert([1,2].includes(percent));
+  assert(travelFactor(h,{[skill]:5})<travelFactor(h,{}),name);
+ }
+});
 pass('shipyard previews locked hulls without granting purchase rights',()=>{
  const {shipCatalog,shipOffers,skills}=v().flight;
  const locked=shipCatalog.find(s=>!shipOffers.some(o=>o.hull===s.hull));

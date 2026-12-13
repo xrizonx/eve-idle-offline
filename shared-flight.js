@@ -42,7 +42,7 @@ function open(db){
  });
  const shipCatalog=Object.entries(SHIPS)
   .filter(([h,s])=>h!==STARTER&&Number.isSafeInteger(s.price)&&s.price>0&&s.cargo>0)
-  .map(([hull,s])=>({hull,price:s.price,cargo:s.cargo,oreHold:s.oreHold||0,requires:s.requires||{},
+  .map(([hull,s])=>({hull,shipClass:s.shipClass,faction:s.faction,idleBonus:s.idleBonus,hp:s.hp,slots:s.slots,droneBay:s.droneBay,price:s.price,cargo:s.cargo,oreHold:s.oreHold||0,requires:s.requires||{},
    role:({both:'Multirole',mine:'Mining',combat:'Combat',transport:'Transport'})[s.role]}));
  function offers(id){
   const levels=fitting.levels(id);

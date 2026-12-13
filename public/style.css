@@ -347,3 +347,12 @@ header{background:#111d2a}.card,#status,.kpi{border-color:var(--border)}.card>h3
 .l3-credit{padding:18px 8px;text-align:center;font-size:12px;line-height:1.6}
 .l3-credit a{color:inherit;text-underline-offset:3px}
 @media(max-width:540px){.l3-mark{width:34px;height:34px;font-size:17px}.lobby-header>div,.brand>div{min-width:0}.lobby-header .tag{font-size:9px;letter-spacing:.08em}.lobby-header{flex-wrap:wrap}}
+
+.ship-cards article{border-top:3px solid var(--role,#78dce9);background:linear-gradient(150deg,#193044,#0c1824 75%);position:relative}
+.ship-cards article[data-role="Mining"]{--role:#edbb65}
+.ship-cards article[data-role="Transport"]{--role:#99dcac}
+.ship-cards article[data-role="Combat"]{--role:#93aeff}
+.ship-cards article strong{font-size:1.14rem;line-height:1.2;color:#f2f8ff}
+.ship-cards article small{color:var(--role,#78dce9);font-size:.68rem;line-height:1.45}
+.ship-cards .hull-mastery{padding:10px;background:#081521aa;border-radius:5px;color:#d5eafa;font:500 12px/1.5 system-ui}
+.hull-mastery meter{width:100%;display:block;height:10px;accent-color:var(--role,#78dce9)}

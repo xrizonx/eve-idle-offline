@@ -45,7 +45,7 @@ const drones=el('details');drones.append(el('summary','Mining drone bay · '+f.d
 for(const d of f.drones.wing){const r=el('div');r.className='lobby-archive-row';r.append(el('span',d.asset+' × '+d.amount));const b=el('button','Return one to station');b.type='button';b.disabled=!f.docked||!!v.readyAt;b.onclick=()=>run(async()=>{await economyAction('unload-drone',{asset:d.asset,ship:f.activeShip});await refreshEconomy();});r.append(b);drones.append(r);}
 if(f.docked&&f.drones.bay){const pick=el('select'),desc=el('p'),buy=el('button','Buy drone…'),load=el('button','Assign from station');pick.setAttribute('aria-label','Mining drone');buy.type=load.type='button';for(const d of f.drones.offers){const o=el('option',d.asset);o.value=d.asset;pick.append(o);}function describeDrone(){const d=f.drones.offers.find(x=>x.asset===pick.value);desc.textContent=d?d.stock+' in station · '+d.price+' ISK · '+d.volume+' m³ · '+d.bandwidth+' Mbit/s · '+(d.eligible?'Skills ready':'Missing skills'):'No drone available';buy.disabled=!d||!!v.readyAt||v.wallet<d.price;load.disabled=!d||!!v.readyAt||!d.stock||!d.eligible||f.drones.count>=f.drones.limit||f.drones.volume+d.volume>f.drones.bay||f.drones.bandwidth+d.bandwidth>f.drones.bandwidthLimit;}pick.onchange=describeDrone;describeDrone();buy.onclick=()=>{const d=f.drones.offers.find(x=>x.asset===pick.value);if(d&&confirm('Buy '+d.asset+' for '+d.price+' ISK?'))run(async()=>{await economyAction('buy-drone',{asset:d.asset,quantity:1,price:d.price,ship:f.activeShip});await refreshEconomy();});};load.onclick=()=>run(async()=>{await economyAction('load-drone',{asset:pick.value,ship:f.activeShip});await refreshEconomy();});drones.append(pick,desc,buy,load);}state.append(drones);
 
-state.append(flightAcademy(f.skills));const training=el('details');training.open=economyTrainingOpen;training.ontoggle=()=>{economyTrainingOpen=training.open;};training.append(el('summary','Skill training · '+Object.keys(f.skills.levels).length+' trained skills'));const pending=f.skills.training;
+state.append(trainingStrip(f.skills,v.now),flightAcademy(f.skills),skillLibrary(f.skills,v.now));const training=el('details');training.open=economyTrainingOpen;training.ontoggle=()=>{economyTrainingOpen=training.open;};training.append(el('summary','Skill training · '+Object.keys(f.skills.levels).length+' trained skills'));const pending=f.skills.training;
 if(pending){training.append(el('p',pending.skill+' '+pending.target+' · ready '+new Date(pending.readyAt).toLocaleString()));const claim=el('button',v.now>=pending.readyAt?'Claim level':'Refresh training status'),cancel=el('button','Cancel training');claim.type=cancel.type='button';claim.onclick=()=>run(async()=>{if(v.now>=pending.readyAt)await economyAction('claim-skill');await refreshEconomy();});cancel.onclick=()=>{if(confirm('Cancel active training and clear all queued levels? Current progress is lost.'))run(async()=>{await economyAction('cancel-skill');await refreshEconomy();});};training.append(claim,cancel);const queue=f.skills.queue||[];training.append(el('h4','Queued training ('+queue.length+'/'+f.skills.queueLimit+')'));for(const t of queue)training.append(el('p',t.skill+' '+t.target+' · ready '+new Date(t.readyAt).toLocaleString()));const qs=el('select');qs.setAttribute('aria-label','Queue eligible skill');for(const s of f.skills.offers.filter(x=>x.queueEligible)){const o=el('option',s.skill+' '+s.queueTarget+' · '+Math.ceil(s.queueSeconds/60)+' min');o.value=s.skill;qs.append(o);}const add=el('button','Queue next level'),clear=el('button','Clear waiting queue');add.type=clear.type='button';add.disabled=!qs.options.length||queue.length>=f.skills.queueLimit;clear.disabled=!queue.length;add.onclick=()=>run(async()=>{await economyAction('queue-skill',{skill:qs.value});await refreshEconomy();});clear.onclick=()=>{if(confirm('Remove waiting levels? Active training is retained.'))run(async()=>{await economyAction('clear-training-queue');await refreshEconomy();});};training.append(qs,add,clear);}else{const sel=el('select');sel.setAttribute('aria-label','Eligible skill');for(const s of f.skills.offers.filter(x=>x.eligible)){const o=el('option',s.skill+' '+(s.level+1)+' · '+Math.ceil(s.seconds/60)+' min');o.value=s.skill;sel.append(o);}const b=el('button','Start training');b.type='button';b.disabled=!sel.options.length;b.onclick=()=>run(async()=>{await economyAction('train-skill',{skill:sel.value});await refreshEconomy();});training.append(sel,b);}state.append(training);
 
 const industry=el('details');industry.open=economyIndustryOpen;industry.ontoggle=()=>{economyIndustryOpen=industry.open;};industry.append(el('summary','Manufacturing & research · '+f.industry.jobs.length+'/'+f.industry.limit+' jobs'),el('p',f.industry.offers.length+' catalog recipes; station-local originals. Materials are reserved on installation. Research locks the original until delivery or cancellation.'));
@@ -100,4 +100,62 @@ function flightAcademy(skills){
   grid.append(card);
  }
  return panel;
+}
+
+// The catalog is already part of the full economy view. Filter locally on demand.
+let libraryFilter={pilot:null,query:'',category:'',available:false,open:false};
+function skillLibrary(skills,now){
+ const pilot=$('economy-pilot').value;
+ if(libraryFilter.pilot!==pilot)libraryFilter={pilot,query:'',category:'',available:false,open:false};
+ const draft=libraryFilter,box=el('details'),active=skills.training,queue=skills.queue||[];
+ box.className='skill-library';
+ box.append(el('summary','Skill library · '+skills.offers.length+' skills'));
+ const toolbar=el('div'),input=el('input'),select=el('select'),label=el('label'),toggle=el('input');
+ toolbar.className='library-tools';input.type='search';input.placeholder='Search skills or effects';input.value=draft.query;
+ input.setAttribute('aria-label','Search skills or effects');select.setAttribute('aria-label','Skill category');
+ for(const name of ['',...new Set(skills.offers.map(x=>x.category).sort())]){
+  const option=el('option',name||'All categories');option.value=name;select.append(option);
+ }
+ select.value=draft.category;toggle.type='checkbox';toggle.checked=draft.available;
+ label.append(toggle,el('span',active?'Queueable':'Trainable'));toolbar.append(input,select,label);
+ const count=el('p'),list=el('div');list.className='library-list';count.setAttribute('role','status');box.append(toolbar,count,list);
+ const projected={...skills.levels};
+ for(const item of [active,...queue])if(item)projected[item.skill]=item.target;
+ const full=active&&queue.length>=skills.queueLimit;
+ function draw(){
+  draft.query=input.value;draft.category=select.value;draft.available=toggle.checked;
+  const term=input.value.trim().toLowerCase(),fragment=document.createDocumentFragment();
+  let matches=0;
+  for(const offer of skills.offers){
+   const {skill,category,description,level,requires}=offer;
+   const eligible=!full&&(active?offer.queueEligible:offer.eligible);
+   if((select.value&&category!==select.value)||(toggle.checked&&!eligible)||!(skill+' '+description).toLowerCase().includes(term))continue;
+   matches++;
+   const row=el('article'),copy=el('div'),target=(projected[skill]||0)+1;
+   const unmet=Object.entries(requires).filter(([key,n])=>(projected[key]||0)<n).map(([key,n])=>key+' '+n);
+   copy.append(el('strong',skill+' · '+level+'/5'),el('small',category+' · '+description));
+   if(unmet.length)copy.append(el('small','Needs '+unmet.join(', ')));
+   const minutes=Math.ceil((active?offer.queueSeconds:offer.seconds)/60);
+   const button=el('button',level===5?'Mastered':target>5?'Scheduled':full?'Queue full':!eligible?'Locked':(active?'Queue ':'Train ')+target+' · '+minutes+' min');
+   button.type='button';button.disabled=!eligible;button.setAttribute('aria-label',skill+' · '+button.textContent);
+   button.onclick=()=>run(async()=>{await economyAction(active?'queue-skill':'train-skill',{skill});await refreshEconomy();});
+   row.append(copy,button);fragment.append(row);
+  }
+  count.textContent=matches?matches+' matching skills':'No matches. Change your filters.';
+  list.replaceChildren(fragment);
+ }
+ input.oninput=select.onchange=toggle.onchange=draw;
+ box.ontoggle=()=>{draft.open=box.open;if(box.open)draw();};box.open=draft.open;
+ return box;
+}
+function trainingStrip(skills,now){
+ const section=el('section'),active=skills.training;
+ section.className='training-strip';
+ if(!active){section.append(el('strong','Training idle'),el('span','Pick a skill below to begin.'));return section;}
+ const entries=[active,...skills.queue],due=entries.filter(x=>x.readyAt<=now).length;
+ section.append(el('strong',active.skill+' '+active.target),el('span',skills.queue.length+' / '+skills.queueLimit+' queued'));
+ const action=el('button',due?'Claim '+due+' completed':'Refresh timing');
+ action.type='button';action.onclick=()=>run(async()=>{if(due)await economyAction('claim-ready-skills',{skill:active.skill,readyAt:active.readyAt});await refreshEconomy();});
+ section.append(action,el('small','Queue finishes '+new Date(entries.at(-1).readyAt).toLocaleString()));
+ return section;
 }

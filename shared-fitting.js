@@ -19,12 +19,35 @@ function open(db){
  const put=db.prepare('INSERT INTO world_ledger_balances VALUES(?,?,?,?) ON CONFLICT(owner,asset,location) DO UPDATE SET amount=excluded.amount');
  const levels=id=>Object.fromEntries(getLevel.all(id).map(r=>[r.skill,r.level]));
  function fitState(f,includeCatalog=true){const l=levels(f.pilot),mods=fitted.all(f.ship),h=SHIPS[f.hull],used=validateSharedFit(f.hull,mods.map(m=>m.asset),l),stock=includeCatalog?Object.fromEntries(db.prepare("SELECT asset,amount FROM world_ledger_balances WHERE owner=? AND location=? AND amount>0").all(f.pilot,f.system).map(r=>[r.asset,r.amount])):{};return {modules:mods,used,capacity:{...h.slots,cpu:h.cpu*(1+.05*(l['CPU Management']||0)),grid:h.grid*(1+.05*(l['Power Grid Management']||0)+.03*(l['Capacitor Systems']||0))},offers:includeCatalog?Object.entries(MODULES).filter(([asset,m])=>ITEMS[asset]&&Number.isSafeInteger(ITEMS[asset].price)&&ITEMS[asset].price>0).map(([asset,m])=>({asset,slot:m[0],cpu:m[1],grid:m[2],requires:m[3],eligible:reqMet(l,m[3]),price:ITEMS[asset].price,stock:Object.hasOwn(stock,asset)?stock[asset]:0})):[]};}
- function skillState(id,includeCatalog=true){const l=levels(id),q=queue.all(id),future=projected(id);return {levels:l,training:training.get(id)||null,queue:q,queueLimit:10,offers:includeCatalog?Object.entries(SKILL_DATA).map(([skill,d])=>({skill,category:d.category,level:l[skill]||0,requires:d.requires||{},eligible:(l[skill]||0)<5&&reqMet(l,d.requires),seconds:(l[skill]||0)<5?seconds(skill,(l[skill]||0)+1,l):0,queueEligible:(future[skill]||0)<5&&reqMet(future,d.requires),queueTarget:(future[skill]||0)+1,queueSeconds:(future[skill]||0)<5?seconds(skill,(future[skill]||0)+1,future):0})):[]};}
+ function skillState(id,includeCatalog=true){const l=levels(id),q=queue.all(id),future=projected(id);return {levels:l,training:training.get(id)||null,queue:q,queueLimit:10,offers:includeCatalog?Object.entries(SKILL_DATA).map(([skill,d])=>({skill,category:d.category,description:d.description,level:l[skill]||0,requires:d.requires||{},eligible:(l[skill]||0)<5&&reqMet(l,d.requires),seconds:(l[skill]||0)<5?seconds(skill,(l[skill]||0)+1,l):0,queueEligible:(future[skill]||0)<5&&reqMet(future,d.requires),queueTarget:(future[skill]||0)+1,queueSeconds:(future[skill]||0)<5?seconds(skill,(future[skill]||0)+1,future):0})):[]};}
  function miningBonus(f){const l=levels(f.pilot),mods=fitted.all(f.ship),equipment=mods.reduce((n,m)=>n+(MODULES[m.asset]?.[4]==='yield'?MODULES[m.asset][5]:0),0);return {equipment,skills:.05*(l.Mining||0)+.03*(l['Mining Upgrades']||0)+.04*(l['Deep Core Mining']||0)};}
  function act(f,a){const id=f.pilot,action=a.action,l=levels(id);
   if(action==='train-skill'){const k=a.skill;if(typeof k!=='string'||!Object.hasOwn(SKILL_DATA,k)||!reqMet(l,SKILL_DATA[k].requires)||(l[k]||0)>=5||training.get(id))throw Error('Skill unavailable or training already pending');const target=(l[k]||0)+1,readyAt=Date.now()+seconds(k,target,l)*1000;db.prepare('INSERT INTO world_pilot_training VALUES(?,?,?,?)').run(id,k,target,readyAt);return;}
   if(action==='queue-skill'){const k=a.skill,t=training.get(id),q=queue.all(id),future=projected(id);if(!t||q.length>=10||typeof k!=='string'||!Object.hasOwn(SKILL_DATA,k)||!reqMet(future,SKILL_DATA[k].requires)||(future[k]||0)>=5)throw Error('Skill unavailable or queue full');const target=(future[k]||0)+1,tail=q.at(-1)||t,position=q.length?q.at(-1).position+1:1;db.prepare('INSERT INTO world_pilot_training_queue VALUES(?,?,?,?,?)').run(id,position,k,target,Math.max(Date.now(),tail.readyAt)+seconds(k,target,future)*1000);return;}
   if(action==='clear-training-queue'){clearQueue.run(id);return;}
+  // The economy transaction owns all promotions and the replay receipt.
+  if(action==='claim-ready-skills'){
+   const first=training.get(id),now=Date.now();
+   if(!first||first.readyAt!==a.readyAt||first.skill!==a.skill||first.readyAt>now)
+    throw Error('Training changed or incomplete. Refresh timing.');
+   const pending=[first,...queue.all(id)];
+   const save=db.prepare('INSERT INTO world_pilot_skills VALUES(?,?,?) ON CONFLICT(pilot,skill) DO UPDATE SET level=excluded.level');
+   while(pending.length&&pending[0].readyAt<=now){
+    const t=pending.shift();
+    if(!Object.hasOwn(SKILL_DATA,t.skill)||(l[t.skill]||0)+1!==t.target||!reqMet(l,SKILL_DATA[t.skill].requires))throw Error('Skill training state conflict');
+    save.run(id,t.skill,t.target);
+    l[t.skill]=t.target;
+   }
+   db.prepare('DELETE FROM world_pilot_training WHERE pilot=?').run(id);
+   clearQueue.run(id);
+   const next=pending.shift();
+   if(next){
+    db.prepare('INSERT INTO world_pilot_training VALUES(?,?,?,?)').run(id,next.skill,next.target,next.readyAt);
+    const insert=db.prepare('INSERT INTO world_pilot_training_queue VALUES(?,?,?,?,?)');
+    pending.forEach((t,i)=>insert.run(id,i+1,t.skill,t.target,t.readyAt));
+   }
+   return;
+  }
   if(action==='claim-skill'||action==='cancel-skill'){const t=training.get(id);if(!t)throw Error('No training pending');if(action==='claim-skill'){if(Date.now()<t.readyAt)throw Error('Training not complete');if((l[t.skill]||0)+1!==t.target||!reqMet(l,SKILL_DATA[t.skill].requires))throw Error('Skill training state conflict');db.prepare('INSERT INTO world_pilot_skills VALUES(?,?,?) ON CONFLICT(pilot,skill) DO UPDATE SET level=excluded.level').run(id,t.skill,t.target);}db.prepare('DELETE FROM world_pilot_training WHERE pilot=?').run(id);if(action==='cancel-skill'){clearQueue.run(id);}else{const q=queue.all(id);if(q.length){const next=q.shift();db.prepare('INSERT INTO world_pilot_training VALUES(?,?,?,?)').run(id,next.skill,next.target,next.readyAt);clearQueue.run(id);const insert=db.prepare('INSERT INTO world_pilot_training_queue VALUES(?,?,?,?,?)');q.forEach((x,i)=>insert.run(id,i+1,x.skill,x.target,x.readyAt));}}return;}
   if(!f.docked||f.arrival_at)throw Error('Dock to purchase or fit equipment');if(a.ship!==f.ship)throw Error('Active ship changed; refresh fitting');
   const asset=a.asset;if(typeof asset!=='string'||!Object.hasOwn(MODULES,asset)||!Object.hasOwn(ITEMS,asset))throw Error('Unknown fitting module');const m=MODULES[asset],stock=balance.get(id,asset,f.system)?.amount||0;

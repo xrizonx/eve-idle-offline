@@ -38,4 +38,24 @@ pass('shared scan duration and max-level training rate',()=>{
  assert.equal(v().flight.exploration.sites.find(x=>x.kind==='data').duration,10000);
  assert.equal(v().flight.skills.offers.find(x=>x.skill==='Relic Analysis').eligible,false);
 });
+pass('bulk claim rejects stale requests and foreign accounts',()=>{
+ assert.throws(()=>a('claim-ready-skills',{skill:'Mining',readyAt:2}));
+ assert.throws(()=>a('claim-ready-skills',{skill:'Mining',readyAt:1},'p','b'));
+});
+pass('bulk claim rolls back on second write, keeps future dates and replays once',()=>{
+ a('queue-skill',{skill:'Exploration'});a('queue-skill',{skill:'Exploration'});
+ const future=v().flight.skills.queue.slice(1);
+ db.exec("UPDATE world_pilot_training_queue SET ready_at=2 WHERE pilot='p' AND position=1");
+ const opts={skill:'Mining',readyAt:1,requestId:'academy-bulk-claim-001'};
+ db.exec("CREATE TRIGGER stop_second BEFORE UPDATE ON world_pilot_skills WHEN NEW.skill='Mining' BEGIN SELECT RAISE(ABORT,'stop second'); END");
+ assert.throws(()=>a('claim-ready-skills',opts),/stop second/);
+ assert.equal(v().flight.skills.levels.Mining||0,0);
+ db.exec('DROP TRIGGER stop_second');
+ a('claim-ready-skills',opts);
+ assert.equal(a('claim-ready-skills',opts).replayed,true);
+ assert.throws(()=>a('claim-ready-skills',{...opts,readyAt:2}));
+ const s=v().flight.skills;
+ assert.equal(s.levels.Mining,2);assert.equal(s.training.readyAt,future[0].readyAt);
+ assert.equal(s.queue[0].readyAt,future[1].readyAt);assert.equal(s.queue[0].position,1);
+});
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

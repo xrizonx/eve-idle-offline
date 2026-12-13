@@ -272,3 +272,29 @@ header{background:#111d2a}.card,#status,.kpi{border-color:var(--border)}.card>h3
 .academy footer{margin-top:12px}
 .academy footer span{color:var(--tone)}
 @media(forced-colors:active){.academy-pips i{border:1px solid CanvasText}.academy-pips .done{background:Highlight;forced-color-adjust:none}.academy-pips .planned{border-style:dashed}}
+
+/* Shared flight control */
+.lobby-page{background:radial-gradient(ellipse at 85% 0%,#193753 0,transparent 34rem),#090f19}
+.lobby-page .lobby-header{padding:18px 20px;border:1px solid #39546a;border-left:3px solid #6cdceb;background:linear-gradient(110deg,#122435eb,#0c1523aa),repeating-linear-gradient(120deg,transparent 0 12px,#467395 12px 13px)}
+.lobby-header .tag{font:600 11px system-ui;letter-spacing:.16em;color:#83dfed}
+.lobby-header h1{margin:4px 0 0}
+.lobby-shell,.lobby-card,.lobby-shell>*{min-width:0}
+.lobby-page .lobby-card{border-radius:5px;background:linear-gradient(120deg,#162433,#101b29);box-shadow:0 8px 22px #0002}
+.lobby-page .academy h4{font-size:16px;margin:12px 0}
+.lobby-page .academy button,.skill-library button,.training-strip button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.training-strip,.library-tools,.library-list article{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between}
+.training-strip{background:#122b38;color:#ddf8ff;padding:14px;border-left:3px solid #5ee0d4}
+.training-strip small{flex-basis:100%;color:#bed5e5}
+.lobby-page .skill-library{margin:12px 0;border:1px solid #354961;padding:14px;color:#e3eef8;background:#101c2a}
+.library-tools{margin-top:14px}
+.library-tools input[type=search]{flex:1 1 200px;min-width:0}
+.library-tools select{max-width:100%;min-height:44px}
+.library-tools label{display:flex;align-items:center;gap:8px}
+.library-tools input[type=checkbox]{width:18px;accent-color:#68dbeb}
+.library-list{max-height:55vh;overflow:auto;scrollbar-color:#496c82 #101c2a}
+.library-list article{border-top:1px solid #32485c;padding:12px 6px}
+.library-list article>div{flex:1 1 240px}
+.library-list small{display:block;color:#b7ccdc;margin-top:5px}
+.library-list button:focus-visible,.training-strip button:focus-visible{outline:2px solid #8ce5ff}
+@media(max-width:580px){.lobby-page .lobby-card{padding:12px}.lobby-page .lobby-header{gap:10px;padding:12px}.library-list button{width:100%}.lobby-shell select{max-width:100%}}
+

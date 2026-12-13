@@ -74,7 +74,7 @@ function open(db){
   else if(['buy-blueprint','install-job','install-research','deliver-job','cancel-job'].includes(action)){const result=industry.act(f,a);return {...state(p.id,false),industryResult:result};}
   else if(action==='refine-ore'){const result=refine(f,a);return {...state(p.id,false),refined:result};}
   else if(['load-ammo','unload-ammo','practice-fire'].includes(action)){const result=weapons.act(f,a);return {...state(p.id,false),weaponResult:result};}
-  else if(['buy-module','fit-module','unfit-module','train-skill','claim-skill','cancel-skill','queue-skill','clear-training-queue'].includes(action)){if(action==='unfit-module')weapons.beforeUnfit(f,a);fitting.act(f,a);}
+  else if(['buy-module','fit-module','unfit-module','train-skill','claim-skill','claim-ready-skills','cancel-skill','queue-skill','clear-training-queue'].includes(action)){if(action==='unfit-module')weapons.beforeUnfit(f,a);fitting.act(f,a);}
   else throw Error('Unknown flight action');return state(p.id,false);
  }
  function miningPlan(id){const f=row.get(id),bonus=fitting.miningBonus(f);const droneYield=resources.drones(f,false).yield;return {...bonus,droneYield,quantity:Math.floor(100*(1+bonus.equipment+bonus.skills)+1e-9)+droneYield};}

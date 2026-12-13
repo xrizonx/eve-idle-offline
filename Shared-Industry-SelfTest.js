@@ -129,11 +129,20 @@ pass('invention locks a copy, refunds cancellation and settles one private roll 
 });
 pass('new drone and ship equipment paths have stocked datacores and buildable products',()=>{
  const paths=view().flight.industry.paths;
- assert.equal(Object.keys(paths).length,26);
+ assert.equal(Object.keys(paths).length,44);
  const vendors=require('./shared-commerce').stockItems;
  for(const [name,path] of Object.entries(paths)){
   assert(PRODUCTS.includes(name)&&PRODUCTS.includes(path.product));
   for(const science of path.science)assert(vendors.has('Datacore - '+science));
+ }
+ for(const name of ['Hobgoblin I','Offline Capacitor Transmitter I','Multispectrum Coating I']){
+  const copy='test-'+name;
+  db.prepare("INSERT INTO world_blueprint_copies VALUES(?,'p','Jita',?,0,0,2)").run(copy,name);
+  for(const k of [...paths[name].science,paths[name].encryption])
+   db.prepare("INSERT OR IGNORE INTO world_pilot_skills VALUES('p',?,2)").run(k);
+  const terms=act('invention-quote',{copy});
+  assert.equal(terms.product,name+'I');
+  for(const k of paths[name].science)assert(terms.reserved['Datacore - '+k]>0);
  }
  const id='drone-recipe-copy';
  db.prepare("INSERT INTO world_blueprint_copies VALUES(?,'p','Jita','Mining Drone I',0,0,2)").run(id);

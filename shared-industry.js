@@ -20,6 +20,12 @@ registerCopies(['1MN Afterburner','10MN Afterburner','100MN Afterburner','Expand
  ['Mechanical Engineering','Molecular Engineering'],'Gallente Encryption Methods');
 registerCopies(['Small Shield Extender','Medium Shield Extender','Large Shield Extender','Multispectrum Shield Hardener','Small Cap Battery','Medium Cap Battery','Large Cap Battery'],
  ['High Energy Physics','Quantum Physics'],'Amarr Encryption Methods');
+registerCopies(['Acolyte','Hornet','Hobgoblin','Warrior','Infiltrator','Vespa','Hammerhead','Valkyrie','Praetor','Wasp','Ogre','Berserker'],
+ ['Nanite Engineering','Mechanical Engineering'],'Gallente Encryption Methods');
+registerCopies(['Offline Remote Armor Repairer','Multispectrum Energized Membrane','Multispectrum Coating'],
+ ['Mechanical Engineering','Molecular Engineering'],'Gallente Encryption Methods');
+registerCopies(['Offline Remote Shield Booster','Offline Capacitor Transmitter','Cap Recharger'],
+ ['High Energy Physics','Quantum Physics'],'Amarr Encryption Methods');
 registerCopies(['Mining Laser'],['Laser Physics','High Energy Physics'],'Amarr Encryption Methods');
 const advanced=new Map(Object.values(paths).map(x=>[x.product,x]));
 const PRODUCTS=Object.keys(recipes).sort((a,b)=>a.localeCompare(b));

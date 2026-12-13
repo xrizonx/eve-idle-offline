@@ -1,3 +1,6 @@
+## v0.3G-dev192
+Expand invention to 44 paths including twelve drone upgrades, fleet support modules, capacitor recharge and armor upgrades.
+
 ## v0.3G-dev191
 Amber, Azure and Violet Fullerite vary by wormhole depth, occupy physical holds and trade at station vendors.
 

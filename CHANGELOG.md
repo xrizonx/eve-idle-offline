@@ -1,3 +1,6 @@
+## v0.3G-dev186
+Low-security wormhole expeditions recover shared Sleeper Salvage using scanning skills and relic equipment.
+
 ## v0.3G-dev185
 Regional trade history shows daily ranges, volume and weighted prices for 30 UTC days with optional NPC fills.
 

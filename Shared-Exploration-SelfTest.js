@@ -112,6 +112,17 @@ check('gas runs cap output, compete for a shared cloud and persist with hull-spe
   now+=gas.PERIOD;assert.equal(site('gas').remaining,80);
   op('start-exploration','gas');now+=gas.PERIOD;assert.throws(()=>op('claim-exploration','gas'));
   op('cancel-exploration','gas');
+  assert.throws(()=>op('start-exploration','wormhole'));
+  act('dock');skill('p','Astrometrics',4);skill('p','Exploration',3);skill('p','Relic Analysis',3);
+  for(const asset of ['Core Probe Launcher I','Relic Analyzer I']){
+   db.prepare("INSERT INTO world_ledger_balances VALUES('p',?,'Tama',1)").run(asset);
+   act('fit-module',{asset,ship:ship('p')});
+  }
+  act('undock');op('start-exploration','wormhole');now+=20000;
+  assert.throws(()=>op('claim-exploration','gas'));
+  const loot=op('claim-exploration','wormhole').explorationResult;
+  assert.equal(loot.quantity,12);assert.equal(loot.asset,'Offline Sleeper Salvage');
+  assert.equal(site('wormhole').remaining,24);assert.equal(site('gas').remaining,80);
  }finally{Date.now=clock;}
 });
 check('foreign key and integrity checks',()=>{assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');});console.log('TOTAL '+n);

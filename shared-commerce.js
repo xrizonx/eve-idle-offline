@@ -6,7 +6,7 @@ const {ITEMS,MARKET_DIRECTORY,RECIPES,REFINE}=require('./game');
 const {open:openLedger}=require('./shared-ledger');
 const MAX=1000000000000000,DAY=86400000,EXPIRY=3600000;
 const validItem=k=>typeof k==='string'&&Object.hasOwn(ITEMS,k)&&Object.hasOwn(MARKET_DIRECTORY,k)&&!ITEMS[k].hull;
-const stockItems=new Set(['Scrap',...Object.values(RECIPES).flatMap(Object.keys),...Object.keys(REFINE).filter(k=>MARKET_DIRECTORY[k]?.path?.[1]==='Ore'),...Object.keys(MARKET_DIRECTORY).filter(k=>MARKET_DIRECTORY[k]?.path?.[1]==='Minerals')].filter(k=>validItem(k)&&!ITEMS[k].packagedHull&&Number.isSafeInteger(ITEMS[k].price)&&ITEMS[k].price>0));
+const stockItems=new Set(['Scrap','Accelerant Decryptor','Symmetry Decryptor',...Object.keys(ITEMS).filter(k=>k.startsWith('Datacore - ')),...Object.values(RECIPES).flatMap(Object.keys),...Object.keys(REFINE).filter(k=>MARKET_DIRECTORY[k]?.path?.[1]==='Ore'),...Object.keys(MARKET_DIRECTORY).filter(k=>MARKET_DIRECTORY[k]?.path?.[1]==='Minerals')].filter(k=>validItem(k)&&!ITEMS[k].packagedHull&&Number.isSafeInteger(ITEMS[k].price)&&ITEMS[k].price>0));
 const amount=q=>Number.isSafeInteger(q)&&q>0&&q<=1000000000;
 const hash=o=>crypto.createHash('sha256').update(JSON.stringify(o)).digest('hex');
 function open(db,{saleTax=()=>null}={}){

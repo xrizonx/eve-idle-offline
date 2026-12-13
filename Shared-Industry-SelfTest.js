@@ -96,6 +96,37 @@ pass('copy research, refunds, parallel use and last-run delivery',()=>{
  act('deliver-job',args);assert(act('deliver-job',args).replayed);assert.equal(library().length,0);
  assert.throws(terms);act('cancel-job',{job:original});
 });
+pass('invention locks a copy, refunds cancellation and settles one private roll after restart',()=>{
+ const spec={copy:'test-invention',decryptor:true};
+ db.exec("INSERT INTO world_blueprint_copies VALUES('test-invention','p','Jita','Mining Upgrade',2,3,2)");
+ const quote=()=>act('invention-quote',spec);
+ assert.throws(quote,/skills/);assert.throws(()=>act('invention-quote',spec,'q'));
+ for(const skill of ['Mechanical Engineering','Laser Physics','Gallente Encryption Methods','Industry'])
+  db.prepare("INSERT OR REPLACE INTO world_pilot_skills VALUES('p',?,5)").run(skill);
+ const terms=quote();assert.equal(terms.outRuns,11);
+ for(const key of Object.keys(terms.reserved))fund(key,10);
+ const attempt=()=>act('install-invention',{...spec,quote:quote().quote}).industryResult.id;
+ const before=view().wallet,job=attempt();assert.throws(quote);
+ assert.equal(stock('Accelerant Decryptor'),9);act('cancel-job',{job});
+ assert.equal(view().wallet,before);assert.equal(stock('Accelerant Decryptor'),10);
+ for(const outcome of [0,1]){
+  const job=attempt();
+  db.prepare('UPDATE world_inventions SET success=? WHERE job=?').run(outcome,job);
+  ready(job);reopen();
+  const args={job,requestId:'invention-delivery-0'+outcome};
+  assert.equal(act('deliver-job',args).industryResult.success,!!outcome);
+  assert(act('deliver-job',args).replayed);
+ }
+ const copies=view().flight.industry.copies;
+ assert(!copies.some(c=>c.id===spec.copy));
+ const product=copies.find(c=>c.asset==='Mining Laser Upgrade II');
+ assert.equal(product.runs,11);assert.equal(product.me,4);
+ const make={asset:product.asset,copy:product.id,quantity:1};
+ const build=()=>act('industry-quote',make);
+ for(const [key,n] of Object.entries(build().reserved))fund(key,n);
+ const built=act('install-job',{...make,quote:build().quote}).industryResult.id;
+ ready(built);act('deliver-job',{job:built});assert.equal(stock(product.asset),1);
+});
 pass('reopen preserves researched originals, manufactured hull and integrity',()=>{reopen();assert.equal(offer(asset).me,5);assert.equal(offer(asset).te,1);assert.equal(view('q').flight.ships.length,2);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});
 console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

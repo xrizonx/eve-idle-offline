@@ -1,3 +1,6 @@
+## v0.3G-dev173
+Invent three Tech II blueprint copies from station copies using trained sciences, datacores and optional decryptors. Delivery consumes a run even on failure. Existing originals remain owned.
+
 ## v0.3G-dev172
 Mining wings carry per-drone payloads. Secure the available ore after extraction or collect directly on return. Individual unloading keeps remaining cargo aboard through restarts.
 

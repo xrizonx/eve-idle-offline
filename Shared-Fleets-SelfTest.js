@@ -35,6 +35,29 @@ check('convoy binds cargo, consent and destination and survives disconnection',(
   act(id,'jump',{system:'Jita'});db.prepare('UPDATE world_flight_pilots SET arrival_at=1 WHERE pilot=?').run(id);act(id,'arrive');act(id,'dock');
  }
 });
+check('convoy credits each stop independently, restarts and rejects changed routes',()=>{
+ const args={system:'New Caldari',stops:['Urlen','Perimeter'],asset:'Veldspar',quantity:3,requestId:'route-convoy-plan-001'};
+ assert.throws(()=>f('p','haul-plan',{...args,stops:['Jita']}));
+ assert.throws(()=>f('p','haul-plan',{...args,stops:['Tama']}));
+ const route=f('p','haul-plan',args).plan;plan=route.id;
+ assert.deepEqual(route.route,['New Caldari','Urlen','Perimeter']);
+ assert.throws(()=>f('p','haul-plan',{...args,stops:['Urlen']}));
+ consent('p');consent('q');assert.equal(f('p','haul',{plan}).total,18);
+ for(const id of ['q','p']){
+  for(const [i,system] of route.route.entries()){
+   assert.equal(v(id).flight.holds.cargo.used,9-i*3);
+   db.prepare('UPDATE world_flight_pilots SET arrival_at=1 WHERE pilot=?').run(id);
+   const request={requestId:'convoy-leg-arrival-'+id+i};
+   act(id,'arrive',request);assert.ok(act(id,'arrive',request).replayed);
+   assert.equal(v(id).flight.system,system);
+   if(i===0){db.close();start();reopen();}
+  }
+  assert.equal(v(id).flight.holds.cargo.used,0);
+  act(id,'jump',{system:'Jita'});db.prepare('UPDATE world_flight_pilots SET arrival_at=1 WHERE pilot=?').run(id);act(id,'arrive');act(id,'dock');
+ }
+ const received=system=>db.prepare("SELECT amount FROM world_ledger_balances WHERE owner='p' AND location=? AND asset='Veldspar'").get(system).amount;
+ assert.deepEqual(route.route.map(received),[6,6,86]);
+});
 check('patrol consent, shared target, withdrawal of stale turns and reward replay',()=>{
  const asset='Projectile Turret';
  const equip=id=>{

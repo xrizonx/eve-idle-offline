@@ -1,3 +1,6 @@
+## v0.3G-dev180
+Plan up to five adjacent convoy stops with an equal delivery per ship at each station. Completing an arrival transfers only that stop’s freight and starts the next leg. The full route is shown before consent.
+
 ## v0.3G-dev179
 Loss-enabled fleet patrols require separate consent per pilot and ship. Defeated pilots receive replacement hulls and surviving contributors earn personal NPC wrecks. Standard patrols remain available.
 

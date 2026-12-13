@@ -22,6 +22,22 @@ check('tax and claim rollback then exactly-once LP, standing and reward',()=>{w.
 check('expiry and decline are terminal, no rewards',()=>{db.prepare('UPDATE world_agent_missions SET ended_at=0 WHERE pilot=?').run('p');req();db.prepare('UPDATE world_agent_missions SET expires=0 WHERE id=?').run(m().id);assert.throws(()=>mission('accept-mission'));mission('expire-mission');assert.equal(m(),null);db.prepare('UPDATE world_agent_missions SET ended_at=0 WHERE pilot=?').run('p');req();mission('decline-mission');assert.equal(m(),null);});
 check('physical travel to procurement agent',()=>{act('undock');act('jump',{system:'Perimeter'});db.prepare('UPDATE world_flight_pilots SET arrival_at=1 WHERE pilot=?').run('p');act('arrive');act('dock');req('agent-2-1');mission('accept-mission');assert.equal(m().asset,'Scordite');assert.throws(()=>mission('claim-mission'));});
 check('procurement consumes station stock and settles with tax',()=>{seed('Scordite',100,'Perimeter');const b=v().wallet,t=v().treasury.balance;mission('claim-mission');assert.equal(stock('Scordite'),20);assert.equal(v().wallet,b+2250);assert.equal(v().treasury.balance,t+250);});
+check('corporation standing, Connections and immutable negotiated offers',()=>{
+ act('undock');act('jump',{system:'Jita'});db.prepare('UPDATE world_flight_pilots SET arrival_at=1 WHERE pilot=?').run('p');act('arrive');act('dock');
+ const second=()=>v().flight.missions.agents.find(a=>a.id==='agent-1-2');
+ assert.equal(second().eligible,false);
+ db.exec("UPDATE world_agent_progress SET completed=36,standing_bp=360 WHERE pilot='p' AND agent='agent-1-1'");
+ assert.equal(second().eligible,false);
+ db.exec("INSERT INTO world_pilot_skills VALUES('p','Connections',1),('p','Contract Negotiation',2),('p','Social',3)");
+ assert.ok(second().eligible);
+ req('agent-1-2');
+ assert.equal(m().target,160);assert.equal(m().lp,50);assert.equal(m().reward,5500);
+ db.exec("UPDATE world_pilot_skills SET level=3 WHERE pilot='p' AND skill='Contract Negotiation'");
+ mission('accept-mission');seed('Veldspar',160);assert.equal(m().reward,5500);
+ mission('claim-mission');reopen();
+ assert.equal(v().flight.missions.standings.find(x=>x.agent==='agent-1-2').standing_bp,12);
+ assert.equal(db.prepare("SELECT bonus FROM world_agent_social WHERE pilot='p'").get().bonus,15);
+});
 check('foreign key and integrity checks',()=>{assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');});
 console.log('TOTAL '+n);
 }finally{db?.close();fs.rmSync(dir,{recursive:true,force:true});}

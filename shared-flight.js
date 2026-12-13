@@ -31,7 +31,7 @@ function open(db){
  const countCargo=db.prepare('SELECT amount FROM world_ship_cargo WHERE ship=? AND hold=? AND asset=?');
  const ships=db.prepare('SELECT id,hull,system FROM world_owned_ships WHERE pilot=? ORDER BY rowid');
  const fitting=require('./shared-fitting').open(db), weapons=require('./shared-weapons').open(db);
- const missions=require('./shared-missions').open(db,require('./shared-treasury').open(db));
+ const missions=require('./shared-missions').open(db,require('./shared-treasury').open(db),fitting);
  const wrecks=require('./shared-wrecks').open(db,add);
  const combat=require('./shared-combat').open(db,weapons,missions.victory,wrecks);
  const resources=require('./shared-resources').open(db,fitting), industry=require('./shared-industry').open(db,fitting);

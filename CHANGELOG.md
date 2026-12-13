@@ -1,3 +1,6 @@
+## v0.3G-dev161
+Fourteen security and procurement agents now cover levels 1–5. Effective standings use Connections, Social improves future gains, and Contract Negotiation locks the ISK reward when an offer is issued.
+
 ## v0.3G-dev160
 Industry starts with one job slot and scales to thirteen through the offline production skills. Existing jobs stay deliverable. Collect multiple local completed jobs in one transaction.
 

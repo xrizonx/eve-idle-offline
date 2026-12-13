@@ -151,5 +151,16 @@ check('gas runs cap output, compete for a shared cloud and persist with hull-spe
   jump('Tama');assert.equal(qty(loot.asset),12);for(const k of gas.varieties)assert.equal(qty(k),9);
  }finally{Date.now=clock;}
 });
+check('gas refining consumes whole batches, binds skills and credits condensate once',()=>{
+ act('dock');const asset='Offline Violet Fullerite',quantity=9;
+ assert(v().refinable.includes(asset));act('unload',{asset,quantity,hold:'ore'});
+ assert.throws(()=>act('refine-quote',{asset,quantity:8}),/whole batches/);
+ skill('p','Refining',1);const get=()=>act('refine-quote',{asset,quantity}),old=get();
+ skill('p','Refining',5);assert.throws(()=>act('refine-ore',{asset,quantity,quote:old.quote}),/changed/);
+ const r={asset,quantity,quote:get().quote,requestId:'gas-refining-once-001'};
+ act('refine-ore',r);assert(act('refine-ore',r).replayed);
+ assert.equal(v().inventory.find(x=>x.asset==='Offline Fullerite Condensate').amount,4);
+ assert(!v().inventory.some(x=>x.asset===asset));
+});
 check('foreign key and integrity checks',()=>{assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');});console.log('TOTAL '+n);
 }finally{db?.close();fs.rmSync(dir,{recursive:true,force:true});}

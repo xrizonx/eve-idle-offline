@@ -2,6 +2,7 @@
 // Caller owns the transaction for every mutation. Ship and cargo custody are per hull.
 const crypto=require('node:crypto');
 const {SHIPS,SYSTEMS,ITEMS,MARKET_DIRECTORY,REFINE}=require('./game');
+const {batches}=require('./gas-sites');
 const STARTER='Corvette', MINER='Venture', TRAVEL_MS=10000, MAX_SHIPS=16, MAX_AMOUNT=1000000000000000;
 const milli=v=>{const n=Math.round(v*1000);if(!Number.isSafeInteger(n)||n<1)throw Error('Invalid volume');return n;};
 function open(db){
@@ -130,8 +131,13 @@ function open(db){
   if(result.used)result.travelMs=Math.round(TRAVEL_MS*result.travel);
   return result;
  }
- function refineQuote(id,asset,quantity){const f=row.get(id);if(!f||!f.docked||f.arrival_at)throw Error('Dock to refine station ore');if(typeof asset!=='string'||!Object.hasOwn(REFINE,asset)||!['Ore','Ice'].includes(MARKET_DIRECTORY[asset]?.path?.[1])||!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000)throw Error('Invalid refining ore or quantity');const level=fitting.levels(id).Refining||0,outputs=Object.fromEntries(Object.entries(REFINE[asset]).map(([k,n])=>[k,Math.floor(n*quantity*(10+level)/10)]));const value=Object.entries(outputs).reduce((v,[k,n])=>v+n*ITEMS[k].price,0),fee=Math.max(0,value-quantity*ITEMS[asset].price)+Math.ceil(value*3/100);const stock=balances.get(id,asset,f.system)?.amount||0,wallet=balances.get(id,'ISK','global')?.amount||0;const quote={station:f.system,asset,quantity,outputs,fee,level};return {...quote,stock,wallet,affordable:stock>=quantity&&wallet>=fee,quote:crypto.createHash('sha256').update(JSON.stringify(quote)).digest('hex')};}
- function refine(f,a){const q=refineQuote(f.pilot,a.asset,a.quantity);if(a.quote!==q.quote)throw Error('Refining quote changed; refresh');if(!q.affordable)throw Error('Insufficient station ore or ISK');for(const [k,n] of Object.entries(q.outputs)){if((balances.get(f.pilot,k,f.system)?.amount||0)+n>MAX_AMOUNT)throw Error('Station stock limit reached');}put.run(f.pilot,q.asset,f.system,q.stock-q.quantity);put.run(f.pilot,'ISK','global',q.wallet-q.fee);for(const [k,n] of Object.entries(q.outputs))put.run(f.pilot,k,f.system,(balances.get(f.pilot,k,f.system)?.amount||0)+n);return {asset:q.asset,quantity:q.quantity,outputs:q.outputs,fee:q.fee};}
+ function refineQuote(id,asset,quantity){const f=row.get(id);if(!f||!f.docked||f.arrival_at)throw Error('Dock to refine station ore');
+  const batch=typeof asset==='string'&&Object.hasOwn(batches,asset)?batches[asset]:0;
+  if(typeof asset!=='string'||(!batch&&(!Object.hasOwn(REFINE,asset)||!['Ore','Ice'].includes(MARKET_DIRECTORY[asset]?.path?.[1])))||!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000)throw Error('Invalid refining ore or quantity');
+  if(batch&&quantity%batch)throw Error('Process whole batches of '+batch+' gas units');
+  const level=fitting.levels(id).Refining||0;
+  const outputs=batch?{'Offline Fullerite Condensate':Math.floor(quantity/batch*(10+level)/10)}:Object.fromEntries(Object.entries(REFINE[asset]).map(([k,n])=>[k,Math.floor(n*quantity*(10+level)/10)]));const value=Object.entries(outputs).reduce((v,[k,n])=>v+n*ITEMS[k].price,0),fee=Math.max(0,value-quantity*ITEMS[asset].price)+Math.ceil(value*3/100);const stock=balances.get(id,asset,f.system)?.amount||0,wallet=balances.get(id,'ISK','global')?.amount||0;const quote={station:f.system,asset,quantity,outputs,fee,level};return {...quote,stock,wallet,affordable:stock>=quantity&&wallet>=fee,quote:crypto.createHash('sha256').update(JSON.stringify(quote)).digest('hex')};}
+ function refine(f,a){const q=refineQuote(f.pilot,a.asset,a.quantity);if(a.quote!==q.quote)throw Error('Refining quote changed; refresh');if(!q.affordable)throw Error('Insufficient station stock or ISK');for(const [k,n] of Object.entries(q.outputs)){if((balances.get(f.pilot,k,f.system)?.amount||0)+n>MAX_AMOUNT)throw Error('Station stock limit reached');}put.run(f.pilot,q.asset,f.system,q.stock-q.quantity);put.run(f.pilot,'ISK','global',q.wallet-q.fee);for(const [k,n] of Object.entries(q.outputs))put.run(f.pilot,k,f.system,(balances.get(f.pilot,k,f.system)?.amount||0)+n);return {asset:q.asset,quantity:q.quantity,outputs:q.outputs,fee:q.fee};}
  function act(p,a){const f=row.get(p.id);if(!f)throw Error('Shared ship not found');const action=a.action;
   const wing=resources.flight(f.ship);
   if(action==='secure-wing'||action==='collect-wing'||action==='abort-wing'){

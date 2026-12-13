@@ -1,3 +1,6 @@
+## v0.3G-dev195
+Refine four gas grades into Fullerite Condensate in whole batches with skill bonuses and confirmed station fees.
+
 ## v0.3G-dev194
 Rotate bidirectional wormhole shortcuts every half hour while preserving fixed exits and flights already underway.
 

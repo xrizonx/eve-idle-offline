@@ -1,3 +1,6 @@
+## v0.3G-dev200
+Give every hull, skill, item and blueprint a local symbol, add offline artwork export, and exclude unsupported image requests.
+
 ## v0.3G-dev199
 Include 430 published hull names plus 29 legacy designs with game-specific skill bonuses, shipyard filters and class profiles.
 

@@ -1,4 +1,14 @@
-# Unified artwork setup (dev23)
+# EvE-Offline-IDLEL3S artwork setup
+
+## Original symbols and offline export
+
+The game serves its own geometric badges for 459 hulls, 127 skills, 1,446 items and 820 recipes each for originals and copies. They are available without installing art. Use `Import-All-Art.cmd --local --report=art-coverage.json` for an offline export. The file `public/official-art/idle-symbols.json` maps each of the 3,672 local routes to SVG markup. The game produces these symbols directly from the catalog and never executes exported files. Supported existing cache images take precedence in the offline client.
+
+## Endpoint audit, December 2026
+
+The dev200 audit matched 1,112 distinct live ESI names against CCP metadata and verified HTTP 200 image response headers for all 1,724 unique endpoints retained in the candidate set. A header response does not establish image integrity. The local cache checker verifies file size, signature, dimensions and hashes independently. Boobook's 512px render returned HTTP 400. It uses an original badge, as do three local skills and the locally named Gallente and Caldari fuel products. The report distinguishes original-only entries from cache failures. Header results can change.
+
+## Existing cache
 
 Only `Import-All-Art.cmd` is needed for optional online art installation. Stop the game, copy any previous validated caches (`public/official-art`, `public/ship-art`, `public/skill-art`, `public/module-art`, `public/market-art`) into a fresh installation, then double-click the batch file. Restart the game afterwards. It writes `art-coverage.json` beside the launcher. Existing cached images and bundled local placeholders are retained; no artwork is required for offline play. The old separate `.cmd` files are removed in the new ZIP. An in-place overlay would leave old files behind, so use a fresh folder.
 
@@ -14,11 +24,11 @@ Official API reference: https://developers.eveonline.com/docs/services/image-ser
 
 ## Game contract
 
-1265 descriptors: 117 ship renders, 105 skills, 630 item icons, 193 blueprint originals, 193 copies, 6 faction logos and 21 representative NPC renders. These are lookup candidates, not verified retail IDs or a promise of full CDN coverage. Some names/variations can be unresolved or unavailable. Custom offline content uses game fallback graphics. Bundled UI SVGs and map graphics are not downloaded. Ship/NPC renders use `types/ID/render?size=512`; type icons and blueprints use `types/ID/{icon,bp,bpc}?size=64`; faction IDs use `corporations/ID/logo?size=64`. No external asset fetch during gameplay. The server validates manifest records, image dimensions/signatures/checksums, and exposes only registered local paths under `/official-art/`. Warm cache and check mode use no network. Legacy art caches are still supported as fallbacks. The importer does not modify game data or saves. Three bounded workers, deduplicated URLs, 20-second request timeouts and an outage circuit breaker. Existing valid images survive failures; reports distinguish unresolved and invalid/missing images.
+2,385 remote candidates cover 458 ships, 124 skills, 1,372 item icons, 202 originals, 202 copies, six faction logos and 21 NPC entries. These are lookup candidates, not verified retail IDs or a promise of full CDN coverage. Some names/variations can be unresolved or unavailable. Custom offline content uses game fallback graphics. Bundled UI SVGs and map graphics are not downloaded. Ship/NPC renders use `types/ID/render?size=512`; type icons and blueprints use `types/ID/{icon,bp,bpc}?size=64`; faction IDs use `corporations/ID/logo?size=64`. No external asset fetch during gameplay. The server validates manifest records, image dimensions/signatures/checksums, and exposes only registered local paths under `/official-art/`. Warm cache and check mode use no network. Legacy art caches are still supported as fallbacks. The importer does not modify game data or saves. Three bounded workers, deduplicated URLs, 20-second request timeouts and an outage circuit breaker. Existing valid images survive failures; reports distinguish unresolved and invalid/missing images.
 
 ## Verification limits
 
-The full mocked import covered 1265 entries and 993 unique URLs; the actual local HTTP server served exact validated PNG bytes with correct MIME and refused unknown files. DNS blocked both ESI and all five live image probes in this environment (`EAI_AGAIN`), so live official download coverage and Windows CMD execution still need testing. Run `--probe` on your PC before importing if connectivity is uncertain. No retail artwork is bundled as a result of this test.
+The historical dev23 mocked import covered 1265 entries and 993 unique URLs; the actual local HTTP server served exact validated PNG bytes with correct MIME and refused unknown files. DNS blocked both ESI and all five live image probes in this environment (`EAI_AGAIN`), so live official download coverage and Windows CMD execution still need testing. Run `--probe` on your PC before importing if connectivity is uncertain. No retail artwork is bundled as a result of this test.
 
 Reference-data imports are separate, optional and available as `node Import-EVE-Assets.js help`; the PowerShell reference-only manager remains available. No mandatory Internet, authentication, Docker or CI/CD.
 

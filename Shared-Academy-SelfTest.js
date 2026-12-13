@@ -5,6 +5,15 @@ function pass(name,fn){fn();console.log('PASS '+name);n++;}function a(action,opt
 try{db.exec(`PRAGMA foreign_keys=ON; CREATE TABLE accounts(id TEXT PRIMARY KEY,suspended INTEGER); CREATE TABLE pilots(id TEXT PRIMARY KEY,account_id TEXT,name TEXT,slot INTEGER); INSERT INTO accounts VALUES('a',0),('b',0); INSERT INTO pilots VALUES('p','a','Pilot',1),('q','b','Other',1);`);e=open(db);for(const id of ['p','q']){db.exec('BEGIN');e.init(id);db.exec('COMMIT');}
 
 const key='Neural Calibration';
+pass('local symbols cover every catalog entry with safe, distinct routes',()=>{
+ const A=require('./official-art'),G=require('./game'),routes=A.symbols(G),serve=A.serveSymbols(G);
+ assert.equal(routes.size,['SHIPS','SKILL_DATA','ITEMS','RECIPES','RECIPES'].reduce((n,k)=>n+Object.keys(G[k]).length,0));
+ const res={writeHead(status,h){assert.equal(status,200);assert.equal(h['Content-Type'],'image/svg+xml');},
+  end(svg){assert(svg.startsWith('<svg')&&svg.endsWith('</svg>'));assert(!/script|href=|undefined/i.test(svg));}};
+ for(const [url,x] of routes){assert.equal(new URL(url,'http://localhost').pathname,url);assert(serve(url,res));}
+ assert(!serve('/idle-art/ships/../../server.js',res));
+ assert(A.localReason({group:'ships',key:'Boobook'}));
+});
 pass('published ship catalog supports training, travel and physical hull packages',()=>{
  const {SHIPS,ITEMS,RECIPES,travelFactor,SKILL_DATA}=require('./game'),data=require('./ship-roadmap.json');
  const names=Object.values(data.groups).flat(),offers=new Set(v().flight.shipCatalog.map(x=>x.hull));

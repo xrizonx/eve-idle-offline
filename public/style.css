@@ -356,3 +356,14 @@ header{background:#111d2a}.card,#status,.kpi{border-color:var(--border)}.card>h3
 .ship-cards article small{color:var(--role,#78dce9);font-size:.68rem;line-height:1.45}
 .ship-cards .hull-mastery{padding:10px;background:#081521aa;border-radius:5px;color:#d5eafa;font:500 12px/1.5 system-ui}
 .hull-mastery meter{width:100%;display:block;height:10px;accent-color:var(--role,#78dce9)}
+
+.idle-symbol{width:42px;height:42px;object-fit:contain;border-radius:7px}
+.ship-cards .idle-symbol{position:absolute;right:12px;top:12px;width:54px;height:54px}
+.ship-cards article>small,.ship-cards article>strong,.ship-cards article>b{padding-right:58px}
+.skill-library .idle-symbol{float:left;margin-right:10px}
+
+.hull-families{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px;align-items:start}
+.hull-families details{padding:10px 12px;border:1px solid #52687977;border-radius:6px}
+.hull-families summary{cursor:pointer;font-weight:600}
+.hull-families b{float:right;font-variant-numeric:tabular-nums}
+.hull-families p{line-height:1.65;overflow-wrap:anywhere}

@@ -608,7 +608,7 @@ function skillLibrary(skills,now){
    matches++;
    const row=el('article'),copy=el('div'),target=(projected[skill]||0)+1;
    const unmet=Object.entries(requires).filter(([key,n])=>(projected[key]||0)<n).map(([key,n])=>key+' '+n);
-   copy.append(el('strong',skill+' · '+level+'/5'),el('small',category+' · '+description));
+   copy.append(idleSymbol('skills',skill),el('strong',skill+' · '+level+'/5'),el('small',category+' · '+description));
    if(targets.has(skill))copy.append(el('b','Planned '+(projected[skill]||0)+' / '+targets.get(skill)));
    if(unmet.length){
     copy.append(el('small','Needs '+unmet.join(', ')));
@@ -631,6 +631,11 @@ function skillLibrary(skills,now){
  return box;
 }
 let shipFilter={};
+function idleSymbol(group,key){
+ const icon=el('img');icon.alt='';icon.loading='lazy';icon.className='idle-symbol';
+ icon.src='/idle-art/'+group+'/'+encodeURIComponent(key)+'.svg';
+ return icon;
+}
 function shipBrowser(v,state,hangar){
  const f=v.flight,pilot=$('economy-pilot').value;
  if(shipFilter.pilot!==pilot)shipFilter={pilot,query:'',sort:'price',ready:false,open:false};
@@ -656,7 +661,7 @@ function shipBrowser(v,state,hangar){
   for(const s of rows){
    const card=el('article'),action=el('button'),missing=s.price-v.wallet;
    action.type='button';
-   card.dataset.role=s.role;
+   card.dataset.role=s.role;card.append(idleSymbol('ships',s.hull));
    card.append(el('small',[s.faction,s.shipClass||s.role].filter(Boolean).join(' · ')),el('strong',s.hull),el('b',s.price.toLocaleString()+' ISK'),
     el('span','Cargo '+s.cargo.toLocaleString()+' m³ · Ore '+s.oreHold.toLocaleString()+' m³'));
    if(s.slots)card.append(el('span',s.hp.toLocaleString()+' HP · '+s.droneBay+' m³ drones'),el('span','Slots H / M / L / R   '+[s.slots.high,s.slots.medium,s.slots.low,s.slots.rig].join(' / ')));

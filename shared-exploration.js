@@ -15,7 +15,8 @@ function open(db,fitting,add,room){
  const gasZone=f=>SYSTEMS[f.system].sec<.5;
  const epoch=now=>Math.floor(now/gas.PERIOD);
  function gasSite(f,now,kind='gas'){
-  const pocket=kind==='wormhole',asset=pocket?'Offline Sleeper Salvage':gas.GAS;
+  const tier=SYSTEMS[f.system].wormholeClass;
+  const pocket=kind==='wormhole',asset=pocket?'Offline Sleeper Salvage':tier?gas.varieties[Math.floor((tier-1)/2)]:gas.GAS;
   const key=pocket?'wh:'+f.system:f.system;
   const skills=fitting.levels(f.pilot),list=modules.all(f.ship).map(m=>m.asset);
   const hull=SHIPS[f.hull],missing=[];

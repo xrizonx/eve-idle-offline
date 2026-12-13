@@ -52,7 +52,7 @@ function open(db){
  function init(id,system){const existing=db.prepare('SELECT active_ship FROM world_flight_pilots WHERE pilot=?').get(id);if(existing){if(!existing.active_ship)throw Error('Missing active ship');return;}db.prepare('INSERT INTO world_flight_pilots(pilot,system,docked) VALUES(?,?,1)').run(id,system);db.prepare('UPDATE world_flight_pilots SET active_ship=? WHERE pilot=?').run(newShip(id,STARTER,system),id);}
  db.exec('BEGIN IMMEDIATE');try{for(const p of db.prepare('SELECT id,station FROM world_economy_pilots').all())init(p.id,p.station);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
  function volume(asset){if(!Object.hasOwn(ITEMS,asset))throw Error('Item has no supported physical volume');return milli(ITEMS[asset].vol);}
- function holdFor(f,asset){if(asset===require('./gas-sites').GAS&&SHIPS[f.hull].defaultGasResourceHold&&SHIPS[f.hull].oreHold)return 'ore';return SHIPS[f.hull].oreHold>0&&MARKET_DIRECTORY[asset]?.path?.[0]==='Materials'&&['Ore','Ice'].includes(MARKET_DIRECTORY[asset]?.path?.[1])?'ore':'cargo';}
+ function holdFor(f,asset){if((asset===require('./gas-sites').GAS||ITEMS[asset]?.wormholeGas)&&SHIPS[f.hull].defaultGasResourceHold&&SHIPS[f.hull].oreHold)return 'ore';return SHIPS[f.hull].oreHold>0&&MARKET_DIRECTORY[asset]?.path?.[0]==='Materials'&&['Ore','Ice'].includes(MARKET_DIRECTORY[asset]?.path?.[1])?'ore':'cargo';}
  const travelMs=f=>Math.round(TRAVEL_MS*fitting.travel(f));
  function limits(f){
   const {cargo,oreHold}=fitting.holds(f);

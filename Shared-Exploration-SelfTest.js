@@ -128,12 +128,20 @@ check('gas runs cap output, compete for a shared cloud and persist with hull-spe
   assert.throws(()=>act('jump',{system:'Offline C6'}));
   jump('Offline C1');db.close();start();reopen();
   assert.throws(()=>act('dock'));assert.equal(qty(loot.asset),12);
+  const extract=(index)=>{
+   const k=gas.varieties[index];assert.equal(site('gas').asset,k);
+   assert(require('./shared-commerce').stockItems.has(k));
+   op('start-exploration','gas');now+=10000;op('claim-exploration','gas');
+   assert.equal(qty(k),9);assert.equal(v().flight.cargo.find(x=>x.asset===k).hold,'ore');
+  };
+  extract(0);
   for(let i=2;i<=4;i++)jump('Offline C'+i);
+  extract(1);
   assert.throws(()=>act('jump',{system:'Offline C5'}));
-  skill('p','Astrometrics',5);jump('Offline C5');jump('Offline C6');
+  skill('p','Astrometrics',5);jump('Offline C5');jump('Offline C6');extract(2);
   skill('p','Astrometrics',1);
   for(let i=5;i>=1;i--)jump('Offline C'+i);
-  jump('Tama');assert.equal(qty(loot.asset),12);
+  jump('Tama');assert.equal(qty(loot.asset),12);for(const k of gas.varieties)assert.equal(qty(k),9);
  }finally{Date.now=clock;}
 });
 check('foreign key and integrity checks',()=>{assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');});console.log('TOTAL '+n);

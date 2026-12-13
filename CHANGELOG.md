@@ -1,3 +1,6 @@
+## v0.3G-dev191
+Amber, Azure and Violet Fullerite vary by wormhole depth, occupy physical holds and trade at station vendors.
+
 ## v0.3G-dev190
 Travel from Tama through six stationless wormhole classes with Astrometrics gates and unrestricted return passages.
 

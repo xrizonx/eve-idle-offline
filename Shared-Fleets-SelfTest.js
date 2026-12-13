@@ -68,6 +68,8 @@ check('patrol consent, shared target, withdrawal of stale turns and reward repla
   const args={ship:ship(id),weapon:asset,slot:w.slot,position:w.position,asset:'EMP S'};
   act(id,'load-ammo',{...args,source:'station',quantity:16});act(id,'undock');return args;
  };
+ db.exec("INSERT INTO world_pilot_skills VALUES('q','Shield Management',2); INSERT INTO world_ledger_balances VALUES('q','Offline Remote Shield Booster I','Jita',1)");
+ act('q','fit-module',{asset:'Offline Remote Shield Booster I',ship:ship('q')});
  const args={p:equip('p'),q:equip('q')};
  db.exec('UPDATE world_weapon_magazines SET ready_at=0,reload_at=0');
  plan=f('p','patrol-plan').plan.id;consent('p');assert.throws(()=>f('p','patrol',{plan}));
@@ -78,7 +80,14 @@ check('patrol consent, shared target, withdrawal of stale turns and reward repla
  assert.equal(patrol('p').hp,60);
  let req,id;
  for(let i=0;i<15&&patrol('p').status==='active';i++){
-  id=i%2?'q':'p';db.exec('UPDATE world_weapon_magazines SET ready_at=0');
+  if(i===1){
+   const aid={ship:ship('q'),encounter:patrol('q').id,target:'p',layer:'shield',requestId:'support-shield-test-001'};
+   assert.throws(()=>act('q','support-patrol',{...aid,target:'q'}));
+   act('q','support-patrol',aid);assert(patrol('q').repaired>0);
+   assert(act('q','support-patrol',aid).replayed);
+   assert.throws(()=>act('q','support-patrol',{...aid,requestId:'support-shield-test-002'}));
+  }
+  id='p';db.exec('UPDATE world_weapon_magazines SET ready_at=0');
   req={...args[id],encounter:patrol(id).id,requestId:'group-attack-replay-'+i};
   act(id,'fire-patrol',req);assert.equal(patrol('p').hp,patrol('q').hp);
  }

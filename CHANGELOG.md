@@ -1,3 +1,6 @@
+## v0.3G-dev184
+Group patrols allow remote shield and armor support with skill scaling, shared cooldown and victory credit for effective repairs.
+
 ## v0.3G-dev183
 Gift idle blueprint copies to another docked account with confirmation, preserving invention status, research and remaining runs.
 

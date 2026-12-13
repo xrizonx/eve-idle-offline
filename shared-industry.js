@@ -191,6 +191,24 @@ function open(db,fitting){
  }
  for(const r of db.prepare('SELECT asset,amount FROM world_industry_reserved WHERE job=?').all(job.id)){const n=amt(f,r.asset);if(n+r.amount>MAX)throw Error('Station stock limit reached');put.run(f.pilot,r.asset,f.system,n+r.amount);}}
  else throw Error('Unknown industry action');db.prepare('DELETE FROM world_industry_jobs WHERE id=?').run(job.id);return {success,id:job.id,asset:job.asset,runs:job.runs,kind:job.kind,target:job.target};}
- return {state,quote,inventQuote,copyQuote,researchQuote,act};
+ // Expand only unmet quantities. One inventory pool is shared by every branch.
+ function preview(f,k,runs,copy){
+  const q=quote(f,k,runs,copy),balance=new Map(),components=[],sources=new Map();
+  const expand=(asset,needed,parents)=>{
+   const stock=balance.has(asset)?balance.get(asset):amt(f,asset);
+   const used=Math.min(stock,needed),remaining=needed-used;
+   balance.set(asset,stock-used);
+   if(!remaining)return;
+   if(!supported.has(asset)||exclusive.has(asset)||parents.includes(asset)||parents.length>12){
+    sources.set(asset,(sources.get(asset)||0)+remaining);return;
+   }
+   const unit=quote(f,asset,1),path=[...parents,asset];
+   for(const [part,count] of Object.entries(unit.reserved))expand(part,count*remaining,path);
+   components.push({asset,quantity:remaining,owned:unit.owned,jobs:Math.ceil(remaining/100)});
+  };
+  for(const [asset,n] of Object.entries(q.reserved))expand(asset,n,[k]);
+  return {...q,plan:{components,sources:Object.fromEntries(sources)}};
+ }
+ return {state,quote,preview,inventQuote,copyQuote,researchQuote,act};
 }
 module.exports={open,PRODUCTS};

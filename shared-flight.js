@@ -225,7 +225,7 @@ function open(db){
  }
  function inventQuote(id,a){return industry.inventQuote(row.get(id),a);}
  function copyQuote(id,asset,runs){return industry.copyQuote(row.get(id),asset,runs);}
- function industryQuote(id,asset,quantity,copy){return industry.quote(row.get(id),asset,quantity,copy);}
+ function industryQuote(id,asset,quantity,copy){return industry.preview(row.get(id),asset,quantity,copy);}
  function researchQuote(id,asset,kind){return industry.researchQuote(row.get(id),asset,kind);}
  function passage(id,system,now){
   const path=passages(row.get(id),now).find(x=>x.system===system);

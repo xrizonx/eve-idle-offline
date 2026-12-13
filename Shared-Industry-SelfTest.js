@@ -191,5 +191,12 @@ pass('wormhole inputs manufacture both decryptors in the shared station',()=>{
   ready(j);act('deliver-job',{job:j});assert.equal(stock(k),initial+1);
  }
 });
+pass('production preview expands only missing condensate without moving inventory',()=>{
+ fund('Offline Fullerite Condensate',1);fund('Water',1);fund('Offline Fullerite Gas',3);
+ const q=act('industry-quote',{asset:'Symmetry Decryptor',quantity:2});
+ assert.equal(q.plan.components.find(c=>c.asset==='Offline Fullerite Condensate').quantity,3);
+ assert.equal(q.plan.sources.Water,5);assert.equal(q.plan.sources['Offline Fullerite Gas'],9);
+ assert.equal(stock('Water'),1);assert.equal(stock('Offline Fullerite Condensate'),1);
+});
 console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

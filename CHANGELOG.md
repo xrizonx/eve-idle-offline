@@ -1,3 +1,6 @@
+## v0.3G-dev202
+Preview material shortages and component build order using pilot efficiency, station inventory and blueprint research.
+
 ## v0.3G-dev201
 Recover Sleeper Data from class-scaled archives and process wormhole materials into two invention decryptors.
 

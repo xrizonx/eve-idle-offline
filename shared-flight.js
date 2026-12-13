@@ -73,7 +73,7 @@ function open(db){
   if(p.cycle_ready)throw Error('Claim or cancel mining before moving or changing cargo');
   if(f.arrival_at&&action!=='arrive')throw Error('Complete travel before other flight actions');
   if(combat.active(f)&&!['fire-patrol','retreat-patrol','load-ammo'].includes(action))combat.guard(f);
-  if(['start-exploration','claim-exploration','cancel-exploration'].includes(action))return {explorationResult:exploration.act(f,a)};
+  if(['hack-exploration','start-exploration','claim-exploration','cancel-exploration'].includes(action))return {explorationResult:exploration.act(f,a)};
   exploration.guard(f);
   if(['request-mission','accept-mission','decline-mission','abandon-mission','claim-mission','expire-mission'].includes(action))return {missionResult:missions.act(f,a)};
   if(['start-patrol','start-risk-patrol','fire-patrol','retreat-patrol','repair-ship'].includes(action)){const result=combat.act(f,a);return {...state(p.id,false),combatResult:result};}

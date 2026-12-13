@@ -1,3 +1,6 @@
+## v0.3G-dev159
+New data and relic scans use the offline 20-node hacking grid. Clear the core to claim a shared cache. Hacking and Archaeology improve coherence. Pending pre-upgrade scans remain claimable.
+
 ## v0.3G-dev158
 Survey three shared asteroids per belt. A cycle locks its chosen rock through restarts and cannot take ore from another rock. Existing belt totals and respawn times are preserved.
 

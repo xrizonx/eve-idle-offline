@@ -32,9 +32,46 @@ check('training mid-scan preserves the pending deadline',()=>{
 });
 check('active operation blocks mining, docking, travel and other account',()=>{assert.throws(()=>act('start-mining'));assert.throws(()=>act('dock'));assert.throws(()=>act('jump',{system:'Perimeter'}));assert.throws(()=>act('claim-exploration',{ship:ship('p'),kind:'data'},'p','b'));});
 check('restart preserves pending scan',()=>{const before=pending('p');db.close();start();reopen();assert.deepEqual(pending('p'),before);});
-check('shared finite site, competing final cache',()=>{op('start-exploration','data','q');db.prepare('INSERT INTO world_exploration_stock VALUES(?,?,?,?)').run('Jita','data',Math.floor(Date.now()/86400000),1);ready('p');ready('q');const a={requestId:'exploration-claim-replay'};assert.equal(op('claim-exploration','data','p',a).explorationResult.quantity,3);assert(op('claim-exploration','data','p',a).replayed);assert.equal(qty('Burned Logic Circuit'),3);assert.equal(op('claim-exploration','data','q').explorationResult.quantity,0);assert.equal(qty('Burned Logic Circuit','q'),0);assert.equal(site('data').remaining,0);assert.throws(()=>op('start-exploration'));});
+function solve(id){
+ // Fixed test seed to exercise actual moves without flaky random boards.
+ db.prepare("UPDATE world_site_hacks SET seed='fixture' WHERE pilot=?").run(id);
+ const row=db.prepare('SELECT * FROM world_site_hacks WHERE pilot=?').get(id);
+ const {board,adjacent}=require('./exploration'),nodes=board({seed:row.seed},'data',0,0,row.coherence,row.strength).nodes;
+ const core=nodes.findIndex(x=>x.type==='core');
+ const todo=[[0]],visited=new Set([0]);
+ while(todo.length){
+  const path=todo.shift(),tail=path.at(-1);
+  if(tail===core){
+   for(const move of path.slice(1)){
+    for(let i=0;i<4;i++){
+     const g=pending(id).hack;
+     if(g.nodes[move].cleared)break;
+     op('hack-exploration','data',id,{move,attempt:g.attempt,turn:g.turn});
+    }
+   }
+   assert.equal(pending(id).hack.status,'won');return;
+  }
+  for(let i=0;i<20;i++)if(!visited.has(i)&&adjacent(i,tail)){
+   visited.add(i);todo.push([...path,i]);
+  }
+ }
+ assert.fail('No route');
+}
+check('grid hides unknown nodes and rejects direct claim, stale turns and replay changes',()=>{
+ ready('p');const g=pending('p').hack;
+ assert.equal(g.coherence,85);assert.equal(g.nodes[19].type,undefined);
+ const args={attempt:g.attempt,turn:0,move:1,requestId:'grid-move-replay-01'};
+ assert.throws(()=>op('claim-exploration'),/core/);
+ assert.throws(()=>op('hack-exploration','data','p',{...args,move:19}));
+ op('hack-exploration','data','p',args);
+ assert(op('hack-exploration','data','p',args).replayed);
+ assert.throws(()=>op('hack-exploration','data','p',{...args,move:5}));
+ assert.throws(()=>op('hack-exploration','data','p',{...args,requestId:'stale-hack-turn-01',move:5}));
+ db.close();start();reopen();assert.equal(pending('p').hack.turn,1);
+});
+check('shared finite site, competing final cache',()=>{op('start-exploration','data','q');db.prepare('INSERT INTO world_exploration_stock VALUES(?,?,?,?)').run('Jita','data',Math.floor(Date.now()/86400000),1);ready('p');ready('q');solve('p');solve('q');const a={requestId:'exploration-claim-replay'};assert.equal(op('claim-exploration','data','p',a).explorationResult.quantity,3);assert(op('claim-exploration','data','p',a).replayed);assert.equal(qty('Burned Logic Circuit'),3);assert.equal(op('claim-exploration','data','q').explorationResult.quantity,0);assert.equal(qty('Burned Logic Circuit','q'),0);assert.equal(site('data').remaining,0);assert.throws(()=>op('start-exploration'));});
 check('lazy reset and expired operation cancellation',()=>{db.prepare('UPDATE world_exploration_stock SET day=day-1').run();assert.equal(site('data').remaining,10);op('start-exploration');db.prepare('UPDATE world_exploration_ops SET day=day-1 WHERE pilot=?').run('p');assert(pending('p').expired);assert.throws(()=>op('claim-exploration'));op('cancel-exploration');assert.equal(pending('p'),null);});
-check('injected cargo write failure rolls back stock and claim',()=>{op('start-exploration');ready('p');db.exec("CREATE TRIGGER fail_explore BEFORE UPDATE ON world_ship_cargo WHEN NEW.asset='Burned Logic Circuit' BEGIN SELECT RAISE(ABORT,'injected');END");assert.throws(()=>op('claim-exploration'),/injected/);assert.equal(site('data').remaining,10);assert(pending('p'));assert.equal(qty('Burned Logic Circuit'),3);db.exec('DROP TRIGGER fail_explore');op('claim-exploration');assert.equal(qty('Burned Logic Circuit'),6);});
+check('injected cargo write failure rolls back stock and claim',()=>{op('start-exploration');ready('p');solve('p');db.exec("CREATE TRIGGER fail_explore BEFORE UPDATE ON world_ship_cargo WHEN NEW.asset='Burned Logic Circuit' BEGIN SELECT RAISE(ABORT,'injected');END");assert.throws(()=>op('claim-exploration'),/injected/);assert.equal(site('data').remaining,10);assert(pending('p'));assert.equal(qty('Burned Logic Circuit'),3);db.exec('DROP TRIGGER fail_explore');op('claim-exploration');assert.equal(qty('Burned Logic Circuit'),6);});
 check('ice fit, harvest, physical hold and refine',()=>{act('dock'); // Synthetic hull/skill setup; actual fitting and inventory transactions.
  db.prepare('UPDATE world_owned_ships SET hull=? WHERE id=?').run('Perseverance',ship('p'));skill('p','Ice Harvesting',1);skill('p','Mining Destroyer',2);assert.equal(site('ice').duration,55000);seed('p','Ice Mining Laser I',1);act('fit-module',{ship:ship('p'),asset:'Ice Mining Laser I'});act('undock');op('start-exploration','ice');ready('p');const r=op('claim-exploration','ice').explorationResult;assert.equal(r.quantity,1);assert.equal(r.asset,'Blue Ice');assert.equal(v().flight.cargo.find(x=>x.asset==='Blue Ice').hold,'ore');assert.equal(site('ice').remaining,119);act('dock');act('unload',{asset:'Blue Ice',quantity:1,hold:'ore'});const quote=act('refine-quote',{asset:'Blue Ice',quantity:1});act('refine-ore',{asset:'Blue Ice',quantity:1,quote:quote.quote});assert.equal(v().inventory.find(x=>x.asset==='Heavy Water').amount,25);});
 check('foreign key and integrity checks',()=>{assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');});console.log('TOTAL '+n);

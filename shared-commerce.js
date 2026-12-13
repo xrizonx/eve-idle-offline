@@ -42,10 +42,10 @@ function open(db,{saleTax=()=>null}={}){
   const pending=db.prepare(`SELECT t.*,COALESCE(s.name,'Unavailable pilot') senderName,COALESCE(r.name,'Unavailable pilot') recipientName FROM world_direct_trades t LEFT JOIN pilots s ON s.id=t.sender LEFT JOIN pilots r ON r.id=t.recipient WHERE (t.sender=? OR t.recipient=?) AND t.status='pending' AND t.expires>? ORDER BY t.expires,t.id LIMIT 40`).all(p.id,p.id,now);
   return {npc:npc(p,item,now),npcItems:stockItems.size,nearby,pending};
  }
- function act(p,a,rid){
+ function act(p,a,rid,resting=false){
   const now=Date.now();
   if(a.action==='npc-buy'||a.action==='npc-sell'){
-   docked(p.id,p.station);const q=npc(p,a.asset,now);if(!q||!amount(a.quantity)||a.quote!==q.quote)throw Error('Invalid or stale NPC quote');
+   if(!resting)docked(p.id,p.station);const q=npc(p,a.asset,now);if(!q||!amount(a.quantity)||a.quote!==q.quote)throw Error('Invalid or stale NPC quote');
    const buying=a.action==='npc-buy',unit=buying?q.buyPrice:q.sellPrice,n=a.quantity;if(n>(buying?q.availableToBuy:q.availableToSell))throw Error('Station NPC daily quota exceeded');
    const value=n*unit,isk=ledger.balance(p.id,'ISK','global'),stock=ledger.balance(p.id,a.asset,p.station),tax=buying?null:saleTax(p.id,value),newIsk=isk+(buying?-value:value-(tax?.amount||0)),newStock=stock+(buying?n:-n);
    if(!Number.isSafeInteger(value)||newIsk<0||newStock<0||newIsk>MAX||newStock>MAX)throw Error('Insufficient balance or stock limit');

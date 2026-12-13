@@ -16,6 +16,59 @@ function open(db,{eligible=()=>true,saleTax=()=>null}={}){
   db.exec('BEGIN IMMEDIATE');try{db.exec('ALTER TABLE world_market_orders ADD COLUMN priority INTEGER NOT NULL DEFAULT 0; UPDATE world_market_orders SET priority=rowid; COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
  }
  db.exec('CREATE INDEX IF NOT EXISTS world_market_priority ON world_market_orders(location,asset,side,status,price,priority)');
+ db.exec(`CREATE TABLE IF NOT EXISTS world_npc_orders(
+  id TEXT PRIMARY KEY,location TEXT NOT NULL,asset TEXT NOT NULL,side TEXT NOT NULL CHECK(side IN ('sell','buy')),
+  UNIQUE(location,asset,side));
+ CREATE TABLE IF NOT EXISTS world_npc_routes(
+  player_order TEXT PRIMARY KEY REFERENCES world_market_orders(id) ON DELETE CASCADE,
+  npc_order TEXT NOT NULL REFERENCES world_npc_orders(id));
+ CREATE TRIGGER IF NOT EXISTS close_npc_route AFTER UPDATE OF status ON world_market_orders
+ WHEN NEW.status<>'open' BEGIN DELETE FROM world_npc_routes WHERE player_order=NEW.id; END;
+ CREATE TABLE IF NOT EXISTS world_npc_fills(
+  receipt TEXT PRIMARY KEY,owner TEXT NOT NULL,player_order TEXT NOT NULL,npc_order TEXT NOT NULL,
+  asset TEXT NOT NULL,location TEXT NOT NULL,side TEXT NOT NULL,quantity INTEGER NOT NULL,
+  price INTEGER NOT NULL,tax INTEGER NOT NULL,filled_at INTEGER NOT NULL);
+ CREATE INDEX IF NOT EXISTS world_npc_fill_history ON world_npc_fills(owner,filled_at)`);
+ const standing=db.prepare(`SELECT o.*,n.id AS vendor FROM world_npc_routes r
+  JOIN world_market_orders o ON o.id=r.player_order JOIN world_npc_orders n ON n.id=r.npc_order
+  WHERE o.status='open' AND n.location=o.location AND n.asset=o.asset AND n.side<>o.side
+  ORDER BY n.id,CASE WHEN o.side='buy' THEN -o.price ELSE o.price END,o.priority`);
+ function subscribe(orderId,location,asset,side){
+  const id=require('node:crypto').createHash('sha256').update(JSON.stringify([location,asset,side])).digest('hex');
+  db.prepare('INSERT OR IGNORE INTO world_npc_orders VALUES(?,?,?,?)').run(id,location,asset,side);
+  db.prepare('INSERT INTO world_npc_routes VALUES(?,?)').run(orderId,id);
+ }
+ function sweep(vendor){
+  if(!db.prepare('SELECT 1 FROM world_npc_routes LIMIT 1').get())return 0;
+  db.exec('BEGIN IMMEDIATE');
+  let count=0;
+  try{
+   for(const o of standing.all()){
+    if(!eligible(o.owner))continue;
+    const p={id:o.owner,station:o.location},q=vendor.npc(p,o.asset);
+    if(!q)continue;
+    const buying=o.side==='buy',price=buying?q.buyPrice:q.sellPrice;
+    if(buying?price>o.price:price<o.price)continue;
+    const quantity=Math.min(o.remaining,buying?q.availableToBuy:q.availableToSell);
+    if(!quantity)continue;
+    const receipt=require('node:crypto').createHash('sha256').update('standing:'+o.id+':'+o.remaining).digest('hex');
+    db.exec('SAVEPOINT npc_fill');
+    try{
+     const release=buying?move(o.escrow,o.owner,'ISK','global',cost(quantity,o.price)):move(o.escrow,o.owner,o.asset,o.location,quantity);
+     if(ledger.transfer(receipt,[release]).replayed)throw Error('Duplicate NPC settlement');
+     const sale=vendor.act(p,{action:'npc-'+o.side,asset:o.asset,quantity,quote:q.quote},receipt,true);
+     db.prepare('INSERT INTO world_npc_fills VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(receipt,o.owner,o.id,o.vendor,o.asset,o.location,o.side,quantity,price,sale.tax,Date.now());
+     const left=o.remaining-quantity;
+     db.prepare('UPDATE world_market_orders SET remaining=?,status=? WHERE id=?').run(left,left?'open':'filled',o.id);
+     db.exec('RELEASE npc_fill');count++;
+    }catch(error){
+     db.exec('ROLLBACK TO npc_fill; RELEASE npc_fill');
+     if(!/balance overflow|balance or stock limit/.test(error.message))throw error;
+    }
+   }
+   db.exec('COMMIT');return count;
+  }catch(error){db.exec('ROLLBACK');throw error;}
+ }
  const read=db.prepare('SELECT * FROM world_market_orders WHERE id=?');
  const account=db.prepare('SELECT kind FROM world_ledger_accounts WHERE id=?');
  const pilot=v=>{if(!id(v)||account.get(v)?.kind!=='pilot')throw Error('Unknown pilot custody account');};
@@ -29,10 +82,10 @@ function open(db,{eligible=()=>true,saleTax=()=>null}={}){
    const result=fn('market-'+requestId);db.prepare('INSERT INTO world_market_receipts VALUES(?,?,?)').run(requestId,serialized,JSON.stringify(result));db.exec('COMMIT');return {...result,replayed:false};
   }catch(e){db.exec('ROLLBACK');throw e;}
  }
- function place(requestId,owner,orderId,side,asset,location,quantity,price,vendor=null){
+ function place(requestId,owner,orderId,side,asset,location,quantity,price,vendor=null,persist=false){
   if(!id(orderId)||!['buy','sell'].includes(side)||!label(asset)||asset==='ISK'||!label(location)||location==='global'||!number(quantity)||!number(price))throw Error('Invalid order');
   const value=cost(quantity,price);
-  return action(requestId,['place',owner,orderId,side,asset,location,quantity,price,...(vendor?['npc']:[])],rid=>{
+  return action(requestId,['place',owner,orderId,side,asset,location,quantity,price,...(vendor?['npc']:[]),...(persist?['standing']:[])],rid=>{
    pilot(owner);if(read.get(orderId))throw Error('Order already exists');
    const escrow='market-escrow-'+orderId;
    db.prepare("INSERT INTO world_ledger_accounts VALUES(?,'escrow')").run(escrow);
@@ -44,6 +97,7 @@ function open(db,{eligible=()=>true,saleTax=()=>null}={}){
    const candidates=db.prepare(`SELECT * FROM world_market_orders WHERE side=? AND asset=? AND location=? AND status='open' AND owner<>? AND price ${comparison} ? ORDER BY price ${direction},priority`).all(opposite,asset,location,owner,price);
    const customer={id:owner,station:location};
    const quote=vendor?.npc(customer,asset);
+   if(persist&&!quote)throw Error('No station vendor for this item');
    if(quote){
     const unit=side==='buy'?quote.buyPrice:quote.sellPrice;
     const available=side==='buy'?quote.availableToBuy:quote.availableToSell;
@@ -69,6 +123,7 @@ function open(db,{eligible=()=>true,saleTax=()=>null}={}){
     const legs=[...proceeds(buy.escrow,sell.owner,v),move(sell.escrow,buy.owner,asset,location,q)];if(refund)legs.push(move(buy.escrow,buy.owner,'ISK','global',refund));
     ledger.transfer('market-fill:'+require('node:crypto').createHash('sha256').update(rid+':'+fills.length).digest('hex'),legs);remaining-=q;const left=maker.remaining-q;db.prepare('UPDATE world_market_orders SET remaining=?,status=? WHERE id=?').run(left,left?'open':'filled',maker.id);fills.push({orderId:maker.id,quantity:q,price:maker.price,value:v,refund});
    }
+   if(persist&&remaining)subscribe(orderId,location,asset,opposite);
    const status=remaining?'open':'filled';db.prepare('UPDATE world_market_orders SET remaining=?,status=? WHERE id=?').run(remaining,status,orderId);return {orderId,remaining,status,fills};
   });
  }
@@ -90,6 +145,6 @@ function open(db,{eligible=()=>true,saleTax=()=>null}={}){
   });
  }
  function book(asset,location,side,limit=24,offset=0){if(!label(asset)||!label(location)||!['buy','sell'].includes(side)||!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0||offset>100000)throw Error('Invalid book filter');const direction=side==='buy'?'DESC':'ASC';return db.prepare(`SELECT id,owner,side,asset,location,price,remaining FROM world_market_orders WHERE asset=? AND location=? AND side=? AND status='open' ORDER BY price ${direction},priority LIMIT ? OFFSET ?`).all(asset,location,side,limit,offset);}
- return {place,take,cancel,book,balance:ledger.balance};
+ return {place,take,cancel,book,sweep,balance:ledger.balance};
 }
 module.exports={open};

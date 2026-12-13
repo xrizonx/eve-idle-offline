@@ -1,3 +1,6 @@
+## v0.3G-dev176
+Optional standing NPC orders remain eligible after placement and restart. The gateway checks both sides every 30 seconds against escrow limits and shared station quotas. Recent fills are visible to the owner.
+
 ## v0.3G-dev175
 Propose a one-jump convoy while docked. Every pilot must consent and have room for an equal sealed share. Each arrival credits the original owner at the destination independently.
 

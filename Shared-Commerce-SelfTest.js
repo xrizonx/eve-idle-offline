@@ -58,6 +58,43 @@ pass('opt-in market priority, escrow refund and receipt isolation',()=>{
  assert.equal(sale.fills[0].npc,true);assert.equal(sale.fills[0].price,bid);
  assert.equal(place('q','sell',1,bid+1,{includeNpc:true}).remaining,1);
 });
+pass('standing NPC orders resume remotely, honor price priority and never refill twice',()=>{
+ const item='Mexallon',q=quote('q',item),day=q.day;
+ for(const id of ['p','q'])fund(id,'ISK',10000000);
+ db.prepare("INSERT OR REPLACE INTO world_npc_vendor_usage VALUES('Jita',?,?,?,0)").run(item,day,q.limit);
+ const place=(id,price)=>act('place',{item,side:'buy',quantity:5,price,standingNpc:true},id);
+ const older=place('p',q.buyPrice),better=place('q',q.buyPrice+2);
+ assert.equal(e.sweepNpc(),0);reopen();
+ db.prepare("UPDATE world_npc_vendor_usage SET sold=? WHERE asset=?").run(q.limit-3,item);
+ db.exec("UPDATE world_flight_pilots SET docked=0 WHERE pilot='q'");
+ const before=balance('q',item);
+ db.exec("CREATE TRIGGER stop_fill BEFORE INSERT ON world_npc_fills BEGIN SELECT RAISE(ABORT,'injected');END");
+ assert.throws(()=>e.sweepNpc(),/injected/);assert.equal(balance('q',item),before);
+ db.exec('DROP TRIGGER stop_fill');
+ assert.equal(e.sweepNpc(),1);assert.equal(balance('q',item),before+3);
+ assert.equal(view('q').npcFills[0].player_order,better.orderId);
+ assert.equal(view('p').mine.find(o=>o.id===older.orderId).remaining,5);
+ act('cancel',{order:older.orderId},'p');
+ db.prepare("UPDATE world_npc_vendor_usage SET day=day-1 WHERE asset=?").run(item);
+ reopen();assert.equal(e.sweepNpc(),1);assert.equal(e.sweepNpc(),0);
+ assert.equal(balance('q',item),before+5);
+ assert.equal(db.prepare('SELECT count(*) n FROM world_npc_routes').get().n,0);
+ db.exec("UPDATE world_flight_pilots SET docked=1 WHERE pilot='q'");
+});
+pass('standing NPC sale restores demand with no offline opt-in for ordinary orders',()=>{
+ const item='Pyerite',q=quote('q',item);
+ fund('q',item,12);
+ db.prepare("UPDATE world_npc_vendor_usage SET bought=? WHERE station='Jita' AND asset=?").run(q.limit,item);
+ const place=standingNpc=>act('place',{side:'sell',item,price:q.sellPrice,quantity:3,standingNpc},'q');
+ const ordinary=place(false),standing=place(true);
+ const wallet=balance('q','ISK');
+ db.prepare("UPDATE world_npc_vendor_usage SET day=day-1 WHERE asset=?").run(item);
+ assert.equal(e.sweepNpc(),1);
+ assert.equal(balance('q','ISK'),wallet+3*q.sellPrice);
+ const open=view('q').mine;
+ assert(open.some(o=>o.id===ordinary.orderId));assert(!open.some(o=>o.id===standing.orderId));
+ assert.equal(quote('q',item).availableToSell,q.limit-3);
+});
 pass('restart persists completed state, quota and foreign keys',()=>{const avail=quote().availableToBuy;reopen();assert.equal(quote().availableToBuy,avail);assert.equal(db.prepare('SELECT status FROM world_direct_trades WHERE id=?').get(trade).status,'completed');assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});
 console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

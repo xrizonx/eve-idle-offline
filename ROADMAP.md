@@ -1,4 +1,11 @@
-# EvE-Idle v0.3G-dev171 — release roadmap
+# EvE-Idle v0.3G-dev176 — release roadmap
+
+## dev172–176
+- **Drones** shows one payload per active drone. After mining finishes, secure ore for the return trip or collect it directly on arrival. Securing debits the shared rock. Unload one drone or the whole wing. The wing shares its flight timer.
+- **Industry** lets you invent from a station copy of Capacitor Recharger, Damage Control or Mining Upgrade. Open the copy for the skill path and quote. Datacores and decryptors are on the NPC board. A completed attempt spends a source run, even on failure. Existing Tech II originals are retained. New Tech II production uses invention copies and requires Industry V and the two relevant sciences.
+- **Fleets** offers group NPC patrols. Undock, prepare each ship, and consent to a common target. Attack independently. Remain active through victory and contribute damage to earn the bounty and mission progress. These patrols do not destroy ships.
+- **Convoys** start with every member docked together. The leader selects station stock, units per carrier and one adjacent destination. Each member must consent. Dispatch launches all ships together and each pilot completes their own arrival. The leader receives goods at destination as each carrier arrives. If the destination stock limit is reached, the owner must make room before that delivery can complete.
+- **Market** offers standing NPC matching as a separate opt-in. It includes matching at placement. Open remainders compete at the original station in price and time order, using current pilot prices and the shared daily quota. The running gateway checks every 30 seconds even when a pilot is signed out. While the host is stopped no trades execute. Matching resumes after restart. Cancel to recover remaining escrow. Recent standing fills appear in the order book.
 
 ## dev171
 Dock and open **Industry**. Train Research I, select an owned original and choose **Copy original**. Each job produces one station-local copy with 1–100 runs and the original’s material and time efficiency. Cancelling an unfinished copy job refunds the fee. Deliver the job to add the copy to **Station blueprint copies**.
@@ -9,18 +16,18 @@ Manufacturing from a copy occupies its own slot. The original can run in paralle
 - **Drones** lets an undocked pilot send the active mining wing to a rock before starting a separate ship cycle. Travel plus extraction takes 20, 40 or 50 seconds. Check the flight and collect the ore before moving. Other pilots can deplete the rock before collection.
 - **Industry** reserves inputs at installation. Manufacturing quotes display a scheduled start when slots or the original are busy. Cancel an unfinished job to recover its materials. Other reservations keep their dates.
 - **Fleets** lets an undocked leader propose group mining. Everyone must consent with their current ship within 60 seconds. Fleet Command shortens the cycle by 2% per leader level. Each member collects or cancels separately.
-- **Market** limit orders can include the station vendor at placement. Select the NPC checkbox to compare the current quote against player orders. Better prices execute first and players win ties. Remaining escrow stays on the player book. No background NPC matching occurs.
+- **Market** limit orders can include the station vendor at placement. Select the NPC checkbox to compare the current quote against player orders. Better prices execute first and players win ties. Remaining escrow stays on the player book. For ongoing matching, see dev176 above.
 
 ## dev166 shared-world status
 The Station circuit links all five agent specializations. The shared game supports individual mining drone commands, three targetable rocks, hacking encounters, skill-based industry slots, batch delivery, ranked agents, sealed courier shipments, corporation rewards and a searchable NPC board.
 
 | Area | Remaining parity work |
 | --- | --- |
-| Resources | Individual drone payloads within a wing, advanced gas sites and depletion rules |
-| Industry | Invention and transfer of blueprint copies |
+| Resources | Independent flight destinations, advanced gas sites and depletion rules |
+| Industry | Transfer of blueprint copies and additional invention recipes |
 | Missions | Additional mission variants, multi-stop freight, time bonuses and decline penalties |
-| Economy | Persistent NPC orders, regional depth and receipt retention |
-| Fleets | Fleet combat and cooperative hauling |
+| Economy | Regional depth and receipt retention |
+| Fleets | Higher-risk fleet patrols and multi-stop convoys |
 | Qualification | Multi-worker concurrency, physical mobile devices and endurance testing |
 
 Shared and isolated inventories remain separate. Preserve existing saves. Older release entries below describe their original versions.

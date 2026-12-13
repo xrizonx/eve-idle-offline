@@ -2,6 +2,21 @@
 const assert=require('node:assert/strict'),{DatabaseSync}=require('node:sqlite'),{open}=require('./shared-economy'),{ITEMS,validateSharedFit}=require('./game');
 const db=new DatabaseSync(':memory:');db.exec(`PRAGMA foreign_keys=ON; CREATE TABLE accounts(id TEXT PRIMARY KEY,suspended INTEGER); CREATE TABLE pilots(id TEXT PRIMARY KEY,account_id TEXT,name TEXT,slot INTEGER); INSERT INTO accounts VALUES('a',0),('b',0); INSERT INTO pilots VALUES('p','a','Pilot',1),('q','b','Other',1);`);const e=open(db);for(const id of ['p','q']){db.exec('BEGIN');e.init(id);db.exec('COMMIT');}let n=0,seq=0;function pass(name,fn){fn();console.log('PASS '+name);n++;}function act(action,opts={},id='p',account='a'){return e.act(account,{pilot:id,action,requestId:'fitting-request-'+String(++seq).padStart(8,'0'),...opts});}const v=()=>act('view'),stock=asset=>v().inventory.find(r=>r.asset===asset)?.amount||0;const equip=(action,asset,extra={})=>act(action,{asset,ship:v().flight.activeShip,...extra});const buy=(asset,q=1,extra={})=>equip('buy-module',asset,{quantity:q,price:ITEMS[asset].price,...extra});
 pass('fresh pilot skills and catalog',()=>{assert.equal(v().flight.skills.offers.length,127);assert.equal(v().flight.fitting.offers.length,202);assert.deepEqual(v().flight.fitting.modules,[]);});
+pass('preview validates without purchase or modification',()=>{
+ const before=v(),ship=before.flight.activeShip;
+ const p=equip('fit-preview','Cargo Expander');
+ assert.equal(p.holds.cargo,225);
+ assert.equal(p.used.low,1);
+ assert.equal(p.travelMs,10000);
+ assert.match(equip('fit-preview','Strip Miner').reason,/barge/);
+ assert.equal(equip('fit-preview','Afterburner').eligible,false);
+ assert.throws(()=>equip('fit-preview','__proto__'));
+ assert.throws(()=>equip('fit-preview','Cargo Expander',{ship:'stale'}));
+ assert.throws(()=>act('fit-preview',{ship,asset:'Cargo Expander'},'p','b'));
+ assert.deepEqual(v().flight.fitting.modules,[]);
+ assert.equal(v().wallet,before.wallet);
+ assert.deepEqual(v().inventory,before.inventory);
+});
 pass('stale price and malformed quantity denied',()=>{assert.throws(()=>buy('Shield Booster',1,{price:1}));assert.throws(()=>buy('Shield Booster',0));assert.equal(v().wallet,100000);});
 pass('cross-account and stale ship denied',()=>{const foreign=act('view',{},'q','b').flight.activeShip;assert.throws(()=>equip('fit-module','Shield Booster',{ship:foreign}));assert.throws(()=>act('buy-module',{asset:'Shield Booster',quantity:1,price:18000,ship:v().flight.activeShip},'p','b'));});
 pass('purchase debits and receipt replay safe',()=>{let opts={requestId:'same-equipment-request-0001'};buy('Shield Booster',3,opts);assert.equal(v().wallet,46000);assert.equal(stock('Shield Booster'),3);assert.equal(buy('Shield Booster',3,opts).replayed,true);assert.throws(()=>buy('Shield Booster',2,opts));assert.equal(stock('Shield Booster'),3);});

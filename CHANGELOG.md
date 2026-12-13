@@ -1,3 +1,6 @@
+## v0.3G-dev156
+Dock and preview a module before purchase. Check compatibility, CPU, power grid, cargo and gate time, or open its training path. The server verifies ownership and current ship without changing the fit.
+
 ## v0.3G-dev155
 Sites shows equipment, probe stock and training paths. Shared scans use offline acquisition and scan-duration bonuses, with Relic Analysis applied afterward and a one-second minimum. Ice cycles use offline skill and hull timing.
 

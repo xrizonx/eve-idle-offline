@@ -1,4 +1,9 @@
-# EvE-Idle v0.3G-dev149 — release roadmap
+# EvE-Idle v0.3G-dev156 — release roadmap
+
+## dev152–156
+Shared pilots use offline capacity and gate travel formulas, mining laser multipliers and scan and ice timing. The fitting preview checks a proposed addition against the current ship. Coverage includes overweight refit rollback, fleet arrival snapshots, specialist mining restrictions and training during scans.
+
+Remaining shared-world work includes independent drone commands, multiple asteroids per belt, hacking encounters, expanded mission chains and advanced industry. Keep saves separate while these systems differ.
 
 ## dev149
 Open a shared pilot to see the flight overview, wallet and hold gauges. Seven keyboard-accessible shortcuts open the Academy, library, queue, fitting, missions, industry and patrol panels. Ships without an ore hold show “Not fitted”. No new server calls or background jobs are required.

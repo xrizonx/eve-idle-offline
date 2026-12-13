@@ -21,8 +21,8 @@ function open(db){
  const levels=id=>Object.fromEntries(getLevel.all(id).map(r=>[r.skill,r.level]));
  function fitState(f,includeCatalog=true){const l=levels(f.pilot),mods=fitted.all(f.ship),h=SHIPS[f.hull],used=validateSharedFit(f.hull,mods.map(m=>m.asset),l),stock=includeCatalog?Object.fromEntries(db.prepare("SELECT asset,amount FROM world_ledger_balances WHERE owner=? AND location=? AND amount>0").all(f.pilot,f.system).map(r=>[r.asset,r.amount])):{};return {modules:mods,used,capacity:{...h.slots,cpu:h.cpu*(1+.05*(l['CPU Management']||0)),grid:h.grid*(1+.05*(l['Power Grid Management']||0)+.03*(l['Capacitor Systems']||0))},offers:includeCatalog?Object.entries(MODULES).filter(([asset,m])=>ITEMS[asset]&&Number.isSafeInteger(ITEMS[asset].price)&&ITEMS[asset].price>0).map(([asset,m])=>({asset,slot:m[0],cpu:m[1],grid:m[2],requires:m[3],eligible:reqMet(l,m[3]),price:ITEMS[asset].price,stock:Object.hasOwn(stock,asset)?stock[asset]:0})):[]};}
  function skillState(id,includeCatalog=true){const l=levels(id),q=queue.all(id),future=projected(id);return {levels:l,training:training.get(id)||null,queue:q,queueLimit:10,offers:includeCatalog?Object.entries(SKILL_DATA).map(([skill,d])=>({skill,category:d.category,description:d.description,level:l[skill]||0,requires:d.requires||{},eligible:(l[skill]||0)<5&&reqMet(l,d.requires),seconds:(l[skill]||0)<5?seconds(skill,(l[skill]||0)+1,l):0,queueEligible:(future[skill]||0)<5&&reqMet(future,d.requires),queueTarget:(future[skill]||0)+1,queueSeconds:(future[skill]||0)<5?seconds(skill,(future[skill]||0)+1,future):0})):[]};}
- function moduleBonus(f,effect){
-  return fitted.all(f.ship).reduce((sum,{asset})=>{
+ function moduleBonus(f,effect,mods=fitted.all(f.ship)){
+  return mods.reduce((sum,{asset})=>{
    const m=MODULES[asset];
    return sum+(m[4]===effect?m[5]:0);
   },0);
@@ -32,6 +32,16 @@ function open(db){
  }
  function holds(f){
   return holdCapacity(SHIPS[f.hull],levels(f.pilot),moduleBonus(f,'cargo'));
+ }
+ function preview(f,asset){
+  if(typeof asset!=='string'||!Object.hasOwn(MODULES,asset))throw Error('Invalid module');
+  const skills=levels(f.pilot),mods=[...fitted.all(f.ship),{asset}],h=SHIPS[f.hull];
+  const eligible=reqMet(skills,MODULES[asset][3]);
+  let used;
+  try{used=validateSharedFit(f.hull,mods.map(m=>m.asset),skills);}
+  catch(error){return {eligible,reason:error.message};}
+  return {eligible,used,holds:holdCapacity(h,skills,moduleBonus(f,'cargo',mods)),
+   travel:travelFactor(h,skills,moduleBonus(f,'travel',mods))};
  }
  function miningBonus(f){
   const l=levels(f.pilot),h=SHIPS[f.hull],list=fitted.all(f.ship).map(m=>m.asset);
@@ -79,6 +89,6 @@ function open(db){
   if(action==='unfit-module'){const found=list.find(x=>x.slot===a.slot&&x.position===a.position&&x.asset===asset);if(!found)throw Error('Module not fitted in that slot');if(stock>=MAX)throw Error('Station stock limit reached');db.prepare('DELETE FROM world_ship_modules WHERE ship=? AND slot=? AND position=?').run(f.ship,found.slot,found.position);put.run(id,asset,f.system,stock+1);return;}
   throw Error('Unknown fitting action');
  }
- return {travel,holds,levels,fitState,skillState,miningBonus,act,reqMet};
+ return {preview,travel,holds,levels,fitState,skillState,miningBonus,act,reqMet};
 }
 module.exports={open};

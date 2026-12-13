@@ -1,4 +1,9 @@
-# EvE-Idle Offline — v0.3G-dev151
+# EvE-Idle Offline — v0.3G-dev156
+
+## dev152–156
+Dock and open **Fitting**. Select a module and choose **Preview fit** to check hull restrictions, CPU, power grid, cargo capacity and jump time without spending ISK. A training path appears for missing skills. The server checks the actual fit again at installation.
+
+Shared pilots now get skill and module bonuses to cargo capacity, gate travel, ore mining, scanning and ice harvesting. Fleet members can arrive at different times. **Sites** lists the equipment, skills and probe stock for each activity. Mining still uses the shared 100-unit base and the shared world still has separate inventory from isolated play.
 
 ## dev151
 Select a shared pilot and open **Ships**. Search by name or role, compare base cargo and ore holds, or tick **Qualified** to see the ships you can fly. Dock to buy a ship. The shipyard shows how much more ISK you need if funds are short.

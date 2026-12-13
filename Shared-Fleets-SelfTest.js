@@ -12,6 +12,27 @@ check('create replay and foreign ownership',()=>{const args={name:'Mining Wing',
 check('invitation authorization and decline',()=>{f('p','invite',{target:'q'});assert.equal(v('q').fleets.incoming.length,1);assert.throws(()=>f('r','revoke',{target:'q'}));f('q','decline');assert.equal(v('q').fleets.incoming.length,0);assert.throws(()=>f('q','accept'));});
 check('invitation expiry and acceptance',()=>{f('p','invite',{target:'q'});db.exec('UPDATE world_fleet_invites SET expires=1');assert.throws(()=>f('q','accept'));f('p','invite',{target:'q'});f('q','accept');assert.equal(v('p').fleets.roster.length,2);assert.throws(()=>f('q','invite',{target:'r'}));assert.throws(()=>f('q','disband'));assert.throws(()=>f('p','leave'));});
 check('docked and invalid gate denied',()=>{assert.throws(()=>f('p','plan',{system:'Perimeter'}));act('p','undock');act('q','undock');assert.throws(()=>f('p','plan',{system:'invalid'}));makePlan();assert.throws(()=>f('q','ready',{plan,ship:ship('p')}));assert.throws(()=>f('r','ready',{plan,ship:ship('r')}));});
+check('cooperative mining binds consent, command skill, cargo and atomic starts',()=>{
+ db.exec("INSERT INTO world_pilot_skills VALUES('p','Fleet Command',3)");
+ assert.throws(()=>f('q','mine-plan'));
+ const proposal=f('p','mine-plan').plan;
+ assert.equal(proposal.duration,56400);plan=proposal.id;
+ consent('p');assert.throws(()=>f('p','mine',{plan}));consent('q');
+ assert.throws(()=>f('p','jump',{plan}));
+ db.exec("CREATE TRIGGER stop_second BEFORE UPDATE OF cycle_ready ON world_economy_pilots WHEN NEW.id='q' BEGIN SELECT RAISE(ABORT,'injected');END");
+ assert.throws(()=>f('p','mine',{plan}),/injected/);
+ assert.equal(v('p').readyAt,0);assert.ok(v('q').fleets.roster.every(x=>x.ready));
+ db.exec('DROP TRIGGER stop_second');
+ const args={plan,requestId:'fleet-mining-launch-01'},r=f('p','mine',args);
+ assert.equal(r.mining,2);assert(f('p','mine',args).replayed);
+ assert.equal(v('q').readyAt,r.readyAt);assert.equal(v('p').readyAt,r.readyAt);
+ act('p','cancel-mining');assert.equal(v('q').readyAt,r.readyAt);
+ db.exec("UPDATE world_economy_pilots SET cycle_ready=1 WHERE id='q'");
+ assert.equal(act('q','claim-mining').yield,100);
+ assert.equal(v('q').flight.holds.cargo.used,100);assert.equal(v('p').flight.holds.cargo.used,0);
+ act('q','dock');act('q','unload',{asset:'Veldspar',hold:'cargo',quantity:100});act('q','undock');
+ makePlan();
+});
 check('specific consent, cancellation, stale plan',()=>{consent('p');assert.throws(()=>f('p','jump',{plan}));const old=plan;f('p','cancel',{plan});makePlan();assert.throws(()=>f('q','ready',{plan:old,ship:ship('q')}));consent('p');consent('q');f('q','unready',{plan});assert.throws(()=>f('p','jump',{plan}));});
 check('normal flight and mining invalidate consent',()=>{consent('q');act('q','dock');assert(!v('p').fleets.roster.find(m=>m.pilot==='q').ready);act('q','undock');consent('q');act('q','start-mining');assert.throws(()=>f('p','jump',{plan}));act('q','cancel-mining');consent('q');});
 check('suspension revokes consent',()=>{db.exec("UPDATE accounts SET suspended=1 WHERE id='b'");assert.throws(()=>f('p','jump',{plan}));db.exec("UPDATE accounts SET suspended=0 WHERE id='b'");assert(!v('q').fleets.roster.find(m=>m.pilot==='q').ready);consent('q');});

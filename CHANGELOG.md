@@ -1,3 +1,6 @@
+## v0.3G-dev169
+Fleet leaders can propose cooperative mining. Every ship consents to a specific activity and receives its own timed cycle. Fleet Command reduces fleet mining time by 2% per leader level.
+
 ## v0.3G-dev168
 Reserve manufacturing materials and schedule batches beyond trained slots. Start dates survive restarts and cancellations. The pilot can hold ten additional outstanding jobs, including finished jobs awaiting delivery.
 

@@ -14,9 +14,10 @@ function open(db){
  if(!db.prepare('PRAGMA table_info(world_economy_pilots)').all().some(c=>c.name==='cycle_quantity'))db.exec('ALTER TABLE world_economy_pilots ADD COLUMN cycle_quantity INTEGER NOT NULL DEFAULT 100 CHECK(cycle_quantity BETWEEN 1 AND 10000)');
  const flight=require('./shared-flight').open(db);
  const commerce=require('./shared-commerce').open(db,{saleTax:treasury.sale});
- const fleets=require('./shared-fleets').open(db,flight);
+
  if(!db.prepare('PRAGMA table_info(world_economy_pilots)').all().some(c=>c.name==='cycle_target'))
   db.exec('ALTER TABLE world_economy_pilots ADD COLUMN cycle_target TEXT');
+ const fleets=require('./shared-fleets').open(db,flight,CYCLE);
  const isShared=id=>!!db.prepare('SELECT 1 FROM world_economy_pilots WHERE id=?').get(id);
  function init(id){ // invoked inside account creation transaction
   db.prepare("INSERT INTO world_ledger_accounts VALUES(?,'pilot')").run(id);

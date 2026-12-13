@@ -1,3 +1,6 @@
+## v0.3G-dev152
+Shared cargo and ore holds now use the offline skill, hull and module bonuses. Unload excess cargo before removing an expander.
+
 ## v0.3G-dev151
 Open Ships in the shared pilot overview to search all offered hulls by role, sort by price or capacity, see wallet shortfalls and follow a locked hull’s training path.
 

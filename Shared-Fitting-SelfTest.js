@@ -19,4 +19,27 @@ pass('cancel training does not award level',()=>{act('train-skill',{skill:'Engin
 pass('skills unlock hulls and increase fitting budget',()=>{assert.ok(!v().flight.shipOffers.some(x=>x.hull==='Scout Frigate'));for(const skill of ['Spaceship Command','CPU Management']){act('train-skill',{skill});db.prepare('UPDATE world_pilot_training SET ready_at=1 WHERE pilot=?').run('p');act('claim-skill');}assert.ok(v().flight.shipOffers.some(x=>x.hull==='Scout Frigate'));assert.equal(v().flight.fitting.capacity.cpu,78.75);});
 pass('canonical capacity rejection',()=>{assert.throws(()=>validateSharedFit('Corvette',['Shield Booster','Shield Booster','Shield Booster'],{}));assert.throws(()=>validateSharedFit('Corvette',['Strip Miner'],{}));});
 pass('per-ship custody and stale action rejection',()=>{db.prepare("UPDATE world_ledger_balances SET amount=100000 WHERE owner='p' AND asset='ISK'").run();const starter=v().flight.activeShip;act('buy-ship',{hull:'Venture'});const venture=v().flight.ships.find(x=>x.hull==='Venture').id;act('select-ship',{ship:venture});assert.equal(v().flight.fitting.modules.length,0);assert.throws(()=>equip('fit-module','Shield Booster',{ship:starter}));act('select-ship',{ship:starter});assert.equal(v().flight.fitting.modules.length,2);});
+pass('cargo bonuses enforce exact capacity and rollback unsafe removal',()=>{
+ const q=(action,opts)=>act(action,opts,'q','b'),view=()=>q('view').flight;
+ const asset='Cargo Expander',ship=view().activeShip;
+ q('buy-module',{asset,ship,price:ITEMS[asset].price,quantity:1});
+ q('fit-module',{asset,ship});
+ assert.equal(view().holds.cargo.max,225);
+ db.prepare("INSERT INTO world_pilot_skills VALUES('q','Ore Handling',2)").run();
+ assert.equal(view().holds.cargo.max,240);
+ db.prepare("UPDATE world_ledger_balances SET amount=241 WHERE owner='q' AND asset='Veldspar'").run();
+ q('load',{asset:'Veldspar',quantity:240});
+ assert.throws(()=>q('load',{asset:'Veldspar',quantity:1}),/capacity/);
+ const remove=()=>q('unfit-module',{...view().fitting.modules[0],ship});
+ assert.throws(remove,/Unload excess/);
+ assert.equal(view().fitting.modules.length,1);
+ q('unload',{asset:'Veldspar',hold:'cargo',quantity:75});
+ remove();
+ assert.deepEqual(view().holds.cargo,{used:165,max:165});
+});
+pass('racial hauler and mining hold skills',()=>{
+ const {holdCapacity,SHIPS}=require('./game');
+ assert.equal(holdCapacity(SHIPS.Miasmos,{'Gallente Hauler':2}).oreHold,50400);
+ assert.equal(holdCapacity(SHIPS.Venture,{'Ore Handling':2}).oreHold,5500);
+});
 pass('integrity and foreign keys',()=>{assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});db.close();console.log('TOTAL '+n);

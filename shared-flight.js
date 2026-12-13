@@ -50,7 +50,10 @@ function open(db){
  db.exec('BEGIN IMMEDIATE');try{for(const p of db.prepare('SELECT id,station FROM world_economy_pilots').all())init(p.id,p.station);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
  function volume(asset){if(!Object.hasOwn(ITEMS,asset))throw Error('Item has no supported physical volume');return milli(ITEMS[asset].vol);}
  function holdFor(f,asset){return SHIPS[f.hull].oreHold>0&&MARKET_DIRECTORY[asset]?.path?.[0]==='Materials'&&['Ore','Ice'].includes(MARKET_DIRECTORY[asset]?.path?.[1])?'ore':'cargo';}
- function limits(f){return {cargo:milli(SHIPS[f.hull].cargo),ore:SHIPS[f.hull].oreHold?milli(SHIPS[f.hull].oreHold):0};}
+ function limits(f){
+  const {cargo,oreHold}=fitting.holds(f);
+  return {cargo:milli(cargo),ore:oreHold?milli(oreHold):0};
+ }
  function used(f,hold){return cargo.all(f.ship).filter(x=>x.hold===hold).reduce((a,x)=>a+BigInt(x.amount)*BigInt(volume(x.asset)),0n);}
  function add(f,asset,quantity){const hold=holdFor(f,asset);if(used(f,hold)+BigInt(quantity)*BigInt(volume(asset))>BigInt(limits(f)[hold]))throw Error('Not enough ship hold capacity');const n=countCargo.get(f.ship,hold,asset)?.amount||0;putCargo.run(f.ship,hold,asset,n+quantity);return hold;}
  function repackReason(f,ship){if(!f.docked||f.arrival_at||ship.system!==f.system||ship.id===f.ship)return 'Select a parked local ship while docked';const asset='Packaged '+ship.hull;if(!Object.hasOwn(ITEMS,asset)||ITEMS[asset].packagedHull!==ship.hull)return 'Hull has no packaged catalog item';if(cargo.all(ship.id).length)return 'Unload all cargo and resource holds';if(db.prepare('SELECT 1 FROM world_ship_modules WHERE ship=?').get(ship.id)||db.prepare('SELECT 1 FROM world_ship_mining_drones WHERE ship=?').get(ship.id))return 'Remove all modules and drones';if(db.prepare('SELECT 1 FROM world_npc_patrols WHERE ship=?').get(ship.id)||db.prepare('SELECT 1 FROM world_exploration_ops WHERE ship=?').get(ship.id))return 'Ship is referenced by a current or most recent encounter/operation';if(combat.state({...f,ship:ship.id,hull:ship.hull}).repairCost)return 'Repair the ship first';return null;}
@@ -82,7 +85,10 @@ function open(db){
   else if(['buy-blueprint','install-job','install-research','deliver-job','cancel-job'].includes(action)){const result=industry.act(f,a);return {...state(p.id,false),industryResult:result};}
   else if(action==='refine-ore'){const result=refine(f,a);return {...state(p.id,false),refined:result};}
   else if(['load-ammo','unload-ammo','practice-fire'].includes(action)){const result=weapons.act(f,a);return {...state(p.id,false),weaponResult:result};}
-  else if(['buy-module','fit-module','unfit-module','train-skill','claim-skill','claim-ready-skills','cancel-skill','queue-skill','clear-training-queue'].includes(action)){if(action==='unfit-module')weapons.beforeUnfit(f,a);fitting.act(f,a);}
+  else if(['buy-module','fit-module','unfit-module','train-skill','claim-skill','claim-ready-skills','cancel-skill','queue-skill','clear-training-queue'].includes(action)){if(action==='unfit-module')weapons.beforeUnfit(f,a);fitting.act(f,a);
+   if(action==='unfit-module'&&used(f,'cargo')>BigInt(limits(f).cargo))
+    throw Error('Unload excess cargo before removing this module');
+  }
   else throw Error('Unknown flight action');return state(p.id,false);
  }
  function miningPlan(id){const f=row.get(id),bonus=fitting.miningBonus(f);const droneYield=resources.drones(f,false).yield;return {...bonus,droneYield,quantity:Math.floor(100*(1+bonus.equipment+bonus.skills)+1e-9)+droneYield};}

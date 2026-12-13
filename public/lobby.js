@@ -118,6 +118,15 @@ function skillLibrary(skills,now){
  }
  select.value=draft.category;toggle.type='checkbox';toggle.checked=draft.available;
  label.append(toggle,el('span',active?'Queueable':'Trainable'));toolbar.append(input,select,label);
+ const reset=el('button','Clear filters');
+ reset.type='button';toolbar.append(reset);
+ const plan=el('div');plan.className='training-plan';box.append(plan);
+ reset.onclick=()=>{input.value=select.value='';toggle.checked=false;draft.goal=null;draw();input.focus();};
+ function showPlan(title,requires){
+  draft.goal={title,requires};input.value=select.value='';toggle.checked=false;
+  box.open=true;draw();reset.focus();
+ }
+ box.showPlan=showPlan;
  const count=el('p'),list=el('div');list.className='library-list';count.setAttribute('role','status');box.append(toolbar,count,list);
  const projected={...skills.levels};
  for(const item of [active,...queue])if(item)projected[item.skill]=item.target;
@@ -125,8 +134,25 @@ function skillLibrary(skills,now){
  function draw(){
   draft.query=input.value;draft.category=select.value;draft.available=toggle.checked;
   const term=input.value.trim().toLowerCase(),fragment=document.createDocumentFragment();
-  let matches=0;
-  for(const offer of skills.offers){
+  let matches=0,offers=skills.offers;
+  const targets=new Map();
+  plan.replaceChildren();
+  if(draft.goal){
+   const catalog=new Map(offers.map(o=>[o.skill,o])),seen=new Set();
+   function visit(requirements){
+    for(const [key,n] of Object.entries(requirements)){
+     if((projected[key]||0)>=n)continue;
+     if(!seen.has(key)){
+      seen.add(key);visit(catalog.get(key)?.requires||{});
+     }
+     targets.set(key,Math.max(n,targets.get(key)||0));
+    }
+   }
+   visit(draft.goal.requires);
+   offers=[...targets.keys()].map(k=>catalog.get(k)).filter(Boolean);
+   plan.append(el('strong',draft.goal.title),el('span',targets.size?'Requirements in training order · includes queued progress':'Requirements met or scheduled'));
+  }
+  for(const offer of offers){
    const {skill,category,description,level,requires}=offer;
    const eligible=!full&&(active?offer.queueEligible:offer.eligible);
    if((select.value&&category!==select.value)||(toggle.checked&&!eligible)||!(skill+' '+description).toLowerCase().includes(term))continue;
@@ -134,14 +160,21 @@ function skillLibrary(skills,now){
    const row=el('article'),copy=el('div'),target=(projected[skill]||0)+1;
    const unmet=Object.entries(requires).filter(([key,n])=>(projected[key]||0)<n).map(([key,n])=>key+' '+n);
    copy.append(el('strong',skill+' · '+level+'/5'),el('small',category+' · '+description));
-   if(unmet.length)copy.append(el('small','Needs '+unmet.join(', ')));
+   if(targets.has(skill))copy.append(el('b','Planned '+(projected[skill]||0)+' / '+targets.get(skill)));
+   if(unmet.length){
+    copy.append(el('small','Needs '+unmet.join(', ')));
+    if(!draft.goal){
+     const path=el('button','View training path');path.type='button';
+     path.onclick=()=>showPlan(skill,{[skill]:target});copy.append(path);
+    }
+   }
    const minutes=Math.ceil((active?offer.queueSeconds:offer.seconds)/60);
    const button=el('button',level===5?'Mastered':target>5?'Scheduled':full?'Queue full':!eligible?'Locked':(active?'Queue ':'Train ')+target+' · '+minutes+' min');
    button.type='button';button.disabled=!eligible;button.setAttribute('aria-label',skill+' · '+button.textContent);
    button.onclick=()=>run(async()=>{await economyAction(active?'queue-skill':'train-skill',{skill});await refreshEconomy();});
    row.append(copy,button);fragment.append(row);
   }
-  count.textContent=matches?matches+' matching skills':'No matches. Change your filters.';
+  count.textContent=draft.goal&&!targets.size?'':matches?matches+' matching skills':'No matches. Change your filters.';
   list.replaceChildren(fragment);
  }
  input.oninput=select.onchange=toggle.onchange=draw;

@@ -1,3 +1,6 @@
+## v0.3G-dev150
+Shared pilots can follow nested skill requirements in training order, with queued levels credited and a clear filters button.
+
 ## v0.3G-dev149
 Open a shared pilot to see the flight overview, wallet and hold gauges. Seven keyboard-accessible shortcuts open the Academy, library, queue, fitting, missions, industry and patrol panels. Ships without an ore hold show “Not fitted”. No new server calls or background jobs are required.
 

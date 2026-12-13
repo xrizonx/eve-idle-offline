@@ -350,7 +350,10 @@ function regionalMarket(v){
  refresh.type='button';status.setAttribute('role','status');
  tools.append(region,order,label,refresh);
  const trend=el('details'),days=el('div');
- trend.append(el('summary','Trade history · Last 30 days (UTC)'),days);
+ const span=el('select');span.setAttribute('aria-label','Trade history period');
+ for(const n of [30,90,365]){const opt=el('option','Last '+n+' days');opt.value=n;span.append(opt);}
+ span.onchange=draw;
+ trend.append(el('summary','Trade history (UTC)'),span,days);
  panel.append(el('summary','Regional prices · '+v.item),tools,status,trend,list);
  let book;
  function levels(rows,vendor,side){
@@ -364,13 +367,27 @@ function regionalMarket(v){
  }
  function draw(){
   if(!book)return;
-  const totals=new Map();
+  const totals=new Map(),period=Number(span.value),today=Math.floor(book.now/86400000);
+  const current={value:0,volume:0},prior={value:0,volume:0};
   for(const h of book.history||[]){
    if(h.npc&&!npc.checked)continue;
+   const age=today-h.day;
+   if(age<0||age>=2*period)continue;
+   const bucket=age<period?current:prior;
+   bucket.volume+=h.volume;bucket.value+=h.value;
+   if(bucket===prior)continue;
    const t=totals.get(h.day)||{volume:0,value:0,low:Infinity,high:0};
    t.volume+=h.volume;t.value+=h.value;t.low=Math.min(t.low,h.low);t.high=Math.max(t.high,h.high);totals.set(h.day,t);
   }
   days.replaceChildren(el('p',totals.size?'Volume-weighted average and daily range in ISK · Bars show units traded':'No recorded trades for this selection since history began in dev185.'));
+  const summary=x=>x.volume?(x.value/x.volume).toFixed(2)+' ISK · '+x.volume.toLocaleString()+' units':'No recorded trades';
+  if(current.volume||prior.volume){
+   days.append(el('p','Selected '+period+' days · '+summary(current)),el('p','Previous '+period+' days · '+summary(prior)));
+   if(current.volume&&prior.volume){
+    const change=100*((current.value/current.volume)/(prior.value/prior.volume)-1);
+    days.append(el('p','Weighted price change '+(change>0?'+':'')+change.toFixed(2)+'%'));
+   }
+  }
   const peak=Math.max(1,...Array.from(totals.values(),x=>x.volume));
   for(const [day,t] of totals){
    const bar=el('meter');bar.max=peak;bar.value=t.volume;bar.setAttribute('aria-label','Units traded');

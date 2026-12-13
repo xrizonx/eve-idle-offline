@@ -129,6 +129,14 @@ pass('regional fills persist once, separate NPC trades and exclude other regions
  assert.equal(history().find(x=>x.npc).volume,before+2);
  assert.equal(history('Lonetrek').length,0);
 });
+pass('history includes two annual windows and excludes future and older buckets',()=>{
+ const item='Veldspar',today=Math.floor(Date.now()/86400000);
+ for(const age of [30,90,364,365,729,730,-1])
+  db.prepare("INSERT INTO world_market_history VALUES(?,?,'Jita',0,2,100,50,50)").run(item,today-age);
+ reopen();
+ const ages=act('regional-book',{item}).history.map(h=>today-h.day).filter(Boolean);
+ assert.deepEqual(ages,[30,90,364,365,729]);
+});
 pass('restart persists completed state, quota and foreign keys',()=>{const avail=quote().availableToBuy;reopen();assert.equal(quote().availableToBuy,avail);assert.equal(db.prepare('SELECT status FROM world_direct_trades WHERE id=?').get(trade).status,'completed');assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});
 console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

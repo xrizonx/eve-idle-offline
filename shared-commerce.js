@@ -51,7 +51,7 @@ function open(db,{saleTax=()=>null}={}){
     ask:q?.availableToBuy?{price:q.buyPrice,amount:q.availableToBuy}:null};
   });
   const day=Math.floor(now/DAY),locations=rows.map(r=>r.station);
-  const history=db.prepare('SELECT day,npc,SUM(volume) volume,SUM(value) value,MIN(low) low,MAX(high) high FROM world_market_history WHERE asset=? AND day BETWEEN ? AND ? AND station IN ('+locations.map(()=>'?').join(',')+') GROUP BY day,npc ORDER BY day DESC').all(item,day-29,day,...locations);
+  const history=db.prepare('SELECT day,npc,SUM(volume) volume,SUM(value) value,MIN(low) low,MAX(high) high FROM world_market_history WHERE asset=? AND day BETWEEN ? AND ? AND station IN ('+locations.map(()=>'?').join(',')+') GROUP BY day,npc ORDER BY day DESC').all(item,day-729,day,...locations);
   return {regions,region,origin:p.station,item,now,rows,history};
  }
  function board(p){

@@ -1,4 +1,11 @@
-# Shared economy — dev185
+# Shared economy — dev189
+
+## dev186–189
+
+- **Wormhole expeditions** open below 0.5 security. Fit a Core Probe Launcher I and Relic Analyzer I, train Astrometrics III and Exploration I, and leave cargo space for Sleeper Salvage. Astrometrics and Relic Analysis improve output. Each entrance has 36 shared units per half-hour. Claim before reset. The ship remains in its originating system.
+- **Original blueprints** can be gifted permanently to another account at the same station. Select an owned recipe, choose the recipient and confirm. Research travels with the original. Finish or cancel jobs using it first. A recipient can hold one original per product at that station.
+- **Group patrols** accept Offline Capacitor Transmitters I and II. The reserve starts at 30 units plus five per Energy Storage level. Transfers share the repair cooldown and qualify for victory credit. Allies store up to 20 charge. Each incoming hit uses up to ten units for 3% damage reduction per unit.
+- **Regional history** compares the selected 30, 90 or 365 UTC days including today against the preceding equal period. Averages use traded volume. Both periods respect the NPC filter. Records begin at dev185, so early comparisons may cover partial periods.
 
 ## dev182–185
 

@@ -1,3 +1,6 @@
+## v0.3G-dev189
+Compare regional volumes and weighted prices over 30, 90 or 365 UTC days against the preceding period.
+
 ## v0.3G-dev188
 Patrol capacitor transmitters supply allies with defensive charge using finite Energy Storage reserves and shared support cooldowns.
 

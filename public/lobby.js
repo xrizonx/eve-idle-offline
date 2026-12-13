@@ -246,6 +246,7 @@ function pilotBridge(v,state){
  const orbit=el('div');orbit.className='bridge-orbit';orbit.setAttribute('aria-hidden','true');
  identity.append(el('small',(f.docked?'Docked':'In space')+' / '+f.system),el('h3',v.name),el('span',f.hull+' · '+v.station));
  funds.append(el('small','Available funds'),el('strong',v.wallet.toLocaleString()+' ISK'));
+ identity.append(el('small','Gate travel · '+f.travelMs/1000+' s per jump'));
  banner.append(orbit,identity,funds);
  const capacity=el('div');capacity.className='bridge-holds';
  for(const [name,hold] of [['Cargo',f.holds.cargo],['Ore hold',f.holds.ore]]){

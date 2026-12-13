@@ -17,7 +17,19 @@ check('normal flight and mining invalidate consent',()=>{consent('q');act('q','d
 check('suspension revokes consent',()=>{db.exec("UPDATE accounts SET suspended=1 WHERE id='b'");assert.throws(()=>f('p','jump',{plan}));db.exec("UPDATE accounts SET suspended=0 WHERE id='b'");assert(!v('q').fleets.roster.find(m=>m.pilot==='q').ready);consent('q');});
 check('restart persists consent and plan',()=>{const before=v('p').fleets;db.close();start();reopen();assert.deepEqual(v('p').fleets,before);});
 check('injected second jump failure rolls back first and keeps consent',()=>{db.exec("CREATE TRIGGER fail_fleet BEFORE UPDATE OF arrival_at ON world_flight_pilots WHEN NEW.pilot='q' AND NEW.arrival_at>0 BEGIN SELECT RAISE(ABORT,'injected');END");assert.throws(()=>f('p','jump',{plan}),/injected/);assert.equal(v('p').flight.travel,null);assert.equal(v('q').flight.travel,null);assert(v('p').fleets.roster.every(m=>m.ready));db.exec('DROP TRIGGER fail_fleet');});
+check('fleet previews reflect individual navigation skills',()=>{
+ db.prepare("INSERT INTO world_pilot_skills VALUES('q','Navigation',3)").run();
+ assert.equal(v('p').flight.travelMs,10000);
+ assert.equal(v('q').flight.travelMs,7600);
+});
 check('atomic group departure, replay, stale request',()=>{const args={plan,requestId:'fleet-jump-replay'};assert.equal(f('p','jump',args).jumped,2);assert(f('p','jump',args).replayed);assert.throws(()=>f('p','jump',{...args,plan:'different'}));assert.equal(v('p').flight.travel.destination,'Perimeter');assert.equal(v('q').flight.travel.destination,'Perimeter');assert.equal(v('r').flight.travel,null);assert.equal(v('p').fleets.plan,null);assert.throws(()=>act('q','arrive'));});
+check('fleet launch snapshots each duration independently',()=>{
+ const arrival=v('q').flight.travel.readyAt;
+ assert.ok(v('p').flight.travel.readyAt-arrival>2000);
+ db.prepare("UPDATE world_pilot_skills SET level=4 WHERE pilot='q' AND skill='Navigation'").run();
+ assert.equal(v('q').flight.travel.readyAt,arrival);
+ assert.equal(v('q').flight.travelMs,6800);
+});
 check('arrival and parked ship custody',()=>{db.exec('UPDATE world_flight_pilots SET arrival_at=1 WHERE arrival_at>0');act('p','arrive');act('q','arrive');assert.equal(v('p').flight.system,'Perimeter');assert.equal(v('q').flight.system,'Perimeter');assert.equal(v('r').flight.system,'Jita');assert.equal(v('p').wallet,100000);});
 check('transfer invalidates plan and former leader cannot command',()=>{plan=f('p','plan',{system:'Jita'}).plan.id;consent('p');consent('q');f('p','transfer',{target:'q'});assert.equal(v('q').fleets.fleet.leader,'q');assert.equal(v('q').fleets.plan,null);assert.throws(()=>f('p','plan',{system:'Jita'}));});
 check('archive revokes consent, leader may remove unavailable member',()=>{plan=f('q','plan',{system:'Jita'}).plan.id;consent('p');consent('q');db.exec("DELETE FROM pilots WHERE id='p'");assert.throws(()=>f('q','jump',{plan}));assert(!v('q').fleets.roster.find(m=>m.pilot==='p').active);f('q','kick',{target:'p'});assert.equal(v('q').fleets.roster.length,1);});

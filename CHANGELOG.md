@@ -1,3 +1,6 @@
+## v0.3G-dev153
+Solo and fleet jumps use each ship’s propulsion, hull and trained travel bonuses. The pilot overview shows time per jump. Existing arrivals retain their departure schedule.
+
 ## v0.3G-dev152
 Shared cargo and ore holds now use the offline skill, hull and module bonuses. Unload excess cargo before removing an expander.
 

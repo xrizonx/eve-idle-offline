@@ -42,4 +42,16 @@ pass('racial hauler and mining hold skills',()=>{
  assert.equal(holdCapacity(SHIPS.Miasmos,{'Gallente Hauler':2}).oreHold,50400);
  assert.equal(holdCapacity(SHIPS.Venture,{'Ore Handling':2}).oreHold,5500);
 });
+pass('travel accounts for skills, propulsion, hull traits and floor',()=>{
+ const q=(action,opts)=>act(action,opts,'q','b'),view=()=>q('view').flight;
+ db.exec("INSERT INTO world_pilot_skills VALUES('q','Navigation',2),('q','Warp Drive',1)");
+ const asset='Afterburner',ship=view().activeShip;
+ assert.equal(view().travelMs,8000);
+ q('buy-module',{asset,ship,price:ITEMS[asset].price,quantity:1});
+ q('fit-module',{asset,ship});
+ assert.equal(view().travelMs,6000);
+ const {travelFactor,SHIPS}=require('./game');
+ assert.equal(travelFactor(SHIPS.Viator,{}),.65);
+ assert.equal(travelFactor(SHIPS.Viator,{Navigation:5,'Warp Drive':5},.35),.2);
+});
 pass('integrity and foreign keys',()=>{assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});db.close();console.log('TOTAL '+n);

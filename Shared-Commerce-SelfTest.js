@@ -25,6 +25,18 @@ pass('cancel, decline and expired offers never transfer assets',()=>{let id=offe
 pass('suspended and remote recipient cannot settle',()=>{const id=offer();db.prepare('UPDATE accounts SET suspended=1 WHERE id=?').run('a');assert.throws(()=>act('trade-accept',{trade:id},'q'));db.prepare('UPDATE accounts SET suspended=0 WHERE id=?').run('a');db.prepare('UPDATE world_flight_pilots SET system=? WHERE pilot=?').run('Perimeter','p');assert.throws(()=>act('trade-accept',{trade:id},'q'));db.prepare('UPDATE world_flight_pilots SET system=? WHERE pilot=?').run('Jita','p');act('trade-cancel',{trade:id});});
 pass('packaged hull barter, no assembled ownership created',()=>{fund('p','Packaged Venture',1);fund('q','Tritanium',20);const id=offer({giveAsset:'Packaged Venture',giveQty:1,wantAsset:'Tritanium',wantQty:20});act('trade-accept',{trade:id},'q');assert.equal(balance('q','Packaged Venture'),1);assert.equal(balance('p','Packaged Venture'),0);assert.equal(view('q').flight.ships.length,1);});
 pass('pending offer cap and cross-action request conflicts',()=>{for(let i=0;i<8;i++)offer();assert.throws(()=>offer());const rid='cross-action-replay-001';act('npc-buy',{asset:'Tritanium',quantity:1,quote:quote().quote,requestId:rid});assert.throws(()=>act('place',{side:'buy',item:'Veldspar',price:1,quantity:1,requestId:rid}));});
+pass('vendor board uses pilot prices with a common station quota',()=>{
+ const asset='Megacyte',entry=p=>act('npc-board',{},p).rows.find(x=>x.asset===asset);
+ const base=entry('p');
+ db.exec("INSERT INTO world_pilot_skills VALUES('p','Trade',4),('p','Broker Relations',2)");
+ const trained=entry('p');
+ assert.equal(trained.buyPrice,630);assert.equal(trained.sellPrice,270);
+ assert.equal(trained.limit,base.limit);assert.deepEqual(trained,quote('p',asset));
+ assert.equal(entry('q').buyPrice,base.buyPrice);
+ assert.throws(()=>act('npc-buy',{asset,quantity:1,quote:base.quote}),/stale/);
+ fund('p','ISK',100000);act('npc-buy',{asset,quantity:1,quote:trained.quote});
+ assert.equal(entry('q').availableToBuy,trained.availableToBuy-1);
+});
 pass('restart persists completed state, quota and foreign keys',()=>{const avail=quote().availableToBuy;reopen();assert.equal(quote().availableToBuy,avail);assert.equal(db.prepare('SELECT status FROM world_direct_trades WHERE id=?').get(trade).status,'completed');assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});
 console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

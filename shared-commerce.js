@@ -21,10 +21,21 @@ function open(db,{saleTax=()=>null}={}){
  const trade=db.prepare('SELECT * FROM world_direct_trades WHERE id=?');
  const loc=(asset,station)=>asset==='ISK'?'global':station;
  function docked(id,station){const p=active.get(id);if(!p||!p.docked||p.arrival_at||p.system!==station)throw Error('Both pilots must be active and docked at this station');return p;}
- function npc(p,asset,now=Date.now()){
+ const trading=db.prepare("SELECT skill,level FROM world_pilot_skills WHERE pilot=? AND skill IN ('Trade','Broker Relations')");
+ function spread(id){
+  return 50-trading.all(id).reduce((n,r)=>n+r.level*(r.skill==='Trade'?2:1),0);
+ }
+ function board(p){
+  const now=Date.now(),margin=spread(p.id);
+  const usageRows=db.prepare('SELECT asset,day,sold,bought FROM world_npc_vendor_usage WHERE station=? AND day=?').all(p.station,Math.floor(now/DAY));
+  const byAsset=new Map(usageRows.map(u=>[u.asset,u]));
+  const rows=Array.from(stockItems,asset=>npc(p,asset,now,margin,byAsset));
+  return {station:p.station,margin,rows};
+ }
+ function npc(p,asset,now=Date.now(),margin=spread(p.id),byAsset){
   if(!stockItems.has(asset))return null;
-  const base=ITEMS[asset].price,buyPrice=Math.ceil(base*1.5),sellPrice=Math.max(1,Math.floor(base*.5)),day=Math.floor(now/DAY);
-  const limit=Math.max(1,Math.min(10000,Math.floor(2500000/buyPrice)));const u=usage.get(p.station,asset),sold=u?.day===day?u.sold:0,bought=u?.day===day?u.bought:0;
+  const base=ITEMS[asset].price,buyPrice=Math.ceil(base*(100+margin)/100),sellPrice=Math.max(1,Math.floor(base*(100-margin)/100)),day=Math.floor(now/DAY);
+  const limit=Math.max(1,Math.min(10000,Math.floor(2500000/Math.ceil(base*1.5))));const u=byAsset?byAsset.get(asset):usage.get(p.station,asset),sold=u?.day===day?u.sold:0,bought=u?.day===day?u.bought:0;
   const terms={station:p.station,asset,day,buyPrice,sellPrice,limit};return {...terms,availableToBuy:Math.max(0,limit-sold),availableToSell:Math.max(0,limit-bought),quote:hash(terms),resetAt:(day+1)*DAY};
  }
  function state(p,item){const now=Date.now();const nearby=db.prepare(`SELECT p.id,p.name FROM pilots p JOIN accounts a ON a.id=p.account_id JOIN world_flight_pilots f ON f.pilot=p.id WHERE p.account_id<>? AND a.suspended=0 AND f.system=? AND f.docked=1 AND f.arrival_at=0 ORDER BY p.name,p.id LIMIT 128`).all(active.get(p.id)?.account_id,p.station);
@@ -66,6 +77,6 @@ function open(db,{saleTax=()=>null}={}){
   }else throw Error('Unknown trade action');
   const status={'trade-accept':'completed','trade-cancel':'cancelled','trade-decline':'declined'}[a.action];db.prepare('UPDATE world_direct_trades SET status=? WHERE id=?').run(status,t.id);return {tradeId:t.id,status};
  }
- return {state,act};
+ return {state,act,board};
 }
 module.exports={open,stockItems};

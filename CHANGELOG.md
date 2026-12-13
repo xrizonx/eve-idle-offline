@@ -1,3 +1,6 @@
+## v0.3G-dev162
+Trade opens an on-demand NPC board for 139 supplies. Search bids and asks or filter to owned stock. Trade and Broker Relations reduce NPC margins while station quotas remain shared.
+
 ## v0.3G-dev161
 Fourteen security and procurement agents now cover levels 1–5. Effective standings use Connections, Social improves future gains, and Contract Negotiation locks the ISK reward when an offer is issued.
 

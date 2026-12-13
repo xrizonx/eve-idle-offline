@@ -1,5 +1,5 @@
 {
-  "build": "0.3G-dev164",
+  "build": "0.3G-dev165",
   "files": [
     {
       "path": "ARTWORK-v03g23.md",
@@ -13,8 +13,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 97848,
-      "sha256": "940d220ace9c214938dff8ca9ab95001dcc0bb16556b03097460ae9fa45a82cc"
+      "bytes": 98094,
+      "sha256": "d8ee7efaf005585cada8eeadc366f82bf4957065ae08e569bd14de18f89a7cdf"
     },
     {
       "path": "Diagnose-Artwork.cmd",
@@ -94,17 +94,17 @@
     {
       "path": "Release-Health.js",
       "bytes": 4522,
-      "sha256": "e2a5e37290217aff19e8da562347d5d1cda77b2538c514d188511b491324417f"
+      "sha256": "27515d62b2fa23d81c1f518f7abd8a38820432e9352b546bbac48584fc8c2b6b"
     },
     {
       "path": "Release-Integrity.js",
       "bytes": 3098,
-      "sha256": "65186729cd818e9263627abe22dedede9c3c51a5ce7bf9c4f596c936bd52de83"
+      "sha256": "106f926caf3dcdf33ce83dc27fac5b5428cbc8d5c40aef7fac3b1fec9371b7eb"
     },
     {
       "path": "Release-Preflight.js",
       "bytes": 2117,
-      "sha256": "e35ca27de63f5ed9040dc0403806707a2d33a5c3128979bbe305c032a3b40214"
+      "sha256": "ded203cbf741f759c4ab2328697699f3f384417b43f36f72f39156e5d30979ba"
     },
     {
       "path": "Release-Qualify.js",
@@ -114,12 +114,12 @@
     {
       "path": "Release-Recovery.js",
       "bytes": 2942,
-      "sha256": "39c0152aa76e903fd626f0cc5e224e9245526c9104afa546f521d29804105c9b"
+      "sha256": "0742070b322afb2bc4dffb4da0f421166964f38502ca8d50d2198546da57506d"
     },
     {
       "path": "Release-Report.js",
       "bytes": 8335,
-      "sha256": "5755f0ca06175bddcfc2e5feadf1a7c39f56585fffbf1e152fcc835adb6e4d89"
+      "sha256": "384ecfd725a2409093a3b961154da6ada6a3120f59bac43b0dc4e9589c7bf687"
     },
     {
       "path": "SHARED-ECONOMY.md",
@@ -178,8 +178,8 @@
     },
     {
       "path": "Shared-Missions-SelfTest.js",
-      "bytes": 10809,
-      "sha256": "5999f2361ac3f5fd3118e9ab0f5eeeacad1368d779691ea2ac4b57e9c6985185"
+      "bytes": 12037,
+      "sha256": "e4e9c16da1286b204c58e245b288213727669873b44779d0c4237e999c689c46"
     },
     {
       "path": "Shared-Progression-SelfTest.js",
@@ -763,8 +763,8 @@
     },
     {
       "path": "public/lobby.js",
-      "bytes": 69904,
-      "sha256": "bfe995412d3d8c658f3a7927813a1f43de65598d041340e93fd68df8340747ec"
+      "bytes": 70461,
+      "sha256": "8c26134d888625ffea169248fc1fa9138a227f5301da64e46213b8f5086153a1"
     },
     {
       "path": "public/logo.webp",
@@ -919,7 +919,7 @@
     {
       "path": "server.js",
       "bytes": 26747,
-      "sha256": "c508f804f5bf647443038d674eceac370cc40f1ef1b4a11132f5328b7608d344"
+      "sha256": "7f103137517b9ed44c3f8203b5f28039eee94a825cebac2784531e7cb52a4d16"
     },
     {
       "path": "shared-combat.js",
@@ -933,8 +933,8 @@
     },
     {
       "path": "shared-economy.js",
-      "bytes": 13437,
-      "sha256": "619cde462328b24d5f2fcbba780220d92e0a8ba7b3774ab476ffd9bb26b11381"
+      "bytes": 13455,
+      "sha256": "539dd624befbb77e125c287020cc7ae0854045fa2e07f63a843ae1793a04aeaa"
     },
     {
       "path": "shared-exploration.js",
@@ -953,8 +953,8 @@
     },
     {
       "path": "shared-flight.js",
-      "bytes": 18334,
-      "sha256": "3e727519863985db1d7f94315dba9bd896e256ae68e3323a7e5834478fc259a2"
+      "bytes": 18522,
+      "sha256": "2689c46b79990f111077aca58dd1b66908a3f3f61f96997a835b819cf521202c"
     },
     {
       "path": "shared-industry.js",
@@ -973,8 +973,8 @@
     },
     {
       "path": "shared-missions.js",
-      "bytes": 11323,
-      "sha256": "a92d68a465796015cfec60c43b517817f3974ccab05e7b72c3299344c1b8b2f6"
+      "bytes": 13178,
+      "sha256": "a461f4b7c1ec8f607b0b0a1b722e458f0dfe6971560071d2c8d3a52e838830d4"
     },
     {
       "path": "shared-resources.js",
@@ -998,8 +998,8 @@
     },
     {
       "path": "shared-wrecks.js",
-      "bytes": 4357,
-      "sha256": "efb490a9e096d8164a0a3ddf015bb07e7fb71abc875917f5223193aaaefea8e6"
+      "bytes": 4526,
+      "sha256": "8a13ed23cc331a53d095730bef53893e2e5e94f578c0e1d632760e669747d33e"
     },
     {
       "path": "ship-art-format.js",

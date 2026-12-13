@@ -16,7 +16,7 @@ check('legacy two-kind database upgrades with its active mission intact',()=>{
  const before=m();
  const schema=db.prepare("SELECT sql FROM sqlite_master WHERE name='world_agent_missions'").get().sql;
  db.exec("ALTER TABLE world_agent_missions RENAME TO test_mission_rows");
- db.exec(schema.replace(",'exploration','salvage'",""));
+ db.exec(schema.replace(",'exploration','salvage','distribution'",""));
  db.exec("INSERT INTO world_agent_missions SELECT * FROM test_mission_rows; DROP TABLE test_mission_rows");
  db.close();start();reopen();
  assert.deepEqual(m(),before);
@@ -79,6 +79,26 @@ check('salvage requires an emptied NPC wreck, not partial or replayed loot',()=>
  q('loot-wreck',args);assert.equal(flight().missions.current.progress,0);
  args.requestId='salvage-final-stack-01';q('loot-wreck',args);q('loot-wreck',args);
  assert.equal(flight().missions.current.progress,1);
+});
+check('sealed courier reserves capacity until destination handoff, then requires a return',()=>{
+ const travel=system=>{
+  act('undock');act('jump',{system});db.exec("UPDATE world_flight_pilots SET arrival_at=1 WHERE pilot='p'");act('arrive');act('dock');
+ };
+ travel('New Caldari');req('agent-3-1');
+ const volume=m().route.volume,destination=m().route.destination;
+ assert.equal(volume,25);
+ seed('Veldspar',150,'New Caldari');act('load',{asset:'Veldspar',quantity:150});
+ assert.throws(()=>mission('accept-mission'),/cargo space/);
+ act('unload',{asset:'Veldspar',quantity:25,hold:'cargo'});
+ mission('accept-mission');assert.equal(v().flight.holds.cargo.used,150);
+ assert.throws(()=>act('load',{asset:'Veldspar',quantity:1}));
+ assert.throws(()=>mission('deliver-mission'));assert.throws(()=>mission('claim-mission'));
+ travel(destination);db.close();start();reopen();
+ const args={requestId:'sealed-freight-delivery-01'};
+ mission('deliver-mission',args);assert.ok(mission('deliver-mission',args).replayed);
+ assert.equal(v().flight.holds.cargo.used,125);assert.equal(m().progress,1);
+ assert.throws(()=>mission('claim-mission'));travel('New Caldari');mission('claim-mission');
+ assert.equal(m(),null);
 });
 check('foreign key and integrity checks',()=>{assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');});
 console.log('TOTAL '+n);

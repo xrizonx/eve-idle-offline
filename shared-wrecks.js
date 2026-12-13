@@ -23,6 +23,7 @@ function open(db,add){
   db.prepare('UPDATE world_flight_pilots SET active_ship=?,docked=1 WHERE pilot=?').run(replacement,f.pilot);
   db.prepare('UPDATE world_npc_patrols SET ship=? WHERE pilot=?').run(replacement,f.pilot);
   for(const table of ['world_weapon_magazines','world_ship_modules','world_ship_mining_drones','world_ship_cargo','world_ship_damage'])db.prepare(`DELETE FROM ${table} WHERE ship=?`).run(f.ship);
+  db.prepare("UPDATE world_agent_missions SET status='abandoned',ended_at=? WHERE id IN (SELECT mission FROM world_courier_holds WHERE ship=?)").run(Date.now(),f.ship);
   db.prepare('DELETE FROM world_owned_ships WHERE id=?').run(f.ship);return {wreck:id,lostShip:f.ship,replacement};
  }
  function state(f){return db.prepare('SELECT * FROM world_wrecks WHERE pilot=? AND expires>? ORDER BY expires DESC LIMIT 32').all(f.pilot,Date.now()).map(r=>({...r,items:items.all(r.id)}));}

@@ -1,3 +1,6 @@
+## v0.3G-dev165
+Distribution agents offer sealed station deliveries. Cargo occupies the accepting hull through travel and restart. Deliver at the destination and return to the issuing agent for payment. Losing the carrier abandons the shipment.
+
 ## v0.3G-dev164
 Exploration agents count successful data and relic claims. Salvage agents count fully recovered NPC wrecks. Both objectives require activity in the issuing system. Existing missions migrate on open.
 

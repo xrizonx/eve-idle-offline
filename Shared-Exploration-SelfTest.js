@@ -123,6 +123,17 @@ check('gas runs cap output, compete for a shared cloud and persist with hull-spe
   const loot=op('claim-exploration','wormhole').explorationResult;
   assert.equal(loot.quantity,12);assert.equal(loot.asset,'Offline Sleeper Salvage');
   assert.equal(site('wormhole').remaining,24);assert.equal(site('gas').remaining,80);
+  const jump=system=>{act('jump',{system});now+=30000;act('arrive');assert.equal(v().flight.system,system);};
+  assert.throws(()=>act('jump',{system:'Offline C1'},'q'));
+  assert.throws(()=>act('jump',{system:'Offline C6'}));
+  jump('Offline C1');db.close();start();reopen();
+  assert.throws(()=>act('dock'));assert.equal(qty(loot.asset),12);
+  for(let i=2;i<=4;i++)jump('Offline C'+i);
+  assert.throws(()=>act('jump',{system:'Offline C5'}));
+  skill('p','Astrometrics',5);jump('Offline C5');jump('Offline C6');
+  skill('p','Astrometrics',1);
+  for(let i=5;i>=1;i--)jump('Offline C'+i);
+  jump('Tama');assert.equal(qty(loot.asset),12);
  }finally{Date.now=clock;}
 });
 check('foreign key and integrity checks',()=>{assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');});console.log('TOTAL '+n);

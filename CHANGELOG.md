@@ -1,3 +1,6 @@
+## v0.3G-dev190
+Travel from Tama through six stationless wormhole classes with Astrometrics gates and unrestricted return passages.
+
 ## v0.3G-dev189
 Compare regional volumes and weighted prices over 30, 90 or 365 UTC days against the preceding period.
 

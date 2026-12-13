@@ -15,5 +15,28 @@ pass('refining atomic debit credit and replay',()=>{const q=a('refine-quote',{as
 pass('training refining skill boosts output',()=>{for(const skill of ['Industry','Refining']){a('train-skill',{skill});ready();a('claim-skill');}assert.equal(a('refine-quote',{asset:'Veldspar',quantity:10}).outputs.Tritanium,33);});
 pass('mining bonus uses active physical fit and skills',()=>{a('upgrade-venture');const ship=v().flight.activeShip,asset='Mining Laser I';a('buy-module',{ship,asset,quantity:1,price:ITEMS[asset].price});a('fit-module',{ship,asset});assert.equal(v().yield,130);assert.equal(v().miningPlan.equipment,.25);a('undock');assert.throws(()=>a('refine-quote',{asset:'Veldspar',quantity:1}));const started=a('start-mining');assert.equal(started.plannedYield,130);assert.throws(()=>a('claim-mining'));});
 pass('locked yield persists and claim replay conserves cargo',()=>{db.close();db=new DatabaseSync(file);db.exec('PRAGMA foreign_keys=ON');e=open(db);assert.equal(v().yield,130);db.prepare('UPDATE world_economy_pilots SET cycle_ready=1 WHERE id=?').run('p');const req={requestId:'mining-bonus-replay-001'};assert.equal(a('claim-mining',req).yield,130);assert.equal(a('claim-mining',req).replayed,true);assert.equal(v().flight.holds.ore.used,130);assert.throws(()=>a('claim-mining'));});
+pass('Venture applies Astrogeology and Mining Frigate without changing active cycles',()=>{
+ db.exec("INSERT INTO world_pilot_skills VALUES('p','Mining Frigate',2),('p','Astrogeology',2)");
+ assert.equal(v().yield,157);
+ assert.equal(a('start-mining').plannedYield,157);
+ db.exec("UPDATE world_pilot_skills SET level=3 WHERE pilot='p' AND skill='Astrogeology'");
+ assert.equal(v().yield,157);
+ assert.equal(v().miningPlan.quantity,164);
+ a('cancel-mining');
+});
+pass('Procurer requires equipment and scales with Mining Barge',()=>{
+ const q=(action,opts)=>a(action,opts,'q','b');
+ db.exec("UPDATE world_owned_ships SET hull='Procurer' WHERE pilot='q'; INSERT INTO world_pilot_skills VALUES('q','Mining Barge',3),('q','Mining Barges',1)");
+ q('undock');
+ assert.equal(q('view').yield,0);
+ assert.throws(()=>q('start-mining'),/Strip Miner/);
+ q('dock');
+ const ship=q('view').flight.activeShip,asset='Strip Miner';
+ db.prepare("UPDATE world_ledger_balances SET amount=? WHERE owner='q' AND asset='ISK'").run(ITEMS[asset].price);
+ q('buy-module',{ship,asset,price:ITEMS[asset].price,quantity:1});
+ q('fit-module',{ship,asset});
+ q('undock');
+ assert.equal(q('start-mining').plannedYield,185);
+});
 pass('database integrity and foreign keys',()=>{assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

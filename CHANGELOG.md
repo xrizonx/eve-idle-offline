@@ -1,3 +1,6 @@
+## v0.3G-dev154
+Shared ore mining uses the offline Astrogeology, Venture, barge and expedition laser factors. Specialist hulls need compatible equipment or mining drones. The shared base remains 100 units per minute.
+
 ## v0.3G-dev153
 Solo and fleet jumps use each ship’s propulsion, hull and trained travel bonuses. The pilot overview shows time per jump. Existing arrivals retain their departure schedule.
 

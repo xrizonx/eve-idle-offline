@@ -1,6 +1,7 @@
 'use strict';
 // All mutations run inside the shared economy's receipt/transaction boundary.
 const {travelFactor,holdCapacity,SHIPS,MODULES,ITEMS,SKILL_DATA,validateSharedFit}=require('./game');
+const {laserFactor}=require('./mining-v03e3'),ice=require('./ice-mining');
 const MAX=1000000000000000;
 const reqMet=(levels,req)=>Object.entries(req||{}).every(([k,v])=>(levels[k]||0)>=v);
 function open(db){
@@ -32,7 +33,16 @@ function open(db){
  function holds(f){
   return holdCapacity(SHIPS[f.hull],levels(f.pilot),moduleBonus(f,'cargo'));
  }
- function miningBonus(f){const l=levels(f.pilot),mods=fitted.all(f.ship),equipment=mods.reduce((n,m)=>n+(MODULES[m.asset]?.[4]==='yield'?MODULES[m.asset][5]:0),0);return {equipment,skills:.05*(l.Mining||0)+.03*(l['Mining Upgrades']||0)+.04*(l['Deep Core Mining']||0)};}
+ function miningBonus(f){
+  const l=levels(f.pilot),h=SHIPS[f.hull],list=fitted.all(f.ship).map(m=>m.asset);
+  const equipment=list.reduce((n,k)=>n+(MODULES[k][4]==='yield'?MODULES[k][5]:0),0);
+  const skills=.05*(l.Mining||0)+.03*(l['Mining Upgrades']||0)+.04*(l['Deep Core Mining']||0);
+  const factor=ice.fitted(list)||h.iceSpecialist||h.droneMiningOnly?0:laserFactor({skills:l},h,f.hull,list);
+  const reason=factor?'':h.droneMiningOnly?'Load mining drones':
+   h.iceSpecialist?'Ore lasers unavailable on this ice hull':ice.fitted(list)?'Remove ice equipment to mine ore':
+   h.miningBonus?'Fit a Strip Miner':'Fit a compatible mining laser';
+  return {equipment,skills,factor,reason};
+ }
  function act(f,a){const id=f.pilot,action=a.action,l=levels(id);
   if(action==='train-skill'){const k=a.skill;if(typeof k!=='string'||!Object.hasOwn(SKILL_DATA,k)||!reqMet(l,SKILL_DATA[k].requires)||(l[k]||0)>=5||training.get(id))throw Error('Skill unavailable or training already pending');const target=(l[k]||0)+1,readyAt=Date.now()+seconds(k,target,l)*1000;db.prepare('INSERT INTO world_pilot_training VALUES(?,?,?,?)').run(id,k,target,readyAt);return;}
   if(action==='queue-skill'){const k=a.skill,t=training.get(id),q=queue.all(id),future=projected(id);if(!t||q.length>=10||typeof k!=='string'||!Object.hasOwn(SKILL_DATA,k)||!reqMet(future,SKILL_DATA[k].requires)||(future[k]||0)>=5)throw Error('Skill unavailable or queue full');const target=(future[k]||0)+1,tail=q.at(-1)||t,position=q.length?q.at(-1).position+1:1;db.prepare('INSERT INTO world_pilot_training_queue VALUES(?,?,?,?,?)').run(id,position,k,target,Math.max(Date.now(),tail.readyAt)+seconds(k,target,future)*1000);return;}

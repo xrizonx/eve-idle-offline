@@ -1,9 +1,9 @@
 'use strict';
 // Every mutation is called inside the shared economy's receipt transaction.
 const crypto=require('node:crypto');
-const {SYSTEMS}=require('./game');
+const {SYSTEMS,ITEMS}=require('./game');
 const LIMIT=8, TTL=3600000, READY=60000;
-const actions=['fleet-create','fleet-invite','fleet-accept','fleet-decline','fleet-revoke','fleet-leave','fleet-kick','fleet-transfer','fleet-disband','fleet-plan','fleet-ready','fleet-unready','fleet-jump','fleet-mine-plan','fleet-mine','fleet-patrol-plan','fleet-patrol','fleet-cancel'];
+const actions=['fleet-create','fleet-invite','fleet-accept','fleet-decline','fleet-revoke','fleet-leave','fleet-kick','fleet-transfer','fleet-disband','fleet-plan','fleet-ready','fleet-unready','fleet-jump','fleet-mine-plan','fleet-mine','fleet-patrol-plan','fleet-patrol','fleet-haul-plan','fleet-haul','fleet-cancel'];
 function open(db,flight,cycleMs=60000){
  db.exec(`CREATE TABLE IF NOT EXISTS world_fleets(id TEXT PRIMARY KEY,leader TEXT NOT NULL,name TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS world_fleet_members(pilot TEXT PRIMARY KEY,fleet TEXT NOT NULL REFERENCES world_fleets(id) ON DELETE CASCADE);
@@ -29,7 +29,8 @@ function open(db,flight,cycleMs=60000){
   }
   clear.run(pl.fleet);return {engaged:group.length};
  }
- const plan=db.prepare('SELECT p.*,m.duration,t.plan AS patrol FROM world_fleet_plans p LEFT JOIN world_fleet_patrol_plan t ON t.plan=p.id LEFT JOIN world_fleet_mining m ON m.plan=p.id WHERE fleet=?');
+ db.exec('CREATE TABLE IF NOT EXISTS world_fleet_haul_plan(plan TEXT PRIMARY KEY REFERENCES world_fleet_plans(id) ON DELETE CASCADE,asset TEXT NOT NULL,units INTEGER NOT NULL)');
+ const plan=db.prepare('SELECT p.*,m.duration,t.plan AS patrol,h.asset,h.units FROM world_fleet_plans p LEFT JOIN world_fleet_haul_plan h ON h.plan=p.id LEFT JOIN world_fleet_patrol_plan t ON t.plan=p.id LEFT JOIN world_fleet_mining m ON m.plan=p.id WHERE fleet=?');
  const command=db.prepare("SELECT level FROM world_pilot_skills WHERE pilot=? AND skill='Fleet Command'");
  const airborne=db.prepare('SELECT 1 FROM world_drone_flights WHERE ship=?');
  const startCycle=db.prepare('UPDATE world_economy_pilots SET cycle_ready=?,cycle_target=?,cycle_quantity=? WHERE id=?');
@@ -58,7 +59,7 @@ function open(db,flight,cycleMs=60000){
   const outgoing=g?.leader===id?db.prepare('SELECT i.pilot,i.expires,p.name FROM world_fleet_invites i JOIN pilots p ON p.id=i.pilot WHERE i.fleet=? AND i.expires>? ORDER BY i.expires LIMIT 16').all(g.id,now):[];
   return {fleet:g||null,roster,incoming,outgoing,nearby,plan:pl&&pl.expires>now?pl:null,limit:LIMIT};
  }
- function eligible(p,pl){if(!p||p.docked||p.arrival_at||p.cycle_ready||p.system!==pl.origin)throw Error('Fleet member must be undocked, idle and in the origin system');if(airborne.get(p.active_ship)||db.prepare("SELECT 1 FROM world_npc_patrols WHERE pilot=? AND status='active'").get(p.id)||db.prepare('SELECT 1 FROM world_exploration_ops WHERE pilot=?').get(p.id))throw Error('Fleet member has an active operation');}
+ function eligible(p,pl){if(!p||!!p.docked!==!!pl.units||p.arrival_at||p.cycle_ready||p.system!==pl.origin)throw Error(pl.units?'Dock together at the origin':'Fleet member must be undocked, idle and in the origin system');if(airborne.get(p.active_ship)||db.prepare("SELECT 1 FROM world_npc_patrols WHERE pilot=? AND status='active'").get(p.id)||db.prepare('SELECT 1 FROM world_exploration_ops WHERE pilot=?').get(p.id))throw Error('Fleet member has an active operation');}
  function act(p,a){const id=p.id,g=membership.get(id),now=Date.now(),action=a.action;
   if(action==='fleet-create'){if(g)throw Error('Already in a fleet');if(typeof a.name!=='string'||!/^[- A-Za-z0-9_]{3,40}$/.test(a.name)||a.name!==a.name.trim())throw Error('Fleet name: 3–40 letters, numbers, spaces, underscores or hyphens');if(db.prepare('SELECT count(*) n FROM world_fleets').get().n>=128)throw Error('Fleet limit reached');const f=crypto.randomUUID();db.prepare('INSERT INTO world_fleets VALUES(?,?,?)').run(f,id,a.name);db.prepare('INSERT INTO world_fleet_members VALUES(?,?)').run(id,f);db.prepare('DELETE FROM world_fleet_invites WHERE pilot=?').run(id);return state(id);}
   if(action==='fleet-accept'||action==='fleet-decline'){if(!invite.get(a.fleet??'',id,now))throw Error('Invitation unavailable');if(action==='fleet-accept'){if(g)throw Error('Already in a fleet');const target=db.prepare('SELECT * FROM world_fleets WHERE id=?').get(a.fleet);if(!target||!active.get(target.leader)||members.all(a.fleet).length>=LIMIT)throw Error('Fleet unavailable or full');db.prepare('INSERT INTO world_fleet_members VALUES(?,?)').run(id,a.fleet);clear.run(a.fleet);db.prepare('DELETE FROM world_fleet_invites WHERE pilot=?').run(id);}else db.prepare('DELETE FROM world_fleet_invites WHERE fleet=? AND pilot=?').run(a.fleet,id);return state(id);}
@@ -79,12 +80,21 @@ function open(db,flight,cycleMs=60000){
    if(action==='fleet-patrol-plan')db.prepare('INSERT INTO world_fleet_patrol_plan VALUES(?)').run(token);
    else db.prepare('INSERT INTO world_fleet_mining VALUES(?,?)').run(token,Math.round(cycleMs*(1-.02*level)));
   }
+  else if(action==='fleet-haul-plan'){
+   const leader=active.get(id),k=a.asset;
+   if(!leader.docked||leader.arrival_at||!SYSTEMS[leader.system].links.includes(a.system)||!SYSTEMS[a.system]?.station)throw Error('Dock and select a neighboring station');
+   if(typeof k!=='string'||!Object.hasOwn(ITEMS,k)||ITEMS[k].hull||!ITEMS[k].vol||!Number.isSafeInteger(a.quantity)||a.quantity<1||a.quantity>1000000)throw Error('Select a physical item and units per ship');
+   const token=crypto.randomUUID();clear.run(g.id);
+   db.prepare('INSERT INTO world_fleet_plans VALUES(?,?,?,?,?)').run(g.id,token,leader.system,a.system,now+READY);
+   db.prepare('INSERT INTO world_fleet_haul_plan VALUES(?,?,?)').run(token,k,a.quantity);
+  }
   else if(action==='fleet-plan'){const f=active.get(id),dest=a.system;if(f.docked||f.arrival_at||typeof dest!=='string'||!Object.hasOwn(SYSTEMS,dest)||!SYSTEMS[dest].station||!SYSTEMS[f.system].links.includes(dest))throw Error('Undock and choose a connected station system');clear.run(g.id);db.prepare('INSERT INTO world_fleet_plans VALUES(?,?,?,?,?)').run(g.id,crypto.randomUUID(),f.system,dest,now+READY);}
   else if(action==='fleet-cancel'){if(plan.get(g.id)?.id!==a.plan)throw Error('Fleet plan changed');clear.run(g.id);}
-  else if(action==='fleet-jump'||action==='fleet-mine'||action==='fleet-patrol'){
+  else if(action==='fleet-jump'||action==='fleet-mine'||action==='fleet-patrol'||action==='fleet-haul'){
    const pl=plan.get(g.id);
-   if(!!pl?.patrol!==(action==='fleet-patrol')||!!pl?.duration!==(action==='fleet-mine'))throw Error('Fleet activity changed');
+   if(!!pl?.units!==(action==='fleet-haul')||!!pl?.patrol!==(action==='fleet-patrol')||!!pl?.duration!==(action==='fleet-mine'))throw Error('Fleet activity changed');
    if(!pl||pl.id!==a.plan||pl.expires<=now)throw Error('Current unexpired fleet plan required');const group=members.all(g.id);if(group.length<2)throw Error('Fleet activity requires at least two pilots');for(const {pilot} of group){const f=active.get(pilot);eligible(f,pl);if(!db.prepare('SELECT 1 FROM world_fleet_ready WHERE plan=? AND pilot=? AND ship=?').get(pl.id,pilot,f.active_ship))throw Error('All fleet members must consent to this activity');}
+   if(pl.units){const delivery=flight.convoy(id,group,pl);clear.run(g.id);return delivery;}
    if(pl.patrol)return patrol(group,pl);
    if(pl.duration)return launch(group,pl,now);
    for(const {pilot} of group){const f=active.get(pilot);flight.act({...f,id:pilot},{action:'jump',system:pl.destination});}clear.run(g.id);return {jumped:group.length,destination:pl.destination};}

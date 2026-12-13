@@ -11,6 +11,30 @@ const f=(id,action,args={})=>act(id,'fleet-'+action,{fleet,...args}),consent=id=
 check('create replay and foreign ownership',()=>{const args={name:'Mining Wing',requestId:'create-fleet-replay'};fleet=act('p','fleet-create',args).fleet.id;assert(act('p','fleet-create',args).replayed);assert.throws(()=>act('p','fleet-create',{...args,name:'Changed'}));assert.throws(()=>act('p','fleet-create',args,'b'));assert.throws(()=>f('r','accept'));});
 check('invitation authorization and decline',()=>{f('p','invite',{target:'q'});assert.equal(v('q').fleets.incoming.length,1);assert.throws(()=>f('r','revoke',{target:'q'}));f('q','decline');assert.equal(v('q').fleets.incoming.length,0);assert.throws(()=>f('q','accept'));});
 check('invitation expiry and acceptance',()=>{f('p','invite',{target:'q'});db.exec('UPDATE world_fleet_invites SET expires=1');assert.throws(()=>f('q','accept'));f('p','invite',{target:'q'});f('q','accept');assert.equal(v('p').fleets.roster.length,2);assert.throws(()=>f('q','invite',{target:'r'}));assert.throws(()=>f('q','disband'));assert.throws(()=>f('p','leave'));});
+check('convoy binds cargo, consent and destination and survives disconnection',()=>{
+ const args={system:'Perimeter',asset:'Veldspar',quantity:40,requestId:'haul-proposal-once-01'};
+ plan=f('p','haul-plan',args).plan.id;
+ assert.throws(()=>f('p','haul-plan',{...args,quantity:5}));
+ consent('p');assert.throws(()=>f('p','haul',{plan}));consent('q');
+ assert.throws(()=>f('p','jump',{plan}));
+ db.exec("CREATE TRIGGER refuse_load BEFORE INSERT ON world_convoy_cargo WHEN NEW.owner='p' BEGIN SELECT RAISE(ABORT,'injected');END");
+ assert.throws(()=>f('p','haul',{plan}),/injected/);
+ db.exec('DROP TRIGGER refuse_load');
+ const dispatch={plan,requestId:'convoy-dispatch-01'};
+ assert.equal(f('p','haul',dispatch).total,80);assert(f('p','haul',dispatch).replayed);
+ db.close();start();reopen();
+ assert.equal(v('q').flight.holds.cargo.used,40);
+ assert.equal(v('p').inventory.find(x=>x.asset==='Veldspar').amount,20);
+ for(const id of ['p','q']){
+  db.prepare('UPDATE world_flight_pilots SET arrival_at=1 WHERE pilot=?').run(id);
+  act(id,'arrive');assert.equal(v(id).flight.holds.cargo.used,0);
+ }
+ assert.equal(v('p').inventory.find(x=>x.asset==='Veldspar').amount,80);
+ assert(!v('q').inventory.some(x=>x.asset==='Veldspar'));
+ for(const id of ['p','q']){
+  act(id,'jump',{system:'Jita'});db.prepare('UPDATE world_flight_pilots SET arrival_at=1 WHERE pilot=?').run(id);act(id,'arrive');act(id,'dock');
+ }
+});
 check('patrol consent, shared target, withdrawal of stale turns and reward replay',()=>{
  const asset='Projectile Turret';
  const equip=id=>{

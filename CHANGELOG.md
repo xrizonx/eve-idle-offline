@@ -1,3 +1,6 @@
+## v0.3G-dev175
+Propose a one-jump convoy while docked. Every pilot must consent and have room for an equal sealed share. Each arrival credits the original owner at the destination independently.
+
 ## v0.3G-dev174
 Fleet members can opt into a shared non-loss NPC patrol. The target scales with group size. Each pilot controls their own turns and active contributors earn their own bounty and mission credit on victory.
 

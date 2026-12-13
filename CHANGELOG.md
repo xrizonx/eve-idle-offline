@@ -1,3 +1,6 @@
+## v0.3G-dev193
+Assign and review individual convoy stop quantities with persistent sealed cargo and independent station deliveries.
+
 ## v0.3G-dev192
 Expand invention to 44 paths including twelve drone upgrades, fleet support modules, capacitor recharge and armor upgrades.
 

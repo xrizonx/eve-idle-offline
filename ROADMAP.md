@@ -1,4 +1,11 @@
-# EvE-Idle v0.3G-dev189 — release roadmap
+# EvE-Idle v0.3G-dev193 — release roadmap
+
+## dev190–193
+
+- **Wormhole travel** starts undocked in Tama. Fit a Core Probe Launcher I and train Astrometrics III for C1–C2, IV for C3–C4 or V for C5–C6. Each jump moves your active hull and its cargo. The six systems have no stations. Return one class at a time without a skill check. Travel is individual and the connections are fixed.
+- **Gas** varies with depth. C1–C2 yield Amber Fullerite (8 m³), C3–C4 Azure (10 m³) and C5–C6 Violet (12 m³). Bring a mining hull with an Offline Gas Harvester I. Return to a station to unload and trade. Existing low-security clouds retain their original gas.
+- **Invention** now has 44 paths. The 18 additions cover twelve drone variants, remote shield and armor support, capacitor transmission and recharge, multispectrum coating and energized membrane. Check the recipe for required sciences before committing a copy.
+- **Convoys** accept one item with different quantities per carrier at each of up to five stops. Check each delivery and the total before consenting. Dispatch reserves all cargo. Older plans keep equal quantities. Each carrier credits the leader at each stop independently.
 
 ## dev186–189
 
@@ -44,11 +51,11 @@ The Station circuit links all five agent specializations. The shared game suppor
 
 | Area | Remaining parity work |
 | --- | --- |
-| Resources | Wormhole travel and additional gas varieties |
-| Industry | Broader invention coverage |
+| Resources | Dynamic wormhole connections and gas processing |
+| Industry | Further invention paths and production planning |
 | Missions | Additional mission variants, multi-stop agent courier missions, time bonuses and decline penalties |
 | Economy | Receipt retention and historical exports |
-| Fleets | Variable cargo allocations by stop |
+| Fleets | Mixed-item convoys and fleet wormhole travel |
 | Qualification | Multi-worker concurrency, physical mobile devices and endurance testing |
 
 Shared and isolated inventories remain separate. Preserve existing saves. Older release entries below describe their original versions.

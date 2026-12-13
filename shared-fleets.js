@@ -34,7 +34,14 @@ function open(db,flight,cycleMs=60000){
  db.exec(`CREATE TABLE IF NOT EXISTS world_convoy_stops(
   plan TEXT NOT NULL REFERENCES world_fleet_plans(id) ON DELETE CASCADE,
   position INTEGER NOT NULL,system TEXT NOT NULL,PRIMARY KEY(plan,position))`);
- const stops=db.prepare('SELECT system FROM world_convoy_stops WHERE plan=? ORDER BY position');
+ if(!db.prepare('PRAGMA table_info(world_convoy_stops)').all().some(c=>c.name==='units'))
+  db.exec('ALTER TABLE world_convoy_stops ADD COLUMN units INTEGER CHECK(units BETWEEN 1 AND 1000000)');
+ function manifest(pl){
+  const tail=stops.all(pl.id);
+  pl.route=[pl.destination,...tail.map(s=>s.system)];
+  pl.quantities=[pl.units,...tail.map(s=>s.units??pl.units)];
+ }
+ const stops=db.prepare('SELECT system,units FROM world_convoy_stops WHERE plan=? ORDER BY position');
  const graph=Object.fromEntries(Object.entries(SYSTEMS).filter(([,x])=>x.station)
   .map(([name,x])=>[name,x.links.filter(k=>SYSTEMS[k]?.station)]));
  const plan=db.prepare('SELECT p.*,m.duration,t.plan AS patrol,r.plan AS risk,h.asset,h.units FROM world_fleet_plans p LEFT JOIN world_fleet_haul_plan h ON h.plan=p.id LEFT JOIN world_fleet_patrol_plan t ON t.plan=p.id LEFT JOIN world_risk_plans r ON r.plan=p.id LEFT JOIN world_fleet_mining m ON m.plan=p.id WHERE fleet=?');
@@ -64,7 +71,7 @@ function open(db,flight,cycleMs=60000){
   const roster=g?members.all(g.id).map(({pilot})=>{const a=active.get(pilot);return {pilot,name:a?.name||'Unavailable pilot',active:!!a,system:a?.system||null,docked:!!a?.docked,ready:!!(a&&pl&&pl.expires>now&&db.prepare('SELECT 1 FROM world_fleet_ready WHERE plan=? AND pilot=? AND ship=?').get(pl.id,pilot,a.active_ship))};}):[];
   const nearby=g?.leader===id?db.prepare(`SELECT p.id,p.name FROM pilots p JOIN accounts a ON a.id=p.account_id JOIN world_flight_pilots f ON f.pilot=p.id LEFT JOIN world_fleet_members m ON m.pilot=p.id WHERE a.suspended=0 AND f.system=? AND m.pilot IS NULL AND p.id<>? ORDER BY p.name,p.id LIMIT 32`).all(p.system,id):[];
   const outgoing=g?.leader===id?db.prepare('SELECT i.pilot,i.expires,p.name FROM world_fleet_invites i JOIN pilots p ON p.id=i.pilot WHERE i.fleet=? AND i.expires>? ORDER BY i.expires LIMIT 16').all(g.id,now):[];
-  if(pl?.units)pl.route=[pl.destination,...stops.all(pl.id).map(s=>s.system)];
+  if(pl?.units)manifest(pl);
   return {graph:g?.leader===id&&p.docked?graph:undefined,fleet:g||null,roster,incoming,outgoing,nearby,plan:pl&&pl.expires>now?pl:null,limit:LIMIT};
  }
  function eligible(p,pl){if(!p||!!p.docked!==!!pl.units||p.arrival_at||p.cycle_ready||p.system!==pl.origin)throw Error(pl.units?'Dock together at the origin':'Fleet member must be undocked, idle and in the origin system');if(airborne.get(p.active_ship)||db.prepare('SELECT 1 FROM world_gas_runs WHERE pilot=?').get(p.id)||db.prepare("SELECT 1 FROM world_npc_patrols WHERE pilot=? AND status='active'").get(p.id)||db.prepare('SELECT 1 FROM world_exploration_ops WHERE pilot=?').get(p.id))throw Error('Fleet member has an active operation');}
@@ -100,6 +107,9 @@ function open(db,flight,cycleMs=60000){
    const route=a.stops??[];
    if(!Array.isArray(route)||route.length>4||new Set([leader.system,a.system,...route]).size!==route.length+2)
     throw Error('Choose up to five distinct destinations');
+   const quantities=a.quantities===undefined?Array(route.length+1).fill(a.quantity):a.quantities;
+   if(!Array.isArray(quantities)||quantities.length!==route.length+1||quantities[0]!==a.quantity||
+      quantities.some(n=>!Number.isSafeInteger(n)||n<1||n>1000000))throw Error('Enter 1–1000000 units per carrier at every stop');
    let previous=a.system;
    for(const stop of route){
     if(!graph[previous]?.includes(stop))throw Error('Every convoy stop needs a direct connection');
@@ -109,7 +119,7 @@ function open(db,flight,cycleMs=60000){
 
    db.prepare('INSERT INTO world_fleet_plans VALUES(?,?,?,?,?)').run(g.id,token,leader.system,a.system,now+READY);
    db.prepare('INSERT INTO world_fleet_haul_plan VALUES(?,?,?)').run(token,k,a.quantity);
-   route.forEach((system,i)=>db.prepare('INSERT INTO world_convoy_stops VALUES(?,?,?)').run(token,i+1,system));
+   route.forEach((system,i)=>db.prepare('INSERT INTO world_convoy_stops(plan,position,system,units) VALUES(?,?,?,?)').run(token,i+1,system,quantities[i+1]));
   }
   else if(action==='fleet-plan'){const f=active.get(id),dest=a.system;if(f.docked||f.arrival_at||typeof dest!=='string'||!Object.hasOwn(SYSTEMS,dest)||!SYSTEMS[dest].station||!SYSTEMS[f.system].links.includes(dest))throw Error('Undock and choose a connected station system');clear.run(g.id);db.prepare('INSERT INTO world_fleet_plans VALUES(?,?,?,?,?)').run(g.id,crypto.randomUUID(),f.system,dest,now+READY);}
   else if(action==='fleet-cancel'){if(plan.get(g.id)?.id!==a.plan)throw Error('Fleet plan changed');clear.run(g.id);}
@@ -117,7 +127,7 @@ function open(db,flight,cycleMs=60000){
    const pl=plan.get(g.id);
    if(!!pl?.units!==(action==='fleet-haul')||!!pl?.risk!==(action==='fleet-risk-patrol')||!!pl?.patrol!==['fleet-patrol','fleet-risk-patrol'].includes(action)||!!pl?.duration!==(action==='fleet-mine'))throw Error('Fleet activity changed');
    if(!pl||pl.id!==a.plan||pl.expires<=now)throw Error('Current unexpired fleet plan required');const group=members.all(g.id);if(group.length<2)throw Error('Fleet activity requires at least two pilots');for(const {pilot} of group){const f=active.get(pilot);eligible(f,pl);if(!db.prepare('SELECT 1 FROM world_fleet_ready WHERE plan=? AND pilot=? AND ship=?').get(pl.id,pilot,f.active_ship))throw Error('All fleet members must consent to this activity');}
-   if(pl.units){pl.route=[pl.destination,...stops.all(pl.id).map(s=>s.system)];const delivery=flight.convoy(id,group,pl);clear.run(g.id);return delivery;}
+   if(pl.units){manifest(pl);const delivery=flight.convoy(id,group,pl);clear.run(g.id);return delivery;}
    if(pl.patrol)return patrol(group,pl);
    if(pl.duration)return launch(group,pl,now);
    for(const {pilot} of group){const f=active.get(pilot);flight.act({...f,id:pilot},{action:'jump',system:pl.destination});}clear.run(g.id);return {jumped:group.length,destination:pl.destination};}

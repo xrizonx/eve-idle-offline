@@ -71,7 +71,7 @@ function open(db){
   return c?BigInt(c.amount)*BigInt(volume(c.asset)):0n;
  }
  function convoy(owner,group,plan){
-  const load=plan.units*plan.route.length,total=group.length*load;
+  const load=plan.quantities.reduce((sum,n)=>sum+n,0),total=group.length*load;
   const stock=balances.get(owner,plan.asset,plan.origin)?.amount||0;
   if(stock<total)throw Error('Leader station stock insufficient');
   put.run(owner,plan.asset,plan.origin,stock-total);
@@ -80,7 +80,7 @@ function open(db){
    if(!f.docked||f.system!==plan.origin||f.arrival_at)throw Error('Dock together before dispatch');
    if(used(f,'cargo')+BigInt(load)*BigInt(volume(plan.asset))>BigInt(limits(f).cargo))throw Error('A carrier lacks cargo space');
    db.prepare('INSERT INTO world_convoy_cargo VALUES(?,?,?,?,?)').run(f.ship,owner,plan.asset,load,plan.destination);
-   plan.route.forEach((dest,i)=>db.prepare('INSERT INTO world_convoy_legs VALUES(?,?,?,?)').run(f.ship,i,dest,plan.units));
+   plan.route.forEach((dest,i)=>db.prepare('INSERT INTO world_convoy_legs VALUES(?,?,?,?)').run(f.ship,i,dest,plan.quantities[i]));
    db.prepare('UPDATE world_flight_pilots SET docked=0,destination=?,arrival_at=? WHERE pilot=?').run(plan.destination,Date.now()+travelMs(f),pilot);
   }
   return {total,asset:plan.asset,destination:plan.destination};

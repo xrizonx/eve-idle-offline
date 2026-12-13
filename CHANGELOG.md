@@ -1,3 +1,6 @@
+## v0.3G-dev163
+Redeem local corporation LP for equipment, packaged ships and blueprint originals at docked stations. Shared NPC vendors now carry Scrap for loyalty offers.
+
 ## v0.3G-dev162
 Trade opens an on-demand NPC board for 139 supplies. Search bids and asks or filter to owned stock. Trade and Broker Relations reduce NPC margins while station quotas remain shared.
 

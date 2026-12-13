@@ -75,7 +75,7 @@ function open(db){
   if(combat.active(f)&&!['fire-patrol','retreat-patrol','load-ammo'].includes(action))combat.guard(f);
   if(['hack-exploration','start-exploration','claim-exploration','cancel-exploration'].includes(action))return {explorationResult:exploration.act(f,a)};
   exploration.guard(f);
-  if(['request-mission','accept-mission','decline-mission','abandon-mission','claim-mission','expire-mission'].includes(action))return {missionResult:missions.act(f,a)};
+  if(['redeem-loyalty','request-mission','accept-mission','decline-mission','abandon-mission','claim-mission','expire-mission'].includes(action))return {missionResult:missions.act(f,a)};
   if(['start-patrol','start-risk-patrol','fire-patrol','retreat-patrol','repair-ship'].includes(action)){const result=combat.act(f,a);return {...state(p.id,false),combatResult:result};}
   if(action==='loot-wreck'){const result=wrecks.loot(f,a);return {...state(p.id,false),loot:result};}
   if(action==='undock'){if(!f.docked)throw Error('Already undocked');db.prepare('UPDATE world_flight_pilots SET docked=0 WHERE pilot=?').run(p.id);}

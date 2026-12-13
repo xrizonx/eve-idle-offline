@@ -70,7 +70,21 @@ const missions=el('details');missions.open=!!f.missions.current;missions.append(
   const path=el('button','Train Connections');path.type='button';
   path.onclick=()=>state.querySelector('.skill-library').showPlan('Connections',{Connections:(f.skills.levels.Connections||0)+1});
   missions.append(path);
- }}for(const x of f.missions.lp)missions.append(el('p',x.corporation+' · '+x.amount+' LP'));for(const x of f.missions.standings)missions.append(el('p',x.agent+' · '+x.completed+' completed · Standing '+(x.standing_bp/100).toFixed(2)));for(const x of f.missions.history.slice(0,5))missions.append(el('p',x.kind+' · '+x.status));missions.classList.add('pilot-missions');state.append(missions);
+ }}for(const x of f.missions.lp)missions.append(el('p',x.corporation+' · '+x.amount+' LP'));if(f.missions.store.length){
+ const shop=el('details');shop.append(el('summary','Loyalty store · '+f.missions.store[0].corporation));
+ for(const o of f.missions.store){
+  const row=el('div'),name=o.kind==='blueprint'?o.asset+' original':o.qty+' × '+o.asset;
+  const cost=o.lp+' LP + '+o.price.toLocaleString()+' ISK'+(o.requiredScrap?' + '+o.requiredScrap+' Scrap':'');
+  row.className='lobby-archive-row';row.append(el('span',name+' · '+cost));
+  const redeem=el('button',o.reason||'Redeem…');redeem.type='button';redeem.disabled=!!o.reason;
+  redeem.onclick=()=>{if(confirm('Redeem '+name+' for '+cost+' at '+f.system+'?'))run(async()=>{
+   await economyAction('redeem-loyalty',{offer:o.id,price:o.price});await refreshEconomy();
+  });};
+  row.append(redeem);shop.append(row);
+ }
+ missions.append(shop);
+}
+for(const x of f.missions.standings)missions.append(el('p',x.agent+' · '+x.completed+' completed · Standing '+(x.standing_bp/100).toFixed(2)));for(const x of f.missions.history.slice(0,5))missions.append(el('p',x.kind+' · '+x.status));missions.classList.add('pilot-missions');state.append(missions);
 
 const drones=el('details');drones.className='pilot-drones';drones.open=economyDronesOpen;drones.ontoggle=()=>{economyDronesOpen=drones.open;};drones.append(el('summary','Mining drone bay · '+f.drones.count+' assigned'),el('p',f.drones.volume+' / '+f.drones.bay+' m³ · '+f.drones.bandwidth+' / '+f.drones.bandwidthLimit+' Mbit/s · '+f.drones.yield+' extra units per mining cycle. Active drones mine with the next cycle. Recalled drones stay aboard.'));
 for(const d of f.drones.wing){const r=el('div');r.className='lobby-archive-row';r.append(el('span',d.asset+' · '+(d.amount-d.standby)+' active · '+d.standby+' recalled'));

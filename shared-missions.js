@@ -2,7 +2,8 @@
 // Standing-gated security and procurement agents. Caller owns the flight transaction.
 const {randomUUID}=require('node:crypto');
 const {AGENTS,BASE,DEFAULTS,eligibility}=require('./agents');
-const {SYSTEMS}=require('./game');
+const {SYSTEMS,ITEMS,SHIPS}=require('./game');
+const offers=Object.values(require('./lp-store').offers);
 const factions=require('./npc-factions');
 const TTL=24*3600000, COOLDOWN=60000, MAX=1000000000000000;
 const catalog=Object.values(AGENTS).filter(a=>SYSTEMS[a.system]?.station&&((a.specialization==='security'&&factions.patrolFaction[a.system])||(a.specialization==='mining'&&SYSTEMS[a.system].ore))).map(a=>({...a,target:BASE[a.specialization][0]*a.level,reward:BASE[a.specialization][1]*a.level,asset:a.specialization==='mining'?SYSTEMS[a.system].ore:null,lp:25*a.level}));
@@ -18,7 +19,7 @@ function open(db,treasury,fitting){
   PRIMARY KEY(pilot,agent),FOREIGN KEY(pilot,agent) REFERENCES world_agent_progress(pilot,agent))`);
  const progress=db.prepare(`SELECT p.agent,p.completed,COALESCE(s.bonus,0) bonus
   FROM world_agent_progress p LEFT JOIN world_agent_social s USING(pilot,agent) WHERE p.pilot=?`);
- function directory(f){
+ function reputation(f){
   const skills=fitting.levels(f.pilot),standings={agent:{},corporation:{},faction:{}};
   for(const row of progress.all(f.pilot)){
    const agent=AGENTS[row.agent];
@@ -29,6 +30,10 @@ function open(db,treasury,fitting){
     values[key]=Math.min(10,Math.round((values[key]||0)*4000+points*4/scale)/4000);
    }
   }
+  return {skills,standings};
+ }
+ function directory(f,rep=reputation(f)){
+  const {skills,standings}=rep;
   return catalog.filter(a=>a.system===f.system).map(a=>{
    const access=eligibility({skills,settings:DEFAULTS,agentState:{standings}},a);
    const reward=Math.round(a.reward*(1+.05*(skills['Contract Negotiation']||0)));
@@ -41,9 +46,41 @@ function open(db,treasury,fitting){
  const status=db.prepare('UPDATE world_agent_missions SET status=?,ended_at=? WHERE id=?');
  const money=(owner,amount)=>{const n=(balance.get(owner,'ISK','global')?.amount||0)+amount;if(!Number.isSafeInteger(n)||n>MAX)throw Error('Wallet limit reached');put.run(owner,'ISK','global',n);};
  function local(f,system){if(!f.docked||f.arrival_at||f.system!==system)throw Error('Dock at the issuing agent station');}
- function state(f){const now=Date.now(),r=current.get(f.pilot);return {agents:directory(f),current:r?{...r,expired:r.expires<=now,available:r.asset?balance.get(f.pilot,r.asset,r.system)?.amount||0:0}:null,history:db.prepare("SELECT id,agent,kind,status,reward,ended_at FROM world_agent_missions WHERE pilot=? AND status NOT IN ('offered','active') ORDER BY ended_at DESC,rowid DESC LIMIT 20").all(f.pilot),standings:db.prepare('SELECT agent,completed,standing_bp FROM world_agent_progress WHERE pilot=?').all(f.pilot),lp:db.prepare('SELECT corporation,amount FROM world_agent_lp WHERE pilot=?').all(f.pilot)};}
+ function store(f,rep){
+  if(!f.docked||f.arrival_at)return [];
+  const corporations=new Set(catalog.filter(a=>a.system===f.system).map(a=>a.corporation));
+  const points=new Map(db.prepare('SELECT corporation,amount FROM world_agent_lp WHERE pilot=?').all(f.pilot).map(r=>[r.corporation,r.amount]));
+  const isk=balance.get(f.pilot,'ISK','global')?.amount||0,scrap=balance.get(f.pilot,'Scrap',f.system)?.amount||0;
+  const originals=new Set(db.prepare('SELECT asset FROM world_industry_blueprints WHERE pilot=? AND station=?').all(f.pilot,f.system).map(x=>x.asset));
+  return offers.filter(o=>corporations.has(o.corporation)).map(o=>{
+   const hull=o.kind==='hull',bp=o.kind==='blueprint',asset=hull?'Packaged '+o.item:o.item;
+   const base=hull?SHIPS[o.item].price:ITEMS[o.item].price;
+   const price=Math.ceil(base*o.qty*(bp?1.5:hull?.8:.65));
+   const standing=require('./agents').effective(rep,rep.standings.corporation[o.corporation]||0);
+   const reason=standing<o.standing?'Needs corporation standing '+o.standing:
+    (points.get(o.corporation)||0)<o.lp?'Insufficient LP':isk<price?'Insufficient ISK':scrap<o.requiredScrap?'Insufficient Scrap':
+    bp&&originals.has(asset)?'Original already owned here':
+    hull&&!fitting.reqMet(rep.skills,SHIPS[o.item].requires)?'Missing hull skills':'';
+   return {...o,asset,price,reason};
+  });
+ }
+ function redeem(f,a){
+  const o=store(f,reputation(f)).find(x=>x.id===a.offer);
+  if(!o||a.price!==o.price||o.reason)throw Error(o?.reason||'Invalid station or loyalty offer');
+  db.prepare('UPDATE world_agent_lp SET amount=amount-? WHERE pilot=? AND corporation=?').run(o.lp,f.pilot,o.corporation);
+  money(f.pilot,-o.price);
+  if(o.requiredScrap)put.run(f.pilot,'Scrap',f.system,balance.get(f.pilot,'Scrap',f.system).amount-o.requiredScrap);
+  if(o.kind==='blueprint')db.prepare('INSERT INTO world_industry_blueprints VALUES(?,?,?)').run(f.pilot,f.system,o.asset);
+  else{
+   const n=(balance.get(f.pilot,o.asset,f.system)?.amount||0)+o.qty;
+   if(n>MAX)throw Error('Station inventory limit');
+   put.run(f.pilot,o.asset,f.system,n);
+  }
+  return {asset:o.asset,kind:o.kind,quantity:o.qty};
+ }
+ function state(f){const now=Date.now(),r=current.get(f.pilot),rep=reputation(f);return {store:store(f,rep),agents:directory(f,rep),current:r?{...r,expired:r.expires<=now,available:r.asset?balance.get(f.pilot,r.asset,r.system)?.amount||0:0}:null,history:db.prepare("SELECT id,agent,kind,status,reward,ended_at FROM world_agent_missions WHERE pilot=? AND status NOT IN ('offered','active') ORDER BY ended_at DESC,rowid DESC LIMIT 20").all(f.pilot),standings:db.prepare('SELECT agent,completed,standing_bp FROM world_agent_progress WHERE pilot=?').all(f.pilot),lp:db.prepare('SELECT corporation,amount FROM world_agent_lp WHERE pilot=?').all(f.pilot)};}
  function victory(f){const r=current.get(f.pilot);if(r?.status==='active'&&r.kind==='security'&&r.system===f.system&&r.expires>Date.now()&&r.progress<r.target)db.prepare('UPDATE world_agent_missions SET progress=progress+1 WHERE id=?').run(r.id);}
- function act(f,a){const now=Date.now();let r=current.get(f.pilot);if(a.action==='request-mission'){
+ function act(f,a){if(a.action==='redeem-loyalty')return redeem(f,a);const now=Date.now();let r=current.get(f.pilot);if(a.action==='request-mission'){
   const agent=directory(f).find(x=>x.id===a.agent);if(!agent)throw Error('Unsupported agent');if(!agent.eligible)throw Error('Insufficient standing');local(f,agent.system);
   if(r&&r.expires<=now){status.run('expired',now,r.id);r=null;}if(r)throw Error('Resolve current mission first');
   const last=db.prepare('SELECT MAX(ended_at) t FROM world_agent_missions WHERE pilot=? AND agent=?').get(f.pilot,agent.id).t||0;if(last+COOLDOWN>now)throw Error('Agent cooldown active');

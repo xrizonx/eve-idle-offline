@@ -38,6 +38,25 @@ check('corporation standing, Connections and immutable negotiated offers',()=>{
  assert.equal(v().flight.missions.standings.find(x=>x.agent==='agent-1-2').standing_bp,12);
  assert.equal(db.prepare("SELECT bonus FROM world_agent_social WHERE pilot='p'").get().bonus,15);
 });
+check('LP hull redemption debits station scrap, wallet and points atomically',()=>{
+ const offer='lp-1-7',q=()=>v().flight.missions.store.find(o=>o.id===offer);
+ const r={offer,price:q().price,requestId:'loyalty-redemption-test'};
+ assert.throws(()=>act('redeem-loyalty',r));
+ db.exec("UPDATE world_agent_lp SET amount=175 WHERE pilot='p' AND corporation='Caldari Navy'");
+ seed('Scrap',5);
+ const before=v().wallet;
+ assert.equal(q().reason,'');
+ assert.throws(()=>act('redeem-loyalty',{...r,price:1}));
+ assert.throws(()=>act('redeem-loyalty',{...r,offer:'lp-2-1'}));
+ db.exec("CREATE TRIGGER fail_loyalty BEFORE INSERT ON world_ledger_balances WHEN NEW.asset='Packaged Frigate' BEGIN SELECT RAISE(ABORT,'injected');END");
+ assert.throws(()=>act('redeem-loyalty',r),/injected/);
+ assert.equal(stock('Scrap'),5);assert.equal(v().wallet,before);assert.equal(q().reason,'');
+ db.exec('DROP TRIGGER fail_loyalty');
+ act('redeem-loyalty',r);reopen();assert(act('redeem-loyalty',r).replayed);
+ assert.equal(stock('Packaged Frigate'),1);assert.equal(stock('Scrap'),0);assert.equal(v().wallet,before-r.price);
+ assert.equal(v().flight.missions.lp.find(x=>x.corporation==='Caldari Navy').amount,0);
+ assert.throws(()=>act('redeem-loyalty',{...r,offer:'lp-1-1'}));
+});
 check('foreign key and integrity checks',()=>{assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');});
 console.log('TOTAL '+n);
 }finally{db?.close();fs.rmSync(dir,{recursive:true,force:true});}

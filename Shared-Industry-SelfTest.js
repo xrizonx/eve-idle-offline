@@ -27,6 +27,31 @@ pass('manufacturing hull yields package, not owned ship',()=>{buy(pack);const q=
 pass('packaged hull trades through normal escrow',()=>{act('place',{side:'sell',item:pack,quantity:1,price:30000});assert.equal(stock(pack),0);const r=act('place',{side:'buy',item:pack,quantity:1,price:31000},'q');assert.equal(r.status,'filled');assert.equal(stock(pack,'q'),1);assert.equal(view('q').flight.ships.length,1);assert.equal(view('q').wallet,70000);});
 pass('assembly consumes one package atomically and is replay safe',()=>{const r={asset:pack,requestId:'assemble-hull-replay-1'};act('assemble-ship',r,'q');assert(act('assemble-ship',r,'q').replayed);assert.equal(stock(pack,'q'),0);assert.equal(view('q').flight.ships.length,2);assert(view('q').flight.ships.some(x=>x.hull==='Venture'&&!x.active));assert.throws(()=>act('assemble-ship',{asset:pack},'q'));assert.throws(()=>act('assemble-ship',{asset:'Venture'},'q'));});
 pass('assembly enforces skills and docked state without consuming package',()=>{fund('Packaged Battleship',1,'q');assert.throws(()=>act('assemble-ship',{asset:'Packaged Battleship'},'q'));assert.equal(stock('Packaged Battleship','q'),1);fund(pack,1,'q');act('undock',{},'q');assert.throws(()=>act('assemble-ship',{asset:pack},'q'));assert.equal(stock(pack,'q'),1);act('dock',{},'q');});
+pass('skill slots, atomic batch delivery and replay',()=>{
+ const pilot='q',slots=()=>view(pilot).flight.industry.limit;
+ assert.equal(slots(),1);
+ fund('ISK',100000000,pilot);
+ const keys=view(pilot).flight.industry.offers.filter(o=>!o.owned).slice(0,2).map(o=>o.asset);
+ for(const key of keys)buy(key,pilot);
+ const first=installResearch(keys[0],'me',pilot);
+ assert.equal(act('research-quote',{asset:keys[1],kind:'te'},pilot).available,false);
+ db.exec("INSERT INTO world_pilot_skills VALUES('q','Mass Production',1)");
+ assert.equal(slots(),2);
+ const second=installResearch(keys[1],'te',pilot);
+ ready(first);
+ const batch={jobs:[first,second],requestId:'industry-ready-batch-01'};
+ assert.throws(()=>act('deliver-ready-jobs',batch,pilot));
+ assert.equal(offer(keys[0],pilot).me,0);
+ assert.equal(view(pilot).flight.industry.jobs.length,2);
+ ready(second);
+ assert.throws(()=>act('deliver-ready-jobs',batch,'p'));
+ assert.equal(act('deliver-ready-jobs',batch,pilot).industryResult.delivered.length,2);
+ assert.ok(act('deliver-ready-jobs',batch,pilot).replayed);
+ assert.throws(()=>act('deliver-ready-jobs',{...batch,jobs:[first]},pilot));
+ assert.equal(offer(keys[0],pilot).me,1);assert.equal(offer(keys[1],pilot).te,1);
+ db.exec("INSERT INTO world_pilot_skills VALUES('q','Production Management',4),('q','Advanced Mass Production',3)");
+ assert.equal(slots(),7);
+});
 pass('reopen preserves researched originals, manufactured hull and integrity',()=>{reopen();assert.equal(offer(asset).me,5);assert.equal(offer(asset).te,1);assert.equal(view('q').flight.ships.length,2);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});
 console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

@@ -1,3 +1,6 @@
+## v0.3G-dev160
+Industry starts with one job slot and scales to thirteen through the offline production skills. Existing jobs stay deliverable. Collect multiple local completed jobs in one transaction.
+
 ## v0.3G-dev159
 New data and relic scans use the offline 20-node hacking grid. Clear the core to claim a shared cache. Hacking and Archaeology improve coherence. Pending pre-upgrade scans remain claimable.
 

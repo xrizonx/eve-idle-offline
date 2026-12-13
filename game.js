@@ -627,3 +627,6 @@ module.exports={supplyHaulOptions,supplyForecast:s=>PA.supplyForecast(s,{terms:m
 module.exports.INDUSTRY={facilities:IE.facilities,compressed:IE.allCompressed,iceTypes:[Ice.ICE,Ice.WHITE],inventionSource:IE.source,inventionProduct:IE.product,inventionChains:{[IE.source]:{product:IE.product},...I1.chains},inventionProducts:[IE.product,...Object.keys(I1.byProduct)]};
 module.exports.PLANETARY={planets:PI.planets,facilities:PI.facilities,recipes:PI.recipes,items:PI.items};
 module.exports.MARKET_DIRECTORY=require('./market-directory').build(module.exports);
+
+// Reuse the canonical fitting rules for normalized shared-world ships.
+module.exports.validateSharedFit=function(hullName,list,levels){if(!Object.hasOwn(SHIPS,hullName)||!Array.isArray(list)||list.some(k=>!Object.hasOwn(MODULES,k)))throw Error("Invalid shared fitting");const skills=Object.fromEntries(Object.keys(SKILL_DATA).map(k=>[k,levels[k]||0]));checkFit({ship:hullName,skills},list);return fitUsage(list);};

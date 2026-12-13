@@ -1,0 +1,88 @@
+'use strict';
+// Caller owns the transaction for every mutation. Ship and cargo custody are per hull.
+const crypto=require('node:crypto');
+const {SHIPS,SYSTEMS,ITEMS,MARKET_DIRECTORY,REFINE}=require('./game');
+const STARTER='Corvette', MINER='Venture', TRAVEL_MS=10000, MAX_SHIPS=16, MAX_AMOUNT=1000000000000000;
+const milli=v=>{const n=Math.round(v*1000);if(!Number.isSafeInteger(n)||n<1)throw Error('Invalid volume');return n;};
+function open(db){
+ // Retire the dev133 single-hull representation atomically, including existing experimental databases.
+ db.exec('BEGIN IMMEDIATE');try{
+ db.exec(`CREATE TABLE IF NOT EXISTS world_flight_pilots(pilot TEXT PRIMARY KEY REFERENCES world_ledger_accounts(id),system TEXT NOT NULL,docked INTEGER NOT NULL CHECK(docked IN(0,1)),active_ship TEXT REFERENCES world_owned_ships(id),destination TEXT,arrival_at INTEGER NOT NULL DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS world_owned_ships(id TEXT PRIMARY KEY,pilot TEXT NOT NULL REFERENCES world_flight_pilots(pilot),hull TEXT NOT NULL,system TEXT NOT NULL);
+ CREATE INDEX IF NOT EXISTS world_owned_ships_pilot ON world_owned_ships(pilot);
+ CREATE TABLE IF NOT EXISTS world_ship_cargo(ship TEXT NOT NULL REFERENCES world_owned_ships(id),hold TEXT NOT NULL CHECK(hold IN('cargo','ore')),asset TEXT NOT NULL,amount INTEGER NOT NULL CHECK(amount BETWEEN 0 AND 1000000000000000),PRIMARY KEY(ship,hold,asset));
+ CREATE TABLE IF NOT EXISTS world_flight_receipts(id TEXT PRIMARY KEY,pilot TEXT NOT NULL,request TEXT NOT NULL,result TEXT NOT NULL);`);
+ const cols=db.prepare('PRAGMA table_info(world_flight_pilots)').all().map(c=>c.name);
+ if(cols.includes('hull')){
+  db.exec('ALTER TABLE world_flight_pilots ADD COLUMN active_ship TEXT REFERENCES world_owned_ships(id); ALTER TABLE world_flight_pilots ADD COLUMN destination TEXT; ALTER TABLE world_flight_pilots ADD COLUMN arrival_at INTEGER NOT NULL DEFAULT 0;');
+  for(const f of db.prepare('SELECT pilot,system,hull FROM world_flight_pilots').all()){
+   const id=crypto.randomUUID();db.prepare('INSERT INTO world_owned_ships VALUES(?,?,?,?)').run(id,f.pilot,f.hull,f.system);
+   db.prepare('INSERT INTO world_ship_cargo SELECT ?,hold,asset,amount FROM world_flight_cargo WHERE pilot=?').run(id,f.pilot);
+   db.prepare('UPDATE world_flight_pilots SET active_ship=? WHERE pilot=?').run(id,f.pilot);
+  }
+  db.exec('DROP TABLE world_flight_cargo; ALTER TABLE world_flight_pilots DROP COLUMN hull;');
+ }
+ db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
+ const row=db.prepare('SELECT f.*,s.id AS ship,s.hull FROM world_flight_pilots f JOIN world_owned_ships s ON s.id=f.active_ship AND s.pilot=f.pilot WHERE f.pilot=?');
+ const balances=db.prepare('SELECT amount FROM world_ledger_balances WHERE owner=? AND asset=? AND location=?');
+ const put=db.prepare('INSERT INTO world_ledger_balances VALUES(?,?,?,?) ON CONFLICT(owner,asset,location) DO UPDATE SET amount=excluded.amount');
+ const cargo=db.prepare('SELECT hold,asset,amount FROM world_ship_cargo WHERE ship=? AND amount>0 ORDER BY hold,asset');
+ const putCargo=db.prepare('INSERT INTO world_ship_cargo VALUES(?,?,?,?) ON CONFLICT(ship,hold,asset) DO UPDATE SET amount=excluded.amount');
+ const countCargo=db.prepare('SELECT amount FROM world_ship_cargo WHERE ship=? AND hold=? AND asset=?');
+ const ships=db.prepare('SELECT id,hull,system FROM world_owned_ships WHERE pilot=? ORDER BY rowid');
+ const fitting=require('./shared-fitting').open(db), weapons=require('./shared-weapons').open(db);
+ const missions=require('./shared-missions').open(db,require('./shared-treasury').open(db));
+ const wrecks=require('./shared-wrecks').open(db,add);
+ const combat=require('./shared-combat').open(db,weapons,missions.victory,wrecks);
+ const resources=require('./shared-resources').open(db,fitting), industry=require('./shared-industry').open(db,fitting);
+ const exploration=require('./shared-exploration').open(db,fitting,add);
+ function offers(id){const l=fitting.levels(id);return Object.entries(SHIPS).filter(([h,s])=>h!==STARTER&&Number.isSafeInteger(s.price)&&s.price>0&&s.cargo>0&&fitting.reqMet(l,s.requires)).map(([h,s])=>({hull:h,price:s.price,cargo:s.cargo,oreHold:s.oreHold||0}));}
+ function newShip(pilot,hull,system){const id=crypto.randomUUID();db.prepare('INSERT INTO world_owned_ships VALUES(?,?,?,?)').run(id,pilot,hull,system);return id;}
+ function init(id,system){const existing=db.prepare('SELECT active_ship FROM world_flight_pilots WHERE pilot=?').get(id);if(existing){if(!existing.active_ship)throw Error('Missing active ship');return;}db.prepare('INSERT INTO world_flight_pilots(pilot,system,docked) VALUES(?,?,1)').run(id,system);db.prepare('UPDATE world_flight_pilots SET active_ship=? WHERE pilot=?').run(newShip(id,STARTER,system),id);}
+ db.exec('BEGIN IMMEDIATE');try{for(const p of db.prepare('SELECT id,station FROM world_economy_pilots').all())init(p.id,p.station);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
+ function volume(asset){if(!Object.hasOwn(ITEMS,asset))throw Error('Item has no supported physical volume');return milli(ITEMS[asset].vol);}
+ function holdFor(f,asset){return SHIPS[f.hull].oreHold>0&&MARKET_DIRECTORY[asset]?.path?.[0]==='Materials'&&['Ore','Ice'].includes(MARKET_DIRECTORY[asset]?.path?.[1])?'ore':'cargo';}
+ function limits(f){return {cargo:milli(SHIPS[f.hull].cargo),ore:SHIPS[f.hull].oreHold?milli(SHIPS[f.hull].oreHold):0};}
+ function used(f,hold){return cargo.all(f.ship).filter(x=>x.hold===hold).reduce((a,x)=>a+BigInt(x.amount)*BigInt(volume(x.asset)),0n);}
+ function add(f,asset,quantity){const hold=holdFor(f,asset);if(used(f,hold)+BigInt(quantity)*BigInt(volume(asset))>BigInt(limits(f)[hold]))throw Error('Not enough ship hold capacity');const n=countCargo.get(f.ship,hold,asset)?.amount||0;putCargo.run(f.ship,hold,asset,n+quantity);return hold;}
+ function repackReason(f,ship){if(!f.docked||f.arrival_at||ship.system!==f.system||ship.id===f.ship)return 'Select a parked local ship while docked';const asset='Packaged '+ship.hull;if(!Object.hasOwn(ITEMS,asset)||ITEMS[asset].packagedHull!==ship.hull)return 'Hull has no packaged catalog item';if(cargo.all(ship.id).length)return 'Unload all cargo and resource holds';if(db.prepare('SELECT 1 FROM world_ship_modules WHERE ship=?').get(ship.id)||db.prepare('SELECT 1 FROM world_ship_mining_drones WHERE ship=?').get(ship.id))return 'Remove all modules and drones';if(db.prepare('SELECT 1 FROM world_npc_patrols WHERE ship=?').get(ship.id)||db.prepare('SELECT 1 FROM world_exploration_ops WHERE ship=?').get(ship.id))return 'Ship is referenced by a current or most recent encounter/operation';if(combat.state({...f,ship:ship.id,hull:ship.hull}).repairCost)return 'Repair the ship first';return null;}
+ function repackage(f,a){const ship=ships.all(f.pilot).find(x=>x.id===a.ship);if(!ship)throw Error('Ship not owned');const asset='Packaged '+ship.hull;if(a.asset!==asset)throw Error('Packaged hull changed; refresh');const reason=repackReason(f,ship);if(reason)throw Error(reason);const n=balances.get(f.pilot,asset,f.system)?.amount||0;if(n>=MAX_AMOUNT)throw Error('Station stock limit reached');db.prepare('DELETE FROM world_ship_cargo WHERE ship=? AND amount=0').run(ship.id);db.prepare('DELETE FROM world_ship_damage WHERE ship=?').run(ship.id);db.prepare('DELETE FROM world_owned_ships WHERE id=?').run(ship.id);put.run(f.pilot,asset,f.system,n+1);return {asset,ship:ship.id,quantity:1};}
+ function state(id,includeCatalog=true){const f=row.get(id);if(!f)throw Error('Shared ship not found');const s=SYSTEMS[f.system],l=limits(f);return {system:f.system,docked:!!f.docked,hull:f.hull,activeShip:f.ship,ships:ships.all(id).map(x=>({...x,active:x.id===f.ship,cargo:cargo.all(x.id),repackReason:includeCatalog?repackReason(f,x):undefined})),shipOffers:offers(id),fitting:fitting.fitState(f,includeCatalog),weapons:weapons.state(f,includeCatalog),combat:combat.state(f),wrecks:includeCatalog?wrecks.state(f):undefined,missions:includeCatalog?missions.state(f):undefined,exploration:includeCatalog?exploration.state(f):undefined,skills:fitting.skillState(id,includeCatalog),drones:resources.drones(f,includeCatalog),belt:resources.belt(f.system),industry:includeCatalog?industry.state(f):undefined,shipLimit:MAX_SHIPS,travel:f.arrival_at?{destination:f.destination,readyAt:f.arrival_at}:null,travelMs:TRAVEL_MS,ore:s.ore,links:s.links.filter(n=>Object.hasOwn(SYSTEMS,n)&&SYSTEMS[n].station),hasStation:!!s.station,cargo:cargo.all(f.ship),holds:{cargo:{used:Number(used(f,'cargo'))/1000,max:l.cargo/1000},ore:{used:Number(used(f,'ore'))/1000,max:l.ore/1000}},venturePrice:SHIPS[MINER].price};}
+ function refineQuote(id,asset,quantity){const f=row.get(id);if(!f||!f.docked||f.arrival_at)throw Error('Dock to refine station ore');if(typeof asset!=='string'||!Object.hasOwn(REFINE,asset)||!['Ore','Ice'].includes(MARKET_DIRECTORY[asset]?.path?.[1])||!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000)throw Error('Invalid refining ore or quantity');const level=fitting.levels(id).Refining||0,outputs=Object.fromEntries(Object.entries(REFINE[asset]).map(([k,n])=>[k,Math.floor(n*quantity*(10+level)/10)]));const value=Object.entries(outputs).reduce((v,[k,n])=>v+n*ITEMS[k].price,0),fee=Math.max(0,value-quantity*ITEMS[asset].price)+Math.ceil(value*3/100);const stock=balances.get(id,asset,f.system)?.amount||0,wallet=balances.get(id,'ISK','global')?.amount||0;const quote={station:f.system,asset,quantity,outputs,fee,level};return {...quote,stock,wallet,affordable:stock>=quantity&&wallet>=fee,quote:crypto.createHash('sha256').update(JSON.stringify(quote)).digest('hex')};}
+ function refine(f,a){const q=refineQuote(f.pilot,a.asset,a.quantity);if(a.quote!==q.quote)throw Error('Refining quote changed; refresh');if(!q.affordable)throw Error('Insufficient station ore or ISK');for(const [k,n] of Object.entries(q.outputs)){if((balances.get(f.pilot,k,f.system)?.amount||0)+n>MAX_AMOUNT)throw Error('Station stock limit reached');}put.run(f.pilot,q.asset,f.system,q.stock-q.quantity);put.run(f.pilot,'ISK','global',q.wallet-q.fee);for(const [k,n] of Object.entries(q.outputs))put.run(f.pilot,k,f.system,(balances.get(f.pilot,k,f.system)?.amount||0)+n);return {asset:q.asset,quantity:q.quantity,outputs:q.outputs,fee:q.fee};}
+ function act(p,a){const f=row.get(p.id);if(!f)throw Error('Shared ship not found');const action=a.action;
+  if(p.cycle_ready)throw Error('Claim or cancel mining before moving or changing cargo');
+  if(f.arrival_at&&action!=='arrive')throw Error('Complete travel before other flight actions');
+  if(combat.active(f)&&!['fire-patrol','retreat-patrol','load-ammo'].includes(action))combat.guard(f);
+  if(['start-exploration','claim-exploration','cancel-exploration'].includes(action))return {explorationResult:exploration.act(f,a)};
+  exploration.guard(f);
+  if(['request-mission','accept-mission','decline-mission','abandon-mission','claim-mission','expire-mission'].includes(action))return {missionResult:missions.act(f,a)};
+  if(['start-patrol','start-risk-patrol','fire-patrol','retreat-patrol','repair-ship'].includes(action)){const result=combat.act(f,a);return {...state(p.id,false),combatResult:result};}
+  if(action==='loot-wreck'){const result=wrecks.loot(f,a);return {...state(p.id,false),loot:result};}
+  if(action==='undock'){if(!f.docked)throw Error('Already undocked');db.prepare('UPDATE world_flight_pilots SET docked=0 WHERE pilot=?').run(p.id);}
+  else if(action==='dock'){if(f.docked||!SYSTEMS[f.system].station)throw Error('Cannot dock');db.prepare('UPDATE world_flight_pilots SET docked=1 WHERE pilot=?').run(p.id);}
+  else if(action==='jump'){if(f.docked||typeof a.system!=='string'||!SYSTEMS[f.system].links.includes(a.system)||!Object.hasOwn(SYSTEMS,a.system)||!SYSTEMS[a.system].station)throw Error('Undock and choose a connected station system');db.prepare('UPDATE world_flight_pilots SET destination=?,arrival_at=? WHERE pilot=?').run(a.system,Date.now()+TRAVEL_MS,p.id);}
+  else if(action==='arrive'){if(!f.arrival_at||Date.now()<f.arrival_at)throw Error('Travel not complete');db.prepare('UPDATE world_flight_pilots SET system=destination,destination=NULL,arrival_at=0 WHERE pilot=?').run(p.id);db.prepare('UPDATE world_owned_ships SET system=? WHERE id=?').run(f.destination,f.ship);db.prepare('UPDATE world_economy_pilots SET station=? WHERE id=?').run(f.destination,p.id);}
+  else if(action==='buy-ship'||action==='upgrade-venture'){const hull=action==='upgrade-venture'?MINER:a.hull;const offer=offers(p.id).find(x=>x.hull===hull);if(!f.docked||!offer)throw Error('Dock and choose an eligible hull');if(action==='upgrade-venture'&&f.hull!==STARTER)throw Error('Corvette required');if(ships.all(p.id).length>=MAX_SHIPS)throw Error('Ship limit reached');const n=balances.get(p.id,'ISK','global')?.amount||0;if(n<offer.price)throw Error('Insufficient ISK');put.run(p.id,'ISK','global',n-offer.price);const id=newShip(p.id,hull,f.system);if(action==='upgrade-venture')db.prepare('UPDATE world_flight_pilots SET active_ship=? WHERE pilot=?').run(id,p.id);}
+  else if(action==='assemble-ship'){const hull=typeof a.asset==='string'&&Object.hasOwn(ITEMS,a.asset)?ITEMS[a.asset].packagedHull:null,offer=offers(p.id).find(x=>x.hull===hull);if(!f.docked||!offer)throw Error('Dock and choose an eligible packaged hull');if(ships.all(p.id).length>=MAX_SHIPS)throw Error('Ship limit reached');const n=balances.get(p.id,a.asset,f.system)?.amount||0;if(n<1)throw Error('Packaged hull not in station');put.run(p.id,a.asset,f.system,n-1);newShip(p.id,hull,f.system);}
+  else if(action==='repackage-ship'){const result=repackage(f,a);return {...state(p.id,false),repackaged:result};}
+  else if(action==='select-ship'){if(!f.docked||typeof a.ship!=='string')throw Error('Dock to switch ships');const ship=ships.all(p.id).find(x=>x.id===a.ship);if(!ship||ship.system!==f.system)throw Error('Ship not owned at this station');db.prepare('UPDATE world_flight_pilots SET active_ship=? WHERE pilot=?').run(ship.id,p.id);}
+  else if(action==='load'||action==='unload'){if(!f.docked||typeof a.asset!=='string'||!Number.isSafeInteger(a.quantity)||a.quantity<1||a.quantity>1000000)throw Error('Dock and enter valid cargo quantity');volume(a.asset);const n=balances.get(p.id,a.asset,f.system)?.amount||0;
+   if(action==='load'){if(n<a.quantity)throw Error('Insufficient station stock');add(f,a.asset,a.quantity);put.run(p.id,a.asset,f.system,n-a.quantity);}
+   else{if(!['cargo','ore'].includes(a.hold))throw Error('Invalid hold');const q=countCargo.get(f.ship,a.hold,a.asset)?.amount||0;if(q<a.quantity)throw Error('Insufficient ship stock');if(n+a.quantity>MAX_AMOUNT)throw Error('Station stock limit reached');putCargo.run(f.ship,a.hold,a.asset,q-a.quantity);put.run(p.id,a.asset,f.system,n+a.quantity);}}
+  else if(['buy-drone','load-drone','unload-drone'].includes(action))resources.act(f,a);
+  else if(['buy-blueprint','install-job','install-research','deliver-job','cancel-job'].includes(action)){const result=industry.act(f,a);return {...state(p.id,false),industryResult:result};}
+  else if(action==='refine-ore'){const result=refine(f,a);return {...state(p.id,false),refined:result};}
+  else if(['load-ammo','unload-ammo','practice-fire'].includes(action)){const result=weapons.act(f,a);return {...state(p.id,false),weaponResult:result};}
+  else if(['buy-module','fit-module','unfit-module','train-skill','claim-skill','cancel-skill','queue-skill','clear-training-queue'].includes(action)){if(action==='unfit-module')weapons.beforeUnfit(f,a);fitting.act(f,a);}
+  else throw Error('Unknown flight action');return state(p.id,false);
+ }
+ function miningPlan(id){const f=row.get(id),bonus=fitting.miningBonus(f);const droneYield=resources.drones(f,false).yield;return {...bonus,droneYield,quantity:Math.floor(100*(1+bonus.equipment+bonus.skills)+1e-9)+droneYield};}
+ function checkMining(p,quantity){const f=row.get(p.id);combat.guard(f);exploration.guard(f);if(f.docked||f.arrival_at)throw Error('Undock and finish travel before mining');const ore=SYSTEMS[f.system].ore,h=holdFor(f,ore);if(used(f,h)+BigInt(quantity)*BigInt(volume(ore))>BigInt(limits(f)[h]))throw Error('Not enough ship hold capacity');}
+ function mine(p,quantity){checkMining(p,quantity);const f=row.get(p.id),ore=SYSTEMS[f.system].ore,actual=resources.extract(f.system,quantity);return {ore,hold:holdFor(f,ore),quantity:actual,...(actual?{hold:add(f,ore,actual)}:{})};}
+ function planCycle(p,quantity){const f=row.get(p.id),b=resources.belt(f.system);if(!b.remaining)throw Error('Asteroid belt depleted; wait for respawn');const planned=Math.min(quantity,b.remaining);checkMining(p,planned);return planned;}
+ function industryQuote(id,asset,quantity){return industry.quote(row.get(id),asset,quantity);}
+ function researchQuote(id,asset,kind){return industry.researchQuote(row.get(id),asset,kind);}
+ return {init,state,act,mine,checkMining,miningPlan,refineQuote,planCycle,industryQuote,researchQuote};
+}
+module.exports={open};

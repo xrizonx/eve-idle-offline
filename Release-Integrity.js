@@ -1,7 +1,7 @@
 'use strict';
 // Detect accidental damage or local modification of the published package. Not a signature.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-const MANIFEST='RELEASE-MANIFEST.json',BUILD='0.3G-dev118';
+const MANIFEST='RELEASE-MANIFEST.json',BUILD='0.3G-dev146';
 function verify(root=__dirname){
  const issues=[];let checked=0,expected=0;
  try{
@@ -17,7 +17,7 @@ function verify(root=__dirname){
     if(crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')!==e.sha256)throw Error('SHA-256 mismatch');checked++;
    }catch(err){issues.push({path:e.path,error:err.code==='ENOENT'?'Missing file':err.message});}
   }
-  for(const required of ['server.js','game.js','public/index.html','public/app.js','release-integrity.js','release-health.js','release-report.js','release-preflight.js','release-qualify.js','release-recovery.js','start-eve-idle.cmd','default-config.json'])if(!seen.has(required.toLowerCase()))issues.push({path:required,error:'Required inventory entry missing'});
+  for(const required of ['server.js','game.js','public/index.html','public/app.js','release-integrity.js','release-audit.js','release-health.js','release-report.js','release-preflight.js','release-qualify.js','release-recovery.js','start-eve-idle.cmd','lan-access.js','account-profiles.js','default-config.json','account-gateway.js','account-db.js','shared-world.js','shared-ledger.js','shared-market.js','shared-economy.js','shared-flight.js','shared-flight-selftest.js','shared-fitting.js','shared-fitting-selftest.js','shared-progression-selftest.js','shared-resources.js','shared-industry.js','shared-resources-selftest.js','goal.md','shared-market-selftest.js','shared-matching-selftest.js','shared-economy.md','save-store.js','backup-manager.js','public/lobby.html','public/lobby.js'])if(!seen.has(required.toLowerCase()))issues.push({path:required,error:'Required inventory entry missing'});
  }catch(e){issues.push({path:MANIFEST,error:e.code==='ENOENT'?'Missing manifest':e.message});}
  return {build:BUILD,checked,expected,ok:expected>0&&checked===expected&&!issues.length,issues,scope:'Packaged file integrity only; not a signed authenticity claim. User data, downloaded art and extra files are outside this inventory.'};
 }

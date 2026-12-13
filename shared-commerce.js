@@ -1,0 +1,71 @@
+'use strict';
+// NPC vendor is an explicit bounded source/sink, NOT a player market maker.
+// Direct offers are immutable, non-reserving until recipient acceptance.
+const crypto=require('node:crypto');
+const {ITEMS,MARKET_DIRECTORY,RECIPES,REFINE}=require('./game');
+const {open:openLedger}=require('./shared-ledger');
+const MAX=1000000000000000,DAY=86400000,EXPIRY=3600000;
+const validItem=k=>typeof k==='string'&&Object.hasOwn(ITEMS,k)&&Object.hasOwn(MARKET_DIRECTORY,k)&&!ITEMS[k].hull;
+const stockItems=new Set([...Object.values(RECIPES).flatMap(Object.keys),...Object.keys(REFINE).filter(k=>MARKET_DIRECTORY[k]?.path?.[1]==='Ore'),...Object.keys(MARKET_DIRECTORY).filter(k=>MARKET_DIRECTORY[k]?.path?.[1]==='Minerals')].filter(k=>validItem(k)&&!ITEMS[k].packagedHull&&Number.isSafeInteger(ITEMS[k].price)&&ITEMS[k].price>0));
+const amount=q=>Number.isSafeInteger(q)&&q>0&&q<=1000000000;
+const hash=o=>crypto.createHash('sha256').update(JSON.stringify(o)).digest('hex');
+function open(db,{saleTax=()=>null}={}){
+ const ledger=openLedger(db);
+ db.exec(`CREATE TABLE IF NOT EXISTS world_npc_vendor_usage(station TEXT NOT NULL,asset TEXT NOT NULL,day INTEGER NOT NULL,sold INTEGER NOT NULL CHECK(sold>=0),bought INTEGER NOT NULL CHECK(bought>=0),PRIMARY KEY(station,asset));
+ CREATE TABLE IF NOT EXISTS world_direct_trades(id TEXT PRIMARY KEY,sender TEXT NOT NULL REFERENCES world_ledger_accounts(id),recipient TEXT NOT NULL REFERENCES world_ledger_accounts(id),station TEXT NOT NULL,give_asset TEXT NOT NULL,give_qty INTEGER NOT NULL CHECK(give_qty>0),want_asset TEXT NOT NULL,want_qty INTEGER NOT NULL CHECK(want_qty>0),expires INTEGER NOT NULL,status TEXT NOT NULL CHECK(status IN ('pending','completed','cancelled','declined','expired')));
+ CREATE INDEX IF NOT EXISTS world_trade_sender ON world_direct_trades(sender,status,expires);
+ CREATE INDEX IF NOT EXISTS world_trade_recipient ON world_direct_trades(recipient,status,expires);`);
+ const active=db.prepare('SELECT p.id,p.name,p.account_id,f.system,f.docked,f.arrival_at FROM pilots p JOIN accounts a ON a.id=p.account_id JOIN world_flight_pilots f ON f.pilot=p.id WHERE p.id=? AND a.suspended=0');
+ const put=db.prepare('INSERT INTO world_ledger_balances VALUES(?,?,?,?) ON CONFLICT(owner,asset,location) DO UPDATE SET amount=excluded.amount');
+ const usage=db.prepare('SELECT day,sold,bought FROM world_npc_vendor_usage WHERE station=? AND asset=?');
+ const trade=db.prepare('SELECT * FROM world_direct_trades WHERE id=?');
+ const loc=(asset,station)=>asset==='ISK'?'global':station;
+ function docked(id,station){const p=active.get(id);if(!p||!p.docked||p.arrival_at||p.system!==station)throw Error('Both pilots must be active and docked at this station');return p;}
+ function npc(p,asset,now=Date.now()){
+  if(!stockItems.has(asset))return null;
+  const base=ITEMS[asset].price,buyPrice=Math.ceil(base*1.5),sellPrice=Math.max(1,Math.floor(base*.5)),day=Math.floor(now/DAY);
+  const limit=Math.max(1,Math.min(10000,Math.floor(2500000/buyPrice)));const u=usage.get(p.station,asset),sold=u?.day===day?u.sold:0,bought=u?.day===day?u.bought:0;
+  const terms={station:p.station,asset,day,buyPrice,sellPrice,limit};return {...terms,availableToBuy:Math.max(0,limit-sold),availableToSell:Math.max(0,limit-bought),quote:hash(terms),resetAt:(day+1)*DAY};
+ }
+ function state(p,item){const now=Date.now();const nearby=db.prepare(`SELECT p.id,p.name FROM pilots p JOIN accounts a ON a.id=p.account_id JOIN world_flight_pilots f ON f.pilot=p.id WHERE p.account_id<>? AND a.suspended=0 AND f.system=? AND f.docked=1 AND f.arrival_at=0 ORDER BY p.name,p.id LIMIT 128`).all(active.get(p.id)?.account_id,p.station);
+  const pending=db.prepare(`SELECT t.*,COALESCE(s.name,'Unavailable pilot') senderName,COALESCE(r.name,'Unavailable pilot') recipientName FROM world_direct_trades t LEFT JOIN pilots s ON s.id=t.sender LEFT JOIN pilots r ON r.id=t.recipient WHERE (t.sender=? OR t.recipient=?) AND t.status='pending' AND t.expires>? ORDER BY t.expires,t.id LIMIT 40`).all(p.id,p.id,now);
+  return {npc:npc(p,item,now),npcItems:stockItems.size,nearby,pending};
+ }
+ function act(p,a,rid){
+  const now=Date.now();
+  if(a.action==='npc-buy'||a.action==='npc-sell'){
+   docked(p.id,p.station);const q=npc(p,a.asset,now);if(!q||!amount(a.quantity)||a.quote!==q.quote)throw Error('Invalid or stale NPC quote');
+   const buying=a.action==='npc-buy',unit=buying?q.buyPrice:q.sellPrice,n=a.quantity;if(n>(buying?q.availableToBuy:q.availableToSell))throw Error('Station NPC daily quota exceeded');
+   const value=n*unit,isk=ledger.balance(p.id,'ISK','global'),stock=ledger.balance(p.id,a.asset,p.station),tax=buying?null:saleTax(p.id,value),newIsk=isk+(buying?-value:value-(tax?.amount||0)),newStock=stock+(buying?n:-n);
+   if(!Number.isSafeInteger(value)||newIsk<0||newStock<0||newIsk>MAX||newStock>MAX)throw Error('Insufficient balance or stock limit');
+   put.run(p.id,'ISK','global',newIsk);put.run(p.id,a.asset,p.station,newStock);
+   if(tax){const balance=ledger.balance(tax.to,'ISK','global')+tax.amount;if(balance>MAX)throw Error('Corporation treasury balance overflow');put.run(tax.to,'ISK','global',balance);}
+   const sold=q.limit-q.availableToBuy+(buying?n:0),bought=q.limit-q.availableToSell+(buying?0:n);
+   db.prepare('INSERT INTO world_npc_vendor_usage VALUES(?,?,?,?,?) ON CONFLICT(station,asset) DO UPDATE SET day=excluded.day,sold=excluded.sold,bought=excluded.bought').run(p.station,a.asset,q.day,sold,bought);
+   return {asset:a.asset,quantity:n,unit,value,tax:tax?.amount||0,side:buying?'buy':'sell'};
+  }
+  if(a.action==='trade-offer'){
+   const sender=docked(p.id,p.station),recipient=docked(typeof a.target==='string'?a.target:'',p.station);if(sender.account_id===recipient.account_id)throw Error('Trade requires another account');
+   const give=a.giveAsset,want=a.wantAsset,gq=a.giveQty,wq=a.wantQty;
+   if(give===want||!(give==='ISK'||validItem(give))||!(want==='ISK'||validItem(want))||!amount(gq)||!amount(wq))throw Error('Invalid trade terms');
+   if(ledger.balance(p.id,give,loc(give,p.station))<gq)throw Error('Insufficient offered stock');
+   db.prepare("UPDATE world_direct_trades SET status='expired' WHERE status='pending' AND expires<=?").run(now);
+   const count=(field,id)=>db.prepare(`SELECT count(*) n FROM world_direct_trades WHERE ${field}=? AND status='pending'`).get(id).n;
+   if(count('sender',p.id)>=8||count('recipient',recipient.id)>=32||db.prepare("SELECT count(*) n FROM world_direct_trades WHERE status='pending'").get().n>=1024)throw Error('Pending trade limit reached');
+   db.prepare("INSERT INTO world_direct_trades VALUES(?,?,?,?,?,?,?,?,?,'pending')").run(rid,p.id,recipient.id,p.station,give,gq,want,wq,now+EXPIRY);
+   return {tradeId:rid,status:'pending',expires:now+EXPIRY};
+  }
+  const t=trade.get(typeof a.trade==='string'?a.trade:'');if(!t||t.status!=='pending'||t.expires<=now)throw Error('Trade unavailable or expired');
+  if(a.action==='trade-cancel'){if(t.sender!==p.id)throw Error('Only sender may cancel');}
+  else if(a.action==='trade-decline'){if(t.recipient!==p.id)throw Error('Only recipient may decline');}
+  else if(a.action==='trade-accept'){
+   if(t.recipient!==p.id)throw Error('Only recipient may accept');const s=docked(t.sender,t.station),r=docked(t.recipient,t.station);if(s.account_id===r.account_id)throw Error('Trade requires another account');
+   const gl=loc(t.give_asset,t.station),wl=loc(t.want_asset,t.station);
+   if(ledger.balance(t.sender,t.give_asset,gl)<t.give_qty||ledger.balance(t.recipient,t.want_asset,wl)<t.want_qty)throw Error('Trade assets no longer available');
+   ledger.transfer('direct-'+rid,[{from:t.sender,to:t.recipient,asset:t.give_asset,location:gl,amount:t.give_qty},{from:t.recipient,to:t.sender,asset:t.want_asset,location:wl,amount:t.want_qty}]);
+  }else throw Error('Unknown trade action');
+  const status={'trade-accept':'completed','trade-cancel':'cancelled','trade-decline':'declined'}[a.action];db.prepare('UPDATE world_direct_trades SET status=? WHERE id=?').run(status,t.id);return {tradeId:t.id,status};
+ }
+ return {state,act};
+}
+module.exports={open,stockItems};

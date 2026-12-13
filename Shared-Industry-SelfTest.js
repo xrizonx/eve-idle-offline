@@ -143,10 +143,24 @@ pass('new drone and ship equipment paths have stocked datacores and buildable pr
  for(const key of Object.keys(terms.reserved))fund(key,10);
  const job=act('install-invention',{...args,quote:terms.quote}).industryResult.id;
  db.prepare('UPDATE world_inventions SET success=1 WHERE job=?').run(job);
+ assert.throws(()=>act('transfer-copy',{copy:id,target:'q'}),/idle local/);
  ready(job);act('deliver-job',{job});
  const copy=view().flight.industry.copies.find(c=>c.id===job);
  assert.equal(copy.invented,1);assert.equal(copy.runs,12);assert.equal(copy.te,6);
  assert.equal(offer('Mining Drone II').invented,false);
+});
+pass('local gift preserves invented runs and research exactly once',()=>{
+ const job=view().flight.industry.copies.find(c=>c.invented&&c.asset==='Mining Drone II').id;
+ const r={copy:job,target:'q',requestId:'copy-transfer-replay-01'};
+ assert.throws(()=>act('transfer-copy',{...r,target:'p'}));
+ db.prepare("UPDATE world_flight_pilots SET docked=0 WHERE pilot='q'").run();
+ assert.throws(()=>act('transfer-copy',r));
+ db.prepare("UPDATE world_flight_pilots SET docked=1 WHERE pilot='q'").run();
+ act('transfer-copy',r);reopen();assert(act('transfer-copy',r).replayed);
+ assert.throws(()=>act('transfer-copy',{...r,target:'p'}));
+ assert.throws(()=>act('transfer-copy',{copy:job,target:'q'}));
+ const c=view('q').flight.industry.copies.find(x=>x.id===job);
+ assert.deepEqual([c.invented,c.runs,c.te],[1,12,6]);
 });
 pass('reopen preserves researched originals, manufactured hull and integrity',()=>{reopen();assert.equal(offer(asset).me,5);assert.equal(offer(asset).te,1);assert.equal(view('q').flight.ships.length,2);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});
 console.log('TOTAL '+n);

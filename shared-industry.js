@@ -121,6 +121,16 @@ function open(db,fitting){
   }
   return {id,readyAt};
  }
+ if(a.action==='transfer-copy'){
+  const copy=copies.all(f.pilot,f.system).find(c=>c.id===a.copy);
+  if(!copy||copy.job)throw Error('Choose an idle local copy');
+  const target=a.target;
+  if(typeof target!=='string'||!db.prepare('SELECT 1 FROM pilots p JOIN accounts a ON a.id=p.account_id JOIN world_flight_pilots w ON w.pilot=p.id WHERE p.id=? AND p.account_id<>(SELECT account_id FROM pilots WHERE id=?) AND a.suspended=0 AND w.docked=1 AND w.system=? AND w.arrival_at=0').get(target,f.pilot,f.system))throw Error('Choose another account at this station');
+  const count=db.prepare('SELECT COUNT(*) n FROM world_blueprint_copies WHERE pilot=?').get(target).n;
+  if(count+jobs.all(target).filter(j=>['copy','invent'].includes(j.kind)).length>=2000)throw Error('Recipient library full');
+  db.prepare('UPDATE world_blueprint_copies SET pilot=? WHERE id=? AND pilot=?').run(target,copy.id,f.pilot);
+  return {copy:copy.id,target};
+ }
  if(a.action==='install-copy'){
   const q=copyQuote(f,k,a.quantity);
   if(q.reason||a.quote!==q.quote)throw Error(q.reason||'Copy quote changed');

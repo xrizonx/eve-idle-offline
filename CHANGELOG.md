@@ -1,3 +1,6 @@
+## v0.3G-dev183
+Gift idle blueprint copies to another docked account with confirmation, preserving invention status, research and remaining runs.
+
 ## v0.3G-dev182
 Shared low-security gas clouds support timed extraction, Mining and hull bonuses, finite reserves and physical storage.
 

@@ -248,6 +248,17 @@ if(f.docked){const search=el('input'),select=el('select'),desc=el('p'),buy=el('b
    use.textContent='Train manufacturing skills';
    use.onclick=()=>state.querySelector('.skill-library').showPlan(c.asset,req);
   }
+  if(!c.job&&v.commerce?.nearby.length){
+   const recipient=el('select'),give=el('button','Gift copy…');
+   recipient.setAttribute('aria-label','Recipient for '+c.asset);
+   for(const p of v.commerce.nearby){const opt=el('option',p.name);opt.value=p.id;recipient.append(opt);}
+   give.type='button';give.onclick=()=>{
+    const target=recipient.value;
+    if(confirm('Permanently give '+c.asset+' ('+c.runs+' runs, ME '+c.me+', TE '+c.te+') to '+recipient.selectedOptions[0].textContent+' for free?'))
+     run(async()=>{await economyAction('transfer-copy',{copy:c.id,target});await refreshEconomy();});
+   };
+   row.append(recipient,give);
+  }
   const path=f.industry.paths[c.asset];
   if(path&&!c.job){
    const skills=[...path.science,path.encryption],requires=Object.fromEntries(skills.map(k=>[k,1]));

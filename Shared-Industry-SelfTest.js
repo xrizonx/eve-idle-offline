@@ -52,6 +52,23 @@ pass('skill slots, atomic batch delivery and replay',()=>{
  db.exec("INSERT INTO world_pilot_skills VALUES('q','Production Management',4),('q','Advanced Mass Production',3)");
  assert.equal(slots(),7);
 });
+pass('queued manufacture reserves inputs, persists dates and rejects stale starts',()=>{
+ const quote=()=>act('industry-quote',{asset,quantity:1});
+ for(const [key,n] of Object.entries(quote().reserved))fund(key,n*4);
+ const first=install(asset,1),before=quote();
+ const list=()=>view().flight.industry.jobs;
+ assert.equal(before.starts,list().find(j=>j.id===first).readyAt);
+ const second=install(asset,1);
+ assert.throws(()=>act('install-job',{asset,quantity:1,quote:before.quote}),/quote/);
+ const third=install(asset,1);reopen();
+ const queued=list().find(j=>j.id===second);
+ assert.equal(queued.starts,before.starts);assert.equal(queued.readyAt,queued.starts+before.duration);
+ assert.equal(list().find(j=>j.id===third).starts,queued.readyAt);
+ assert.throws(()=>act('deliver-job',{job:second}));
+ act('cancel-job',{job:second});assert.equal(list().find(j=>j.id===third).starts,queued.readyAt);
+ for(const job of [third,first])act('cancel-job',{job});
+ for(const [key,n] of Object.entries(before.reserved))assert.equal(stock(key),n*4);
+});
 pass('reopen preserves researched originals, manufactured hull and integrity',()=>{reopen();assert.equal(offer(asset).me,5);assert.equal(offer(asset).te,1);assert.equal(view('q').flight.ships.length,2);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});
 console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

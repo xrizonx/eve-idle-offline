@@ -15,7 +15,9 @@ function open(db,fitting){
  const bp=db.prepare('SELECT 1 FROM world_industry_blueprints WHERE pilot=? AND station=? AND asset=?');
  const owned=db.prepare('SELECT b.asset,COALESCE(r.me,0) me,COALESCE(r.te,0) te FROM world_industry_blueprints b LEFT JOIN world_industry_research r USING(pilot,station,asset) WHERE b.pilot=? AND b.station=?');
  const research=db.prepare('SELECT me,te FROM world_industry_research WHERE pilot=? AND station=? AND asset=?');
- const jobs=db.prepare("SELECT j.id,j.station,j.asset,j.runs,j.ready_at AS readyAt,COALESCE(r.kind,'manufacture') kind,r.target FROM world_industry_jobs j LEFT JOIN world_industry_research_jobs r ON r.job=j.id WHERE j.pilot=? ORDER BY j.ready_at,j.id");
+ db.exec('CREATE TABLE IF NOT EXISTS world_industry_schedule(job TEXT PRIMARY KEY REFERENCES world_industry_jobs(id) ON DELETE CASCADE,starts INTEGER NOT NULL)');
+ const queueLimit=10;
+ const jobs=db.prepare("SELECT j.id,j.station,j.asset,j.runs,j.ready_at AS readyAt,COALESCE(t.starts,0) AS starts,COALESCE(r.kind,'manufacture') kind,r.target FROM world_industry_jobs j LEFT JOIN world_industry_schedule t ON t.job=j.id LEFT JOIN world_industry_research_jobs r ON r.job=j.id WHERE j.pilot=? ORDER BY j.ready_at,j.id");
  const stock=db.prepare('SELECT amount FROM world_ledger_balances WHERE owner=? AND asset=? AND location=?');
  const put=db.prepare('INSERT INTO world_ledger_balances VALUES(?,?,?,?) ON CONFLICT(owner,asset,location) DO UPDATE SET amount=excluded.amount');
  const amt=(f,k,loc=f.system)=>stock.get(f.pilot,k,loc)?.amount||0;
@@ -23,16 +25,31 @@ function open(db,fitting){
  const levels=(f,k)=>research.get(f.pilot,f.system,k)||{me:0,te:0};
  const digest=terms=>crypto.createHash('sha256').update(JSON.stringify(terms)).digest('hex');
  const slots=f=>require('./game').jobSlots({skills:fitting.levels(f.pilot)});
- const free=(f,k,active)=>active.length<slots(f)&&!active.some(j=>j.station===f.system&&j.asset===k);
- function state(f){const local=new Map(owned.all(f.pilot,f.system).map(x=>[x.asset,x]));return {limit:slots(f),researchMax:RESEARCH_MAX,jobs:jobs.all(f.pilot),offers:PRODUCTS.map(asset=>({asset,price:price(asset),owned:local.has(asset),me:local.get(asset)?.me||0,te:local.get(asset)?.te||0,materials:recipes[asset]}))};}
- function quote(f,k,runs){if(!f.docked||f.arrival_at||!supported.has(k)||!Number.isSafeInteger(runs)||runs<1||runs>100)throw Error('Dock and choose a supported recipe and 1–100 runs');const l=fitting.levels(f.pilot),r=levels(f,k),reserved=Object.fromEntries(Object.entries(recipes[k]).map(([a,n])=>[a,Math.max(1,Math.ceil(n*(1-.03*(l['Material Efficiency']||0))*(1-.02*r.me)))*runs])),duration=Math.ceil(60000*runs*Math.max(.2,1-.05*(l.Industry||0)-.03*(l['Production Management']||0)-.02*(l.Research||0))*(1-.03*(l['Advanced Industry']||0))*(1-.04*r.te));const terms={station:f.system,asset:k,runs,reserved,duration,me:r.me,te:r.te},missing=Object.fromEntries(Object.entries(reserved).filter(([a,n])=>amt(f,a)<n).map(([a,n])=>[a,n-amt(f,a)])),has=!!bp.get(f.pilot,f.system,k),active=jobs.all(f.pilot);return {...terms,missing,owned:has,available:has&&free(f,k,active)&&Object.keys(missing).length===0,quote:digest(terms)};}
+ // Find the first interval with a free slot throughout. Existing reservations
+ // keep their dates, including when an earlier installation is cancelled.
+ function schedule(f,k,active,duration){
+  const now=Date.now(),limit=slots(f),future=active.filter(j=>j.readyAt>now);
+  const same=j=>j.station===f.system&&j.asset===k;
+  if(active.length>=limit+queueLimit||active.some(j=>same(j)&&j.kind!=='manufacture'))return null;
+  for(const start of [now,...future.map(j=>j.readyAt)]){
+   const overlap=future.filter(j=>j.readyAt>start&&j.starts<start+duration);
+   if(overlap.some(same))continue;
+   const points=[start,...overlap.map(j=>j.starts).filter(t=>t>start)];
+   if(points.every(t=>overlap.filter(j=>j.starts<=t&&t<j.readyAt).length<limit))
+    return start===now?0:start;
+  }
+  return null;
+ }
+ const free=(f,k,active)=>active.filter(j=>j.readyAt>Date.now()).length<slots(f)&&active.length<slots(f)+queueLimit&&!active.some(j=>j.station===f.system&&j.asset===k);
+ function state(f){const local=new Map(owned.all(f.pilot,f.system).map(x=>[x.asset,x]));return {queueLimit,limit:slots(f),researchMax:RESEARCH_MAX,jobs:jobs.all(f.pilot),offers:PRODUCTS.map(asset=>({asset,price:price(asset),owned:local.has(asset),me:local.get(asset)?.me||0,te:local.get(asset)?.te||0,materials:recipes[asset]}))};}
+ function quote(f,k,runs){if(!f.docked||f.arrival_at||!supported.has(k)||!Number.isSafeInteger(runs)||runs<1||runs>100)throw Error('Dock and choose a supported recipe and 1–100 runs');const l=fitting.levels(f.pilot),r=levels(f,k),reserved=Object.fromEntries(Object.entries(recipes[k]).map(([a,n])=>[a,Math.max(1,Math.ceil(n*(1-.03*(l['Material Efficiency']||0))*(1-.02*r.me)))*runs])),duration=Math.ceil(60000*runs*Math.max(.2,1-.05*(l.Industry||0)-.03*(l['Production Management']||0)-.02*(l.Research||0))*(1-.03*(l['Advanced Industry']||0))*(1-.04*r.te));const terms={station:f.system,asset:k,runs,reserved,duration,me:r.me,te:r.te},missing=Object.fromEntries(Object.entries(reserved).filter(([a,n])=>amt(f,a)<n).map(([a,n])=>[a,n-amt(f,a)])),has=!!bp.get(f.pilot,f.system,k),active=jobs.all(f.pilot);terms.starts=schedule(f,k,active,duration);return {...terms,missing,owned:has,available:has&&terms.starts!==null&&Object.keys(missing).length===0,quote:digest(terms)};}
  function researchQuote(f,k,kind){if(!f.docked||f.arrival_at||!supported.has(k)||!['me','te'].includes(kind))throw Error('Dock and choose a research type and recipe');const r=levels(f,k),target=r[kind]+1,l=fitting.levels(f.pilot),duration=Math.ceil(60000*target*(1-.05*(l.Research||0)));const terms={station:f.system,asset:k,kind,target,duration};return {...terms,available:!!bp.get(f.pilot,f.system,k)&&target<=RESEARCH_MAX&&free(f,k,jobs.all(f.pilot)),quote:digest(terms)};}
  function act(f,a){if(!f.docked||f.arrival_at)throw Error('Dock to manage manufacturing');const k=a.asset;
  if(a.action==='buy-blueprint'){if(!supported.has(k)||a.price!==price(k)||bp.get(f.pilot,f.system,k))throw Error('Invalid or already owned blueprint');const isk=amt(f,'ISK','global');if(isk<a.price)throw Error('Insufficient ISK');put.run(f.pilot,'ISK','global',isk-a.price);db.prepare('INSERT INTO world_industry_blueprints VALUES(?,?,?)').run(f.pilot,f.system,k);return {asset:k,price:a.price};}
- if(a.action==='install-job'){const q=quote(f,k,a.quantity);if(a.quote!==q.quote||!q.available)throw Error('Job quote changed or requirements unmet');const id=crypto.randomUUID(),readyAt=Date.now()+q.duration;db.prepare('INSERT INTO world_industry_jobs VALUES(?,?,?,?,?,?)').run(id,f.pilot,f.system,k,q.runs,readyAt);for(const [asset,n] of Object.entries(q.reserved)){put.run(f.pilot,asset,f.system,amt(f,asset)-n);db.prepare('INSERT INTO world_industry_reserved VALUES(?,?,?)').run(id,asset,n);}return {id,asset:k,runs:q.runs,readyAt};}
+ if(a.action==='install-job'){const q=quote(f,k,a.quantity);if(a.quote!==q.quote||!q.available)throw Error('Job quote changed or requirements unmet');const id=crypto.randomUUID(),readyAt=(q.starts||Date.now())+q.duration;db.prepare('INSERT INTO world_industry_jobs VALUES(?,?,?,?,?,?)').run(id,f.pilot,f.system,k,q.runs,readyAt);if(q.starts)db.prepare('INSERT INTO world_industry_schedule VALUES(?,?)').run(id,q.starts);for(const [asset,n] of Object.entries(q.reserved)){put.run(f.pilot,asset,f.system,amt(f,asset)-n);db.prepare('INSERT INTO world_industry_reserved VALUES(?,?,?)').run(id,asset,n);}return {id,asset:k,runs:q.runs,readyAt};}
  if(a.action==='install-research'){const q=researchQuote(f,k,a.kind);if(a.quote!==q.quote||!q.available)throw Error('Research quote changed or requirements unmet');const id=crypto.randomUUID(),readyAt=Date.now()+q.duration;db.prepare('INSERT INTO world_industry_jobs VALUES(?,?,?,?,?,?)').run(id,f.pilot,f.system,k,1,readyAt);db.prepare('INSERT INTO world_industry_research_jobs VALUES(?,?,?)').run(id,q.kind,q.target);return {id,asset:k,kind:q.kind,target:q.target,readyAt};}
  if(a.action==='deliver-ready-jobs'){
-  if(!Array.isArray(a.jobs)||!a.jobs.length||a.jobs.length>13||new Set(a.jobs).size!==a.jobs.length||
+  if(!Array.isArray(a.jobs)||!a.jobs.length||a.jobs.length>13+queueLimit||new Set(a.jobs).size!==a.jobs.length||
    a.jobs.some(id=>typeof id!=='string'))throw Error('Select distinct ready jobs');
   // The outer flight transaction also covers every individual delivery.
   return {delivered:a.jobs.map(job=>act(f,{action:'deliver-job',job}))};

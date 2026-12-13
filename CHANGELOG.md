@@ -1,3 +1,6 @@
+## v0.3G-dev168
+Reserve manufacturing materials and schedule batches beyond trained slots. Start dates survive restarts and cancellations. The pilot can hold ten additional outstanding jobs, including finished jobs awaiting delivery.
+
 ## v0.3G-dev167
 Launch an independent mining wing and mine with the ship in parallel. Flights use distance, skills, drone modules and industrial hull traits. Separate flights reserve hold capacity and debit shared ore only on collection.
 

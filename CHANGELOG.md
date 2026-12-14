@@ -1,3 +1,6 @@
+## v0.3G-dev236
+Persist one courier delivery per agent level, reserve remaining cargo and show stop progress and the return route.
+
 ## v0.3G-dev235
 Price locally extracted ore and minerals below Jita at mining stations and show the supply adjustment on the NPC board.
 

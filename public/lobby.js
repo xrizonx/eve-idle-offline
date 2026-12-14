@@ -363,11 +363,13 @@ const missions=el('details');missions.open=!!f.missions.current;missions.append(
   });
  }
  if(m.route){
-  missions.append(el('p',m.progress?'Delivered · Return to '+m.system+' for payment':m.route.volume+' m³ sealed freight → '+m.route.destination+
+  if(m.route.stops?.length>1)missions.append(el('p','Delivered '+m.progress+' / '+m.target+' · '+m.route.stops.join(' → ')));
+  if(m.route.path?.length>1)missions.append(el('p','Next route · '+m.route.path.join(' → ')));
+  missions.append(el('p',m.progress===m.target?'Delivered · Return to '+m.system+' for payment':m.route.volume+' m³ sealed freight → '+m.route.destination+
    (m.route.ship&&m.route.ship!==f.activeShip?' · Board the original ship':' ')));
-  if(m.status==='active'&&!m.expired&&!m.progress)missionButton('Deliver sealed freight','deliver-mission',{mission:m.id},!f.docked||f.system!==m.route.destination||m.route.ship!==f.activeShip);
+  if(m.status==='active'&&!m.expired&&m.progress<m.target)missionButton('Deliver sealed freight','deliver-mission',{mission:m.id,stop:m.progress},!f.docked||f.system!==m.route.destination||m.route.ship!==f.activeShip);
  }
- if(m.expired)missionButton('Close expired mission','expire-mission',{mission:m.id},!local);else if(m.status==='offered'){missionButton('Accept','accept-mission',{mission:m.id},!local);missionButton('Decline','decline-mission',{mission:m.id},!local);}else{missionButton('Claim reward','claim-mission',{mission:m.id},!local||(m.kind!=='mining'?m.progress<m.target:m.available<m.target));missionButton('Abandon','abandon-mission',{mission:m.id},!local);}}else for(const a of f.missions.agents){missions.append(el('p','Level '+a.level+' · '+a.name+' · '+a.specialization+' · '+(a.route?'':a.target+' ')+(a.route?a.route.volume+' m³ to '+a.route.destination:a.asset||objective[a.specialization])+' · '+a.reward.toLocaleString()+' ISK + '+a.lp+' LP · Standing '+a.standing.toFixed(2)+(a.level>1?' / '+a.required:' ')));
+ if(m.expired)missionButton('Close expired mission','expire-mission',{mission:m.id},!local);else if(m.status==='offered'){missionButton('Accept','accept-mission',{mission:m.id},!local);missionButton('Decline','decline-mission',{mission:m.id},!local);}else{missionButton('Claim reward','claim-mission',{mission:m.id},!local||(m.kind!=='mining'?m.progress<m.target:m.available<m.target));missionButton('Abandon','abandon-mission',{mission:m.id},!local);}}else for(const a of f.missions.agents){missions.append(el('p','Level '+a.level+' · '+a.name+' · '+a.specialization+' · '+(a.route?'':a.target+' ')+(a.route?a.route.volume+' m³ to '+(a.route.stops?.join(' → ')||a.route.destination):a.asset||objective[a.specialization])+' · '+a.reward.toLocaleString()+' ISK + '+a.lp+' LP · Standing '+a.standing.toFixed(2)+(a.level>1?' / '+a.required:' ')));
  missionButton(a.id===arc.next?.id?'Request circuit mission':'Request mission','request-mission',{agent:a.id},!f.docked||!!f.travel||!a.eligible);
  if(!a.eligible&&(f.skills.levels.Connections||0)<5){
   const path=el('button','Train Connections');path.type='button';

@@ -125,6 +125,28 @@ check('ordered campaign credits claims across upgrades and ignores unrelated wor
  db.close();start();reopen();assert.equal(arc().completed,3);
  assert.equal(act('view',{},'q','b').flight.missions.campaign.completed,0);
 });
+check('three courier stops reserve the remaining shipment and pay only after returning',()=>{
+ const travel=system=>{
+  act('undock');act('jump',{system});db.exec("UPDATE world_flight_pilots SET arrival_at=1 WHERE pilot='p'");act('arrive');act('dock');
+ };
+ act('unload',{asset:'Veldspar',quantity:125,hold:'cargo'});
+ travel('Jita');
+ db.exec("UPDATE world_agent_progress SET completed=100 WHERE pilot='p' AND agent='agent-1-1'");
+ req('agent-1-3');const stops=m().route.stops;
+ assert.equal(new Set(stops).size,3);mission('accept-mission');
+ for(let i=0;i<3;i++){
+  assert.equal(m().route.destination,stops[i]);assert.equal(v().flight.holds.cargo.used,25*(3-i));
+  travel(stops[i]);assert.throws(()=>mission('deliver-mission',{stop:i+1}));
+  const args={stop:i,requestId:'courier-three-stop-00'+i};
+  mission('deliver-mission',args);assert(mission('deliver-mission',args).replayed);
+  assert.throws(()=>mission('deliver-mission',{...args,stop:i+1}));
+  db.close();start();reopen();assert.equal(m().progress,i+1);
+  assert.throws(()=>mission('claim-mission'));
+ }
+ assert.equal(v().flight.holds.cargo.used,0);
+ for(const system of m().route.path.slice(1))travel(system);
+ mission('claim-mission');assert.equal(m(),null);
+});
 check('foreign key and integrity checks',()=>{assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');});
 console.log('TOTAL '+n);
 }finally{db?.close();fs.rmSync(dir,{recursive:true,force:true});}

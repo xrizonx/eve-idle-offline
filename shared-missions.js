@@ -23,9 +23,19 @@ function pathTo(start,end){
  return [];
 }
 function route(agent){
- const destination=SYSTEMS[agent.system].links.find(k=>SYSTEMS[k]?.station&&SYSTEMS[k].links.includes(agent.system));
- if(!destination)throw Error('No connected destination');
- return {destination,volume:25*agent.level};
+ // A simple walk gives a distinct delivery at every gate. Every leg is reversible.
+ function visit(path){
+  if(path.length===agent.level+1)return path.slice(1);
+  const here=path.at(-1);
+  for(const next of SYSTEMS[here].links){
+   if(path.includes(next)||!SYSTEMS[next]?.station||!SYSTEMS[next].links.includes(here))continue;
+   const result=visit([...path,next]);
+   if(result)return result;
+  }
+ }
+ const stops=visit([agent.system]);
+ if(!stops)throw Error('No connected courier route');
+ return {stops,destination:stops[0],volume:25*agent.level};
 }
 function open(db,treasury,fitting,room){
  const schema='CREATE TABLE IF NOT EXISTS world_agent_missions(id TEXT PRIMARY KEY,pilot TEXT NOT NULL REFERENCES world_flight_pilots(pilot),agent TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN (\'security\',\'mining\',\'exploration\',\'salvage\',\'distribution\')),system TEXT NOT NULL,asset TEXT,target INTEGER NOT NULL CHECK(target>0),progress INTEGER NOT NULL DEFAULT 0 CHECK(progress>=0 AND progress<=target),reward INTEGER NOT NULL CHECK(reward>0),lp INTEGER NOT NULL CHECK(lp>0),status TEXT NOT NULL CHECK(status IN (\'offered\',\'active\',\'claimed\',\'declined\',\'abandoned\',\'expired\')),expires INTEGER NOT NULL,ended_at INTEGER NOT NULL DEFAULT 0);';
@@ -35,10 +45,10 @@ function open(db,treasury,fitting,room){
   try{
    db.exec('ALTER TABLE world_agent_missions RENAME TO world_legacy_missions');
    db.exec(schema);
-   const extras=['bonus_until','bonus_paid','penalty'];
+   const extras=['bonus_until','bonus_paid','penalty','courier_route'];
    const legacy=db.prepare('PRAGMA table_info(world_legacy_missions)').all();
    for(const key of extras)if(legacy.some(c=>c.name===key))
-    db.exec('ALTER TABLE world_agent_missions ADD COLUMN '+key+' INTEGER NOT NULL DEFAULT 0');
+    db.exec('ALTER TABLE world_agent_missions ADD COLUMN '+key+(key==='courier_route'?' TEXT':' INTEGER NOT NULL DEFAULT 0'));
    const names=['id','pilot','agent','kind','system','asset','target','progress','reward','lp','status','expires','ended_at',...extras.filter(key=>legacy.some(c=>c.name===key))].join(',');
    db.exec('INSERT INTO world_agent_missions('+names+') SELECT '+names+' FROM world_legacy_missions');
    db.exec('DROP TABLE world_legacy_missions');
@@ -55,6 +65,7 @@ function open(db,treasury,fitting,room){
   pilot TEXT NOT NULL,agent TEXT NOT NULL,bonus INTEGER NOT NULL CHECK(bonus>=0),
   PRIMARY KEY(pilot,agent),FOREIGN KEY(pilot,agent) REFERENCES world_agent_progress(pilot,agent))`);
  const columns=db.prepare('PRAGMA table_info(world_agent_missions)').all();
+ if(!columns.some(c=>c.name==='courier_route'))db.exec('ALTER TABLE world_agent_missions ADD COLUMN courier_route TEXT');
  for(const key of ['bonus_until','bonus_paid','penalty']){
   if(!columns.some(c=>c.name===key))db.exec('ALTER TABLE world_agent_missions ADD COLUMN '+key+' INTEGER NOT NULL DEFAULT 0');
  }
@@ -85,7 +96,8 @@ function open(db,treasury,fitting,room){
   return catalog.filter(a=>a.system===f.system).map(a=>{
    const access=eligibility({skills,settings:DEFAULTS,agentState:{standings}},a);
    const reward=Math.round(a.reward*(1+.05*(skills['Contract Negotiation']||0)));
-   return {...a,reward,route:a.specialization==='distribution'?route(a):null,eligible:access.eligible,required:access.required,standing:Math.max(...access.effective)};
+   const shipment=a.specialization==='distribution'?route(a):null;
+   return {...a,reward,target:shipment?.stops.length||a.target,route:shipment,eligible:access.eligible,required:access.required,standing:Math.max(...access.effective)};
   });
  }
  db.exec(`CREATE TABLE IF NOT EXISTS world_courier_holds(
@@ -95,6 +107,12 @@ function open(db,treasury,fitting,room){
  WHEN NEW.status IN ('expired','abandoned','claimed') BEGIN DELETE FROM world_courier_holds WHERE mission=NEW.id; END;`);
  const cargo=db.prepare('SELECT ship,destination,volume FROM world_courier_holds WHERE mission=?');
  const aboard=db.prepare('SELECT mission,volume FROM world_courier_holds WHERE ship=?');
+ function shipment(r,system){
+  const load=cargo.get(r.id);
+  const stops=r.courier_route?JSON.parse(r.courier_route):[load?.destination||route(AGENTS[r.agent]).destination];
+  const destination=stops[r.progress]||r.system;
+  return {...load,stops,destination,volume:25*(r.target-r.progress),path:pathTo(system,destination)};
+ }
  function carried(ship){return aboard.get(ship)?.volume||0;}
 
  db.exec("CREATE INDEX IF NOT EXISTS world_campaign_claims ON world_agent_missions(pilot,agent) WHERE status='claimed'");
@@ -108,7 +126,7 @@ function open(db,treasury,fitting,room){
    if(!record)break;
    seq=record.seq;completed++;
   }
-  const next=campaign[completed],shipment=mission?.agent===next?.id&&mission?.status==='active'&&mission.kind==='distribution'&&!mission.progress;
+  const next=campaign[completed],shipment=mission?.agent===next?.id&&mission?.status==='active'&&mission.kind==='distribution'&&mission.progress<mission.target;
   const destination=shipment?cargo.get(mission.id)?.destination:next?.system;
   return {completed,total:campaign.length,next,route:destination?pathTo(f.system,destination):[]};
  }
@@ -150,21 +168,29 @@ function open(db,treasury,fitting,room){
   }
   return {asset:o.asset,kind:o.kind,quantity:o.qty};
  }
- function state(f){const now=Date.now(),r=current.get(f.pilot),rep=reputation(f);return {campaign:itinerary(f,r),store:store(f,rep),agents:directory(f,rep),current:r?{...r,bonusLP:bonusLP(r),declineUntil:declineUntil(f.pilot,r.agent),route:r.kind==='distribution'?cargo.get(r.id)||route(AGENTS[r.agent]):null,expired:r.expires<=now,available:r.asset?balance.get(f.pilot,r.asset,r.system)?.amount||0:0}:null,history:db.prepare("SELECT id,agent,kind,status,reward,lp,bonus_paid,penalty,ended_at FROM world_agent_missions WHERE pilot=? AND status NOT IN ('offered','active') ORDER BY ended_at DESC,rowid DESC LIMIT 20").all(f.pilot),standings:progress.all(f.pilot).map(x=>({agent:x.agent,completed:x.completed,standing_bp:Math.round(rep.standings.agent[x.agent]*100)})),lp:db.prepare('SELECT corporation,amount FROM world_agent_lp WHERE pilot=?').all(f.pilot)};}
+ function state(f){const now=Date.now(),r=current.get(f.pilot),rep=reputation(f);return {campaign:itinerary(f,r),store:store(f,rep),agents:directory(f,rep),current:r?{...r,bonusLP:bonusLP(r),declineUntil:declineUntil(f.pilot,r.agent),route:r.kind==='distribution'?shipment(r,f.system):null,expired:r.expires<=now,available:r.asset?balance.get(f.pilot,r.asset,r.system)?.amount||0:0}:null,history:db.prepare("SELECT id,agent,kind,status,reward,lp,bonus_paid,penalty,ended_at FROM world_agent_missions WHERE pilot=? AND status NOT IN ('offered','active') ORDER BY ended_at DESC,rowid DESC LIMIT 20").all(f.pilot),standings:progress.all(f.pilot).map(x=>({agent:x.agent,completed:x.completed,standing_bp:Math.round(rep.standings.agent[x.agent]*100)})),lp:db.prepare('SELECT corporation,amount FROM world_agent_lp WHERE pilot=?').all(f.pilot)};}
  function victory(f,kind='security'){const r=current.get(f.pilot);if(r?.status==='active'&&r.kind===kind&&r.system===f.system&&r.expires>Date.now()&&r.progress<r.target)db.prepare('UPDATE world_agent_missions SET progress=progress+1 WHERE id=?').run(r.id);}
  function act(f,a){if(a.action==='redeem-loyalty')return redeem(f,a);const now=Date.now();let r=current.get(f.pilot);if(a.action==='request-mission'){
   const agent=directory(f).find(x=>x.id===a.agent);if(!agent)throw Error('Unsupported agent');if(!agent.eligible)throw Error('Insufficient standing');local(f,agent.system);
   if(r&&r.expires<=now){status.run('expired',now,r.id);r=null;}if(r)throw Error('Resolve current mission first');
   const last=db.prepare('SELECT MAX(ended_at) t FROM world_agent_missions WHERE pilot=? AND agent=?').get(f.pilot,agent.id).t||0;if(last+COOLDOWN>now)throw Error('Agent cooldown active');
-  const id=randomUUID();db.prepare("INSERT INTO world_agent_missions(id,pilot,agent,kind,system,asset,target,reward,lp,status,expires) VALUES(?,?,?,?,?,?,?,?,?,'offered',?)").run(id,f.pilot,agent.id,agent.specialization,agent.system,agent.asset,agent.target,agent.reward,agent.lp,now+TTL);return {mission:id,status:'offered'};
+  const id=randomUUID();db.prepare("INSERT INTO world_agent_missions(id,pilot,agent,kind,system,asset,target,reward,lp,status,expires,courier_route) VALUES(?,?,?,?,?,?,?,?,?,'offered',?,?)").run(id,f.pilot,agent.id,agent.specialization,agent.system,agent.asset,agent.target,agent.reward,agent.lp,now+TTL,agent.route?JSON.stringify(agent.route.stops):null);return {mission:id,status:'offered'};
  }
  if(!r||a.mission!==r.id)throw Error('Current mission changed');
  if(a.action==='deliver-mission'){
   const load=cargo.get(r.id);
   if(!load||load.ship!==f.ship||r.status!=='active'||r.expires<=now)throw Error('Use the ship carrying the active shipment');
   local(f,load.destination);
+  if(r.target>1&&a.stop!==r.progress)throw Error('Courier stop changed');
+  const progress=r.progress+1;
+  db.prepare('UPDATE world_agent_missions SET progress=? WHERE id=?').run(progress,r.id);
+  if(progress<r.target){
+   const next=JSON.parse(r.courier_route)[progress];
+   db.prepare('UPDATE world_courier_holds SET destination=?,volume=volume-25 WHERE mission=?').run(next,r.id);
+   return {status:'in-transit',progress,next};
+  }
   db.prepare('DELETE FROM world_courier_holds WHERE mission=?').run(r.id);
-  db.prepare('UPDATE world_agent_missions SET progress=1 WHERE id=?').run(r.id);
+
   return {status:'delivered'};
  }
  local(f,r.system);
@@ -172,7 +198,7 @@ function open(db,treasury,fitting,room){
  if(r.expires<=now)throw Error('Mission expired');
  if(a.action==='accept-mission'&&r.status==='offered'){
   if(r.kind==='distribution'){
-   const {destination,volume}=route(AGENTS[r.agent]);
+   const {destination,volume}=shipment(r,f.system);
    if(room(f)<volume*1000)throw Error('Free cargo space for the sealed shipment');
    db.prepare('INSERT INTO world_courier_holds VALUES(?,?,?,?)').run(r.id,f.ship,destination,volume);
   }

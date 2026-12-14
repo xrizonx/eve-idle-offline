@@ -241,10 +241,12 @@ function open(db,fitting){
    }
    const unit=quote(f,asset,1),path=[...parents,asset];
    for(const [part,count] of Object.entries(unit.reserved))expand(part,count*remaining,path);
-   components.push({asset,quantity:remaining,owned:unit.owned,jobs:Math.ceil(remaining/100)});
+   const batches=Math.floor(remaining/100),tail=remaining%100;
+   const duration=(batches?batches*quote(f,asset,100).duration:0)+(tail?quote(f,asset,tail).duration:0);
+   components.push({asset,quantity:remaining,owned:unit.owned,jobs:Math.ceil(remaining/100),duration});
   };
   for(const [asset,n] of Object.entries(q.reserved))expand(asset,n,[k]);
-  return {...q,plan:{components,sources:Object.fromEntries(sources)}};
+  return {...q,plan:{components,sources:Object.fromEntries(sources),serialDuration:components.reduce((ms,c)=>ms+c.duration,q.duration)}};
  }
  return {state,quote,preview,inventQuote,copyQuote,researchQuote,act};
 }

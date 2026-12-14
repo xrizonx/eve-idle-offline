@@ -42,6 +42,10 @@ pass('opt-in market priority, escrow refund and receipt isolation',()=>{
  fund('p',item,5);fund('q','ISK',100000);
  const ask=quote('q',item).buyPrice;
  place('p','sell',1,ask-1);place('p','sell',1,ask);place('p','sell',1,ask+1);
+ const estimate=require('./shared-commerce').open(db,{saleTax:()=>null}).sourceCosts;
+ const [plan]=estimate({id:'q',station:'Jita'},{[item]:4});
+ assert.deepEqual(plan.local,{players:2,npc:2,short:0,cost:String(4*ask-1)});
+ assert.equal(estimate({id:'p',station:'Jita'},{[item]:4})[0].local.players,0);
  const before=quote('q',item).availableToBuy,requestId='combined-vendor-buy-01';
  const order=()=>place('q','buy',4,ask+3,{includeNpc:true,requestId});
  db.exec("CREATE TRIGGER reject_vendor BEFORE INSERT ON world_npc_vendor_usage WHEN NEW.asset='Pyerite' BEGIN SELECT RAISE(ABORT,'injected');END");

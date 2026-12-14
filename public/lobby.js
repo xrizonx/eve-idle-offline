@@ -591,10 +591,16 @@ if(f.docked){const search=el('input'),select=el('select'),desc=el('p'),buy=el('b
   if(q.construction)report.append(el('p','Build time −'+q.construction.percent+'% · '+q.construction.skills.join(' · ')));
   for(const [k,n] of Object.entries(q.reserved))line(k+' × '+n,q.missing[k]?'Need '+q.missing[k]:'In stock');
   if(q.plan.components.length)report.append(el('h4','Build missing components in this order'));
-  for(const c of q.plan.components)line(c.asset+' × '+c.quantity,c.jobs+' job(s)'+(c.owned?'':' · Original needed'));
+  for(const c of q.plan.components)line(c.asset+' × '+c.quantity,c.jobs+' job(s) · '+Math.ceil(c.duration/1000)+' s'+(c.owned?'':' · Original needed'));
+  if(q.plan.components.length)line('Total build time in one slot',remainingTime(q.plan.serialDuration));
   if(Object.keys(q.plan.sources).length)report.append(el('h4','Remaining supplies after component builds'));
   for(const x of q.plan.sourcing)line(x.asset+' × '+(x.units+x.short).toLocaleString(),x.units.toLocaleString()+' from NPCs · '+x.cost.toLocaleString()+' ISK'+(x.short?' · Still need '+x.short.toLocaleString():''));
   if(q.plan.sourcing.length)line('Local NPC subtotal',q.plan.sourcing.reduce((n,x)=>n+x.cost,0).toLocaleString()+' ISK');
+  if(q.plan.sourcing.some(x=>x.local?.players)){
+   report.append(el('h4','Lowest local asks including player orders'));
+   for(const {asset,local} of q.plan.sourcing)line(asset,local.players.toLocaleString()+' player · '+local.npc.toLocaleString()+' NPC · '+BigInt(local.cost).toLocaleString()+' ISK'+(local.short?' · Still need '+local.short.toLocaleString():''));
+   line('Combined subtotal',q.plan.sourcing.reduce((n,x)=>n+BigInt(x.local.cost),0n).toLocaleString()+' ISK');
+  }
   report.append(el('p',(!q.owned?'Final blueprint required. ':'')+(!q.trained?'Training required. ':'')+'Estimate uses station stock and original research. No items or job slots reserved.'));
  });
  function describeJob(){resetPlan();const o=f.industry.offers.find(x=>x.asset===select.value),originalJobs=o?f.industry.jobs.filter(j=>!j.copy&&j.asset===o.asset&&j.station===f.system):[];

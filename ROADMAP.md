@@ -1,4 +1,4 @@
-# EvE-Offline-IDLEL3S v0.3G-dev255 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev256 — release roadmap
 
 ## Shared mission progression and industry
 
@@ -65,6 +65,10 @@ Regional NPC depth includes the remaining volume in both daily price tiers. Prod
 ## Coordinated electronic warfare
 
 When at least two active pilots contribute to a full jam, blocking a retaliation also removes up to 5 escort HP. A pilot counts once even when combining drones and fitted modules. Electronic Warfare levels III through V each add 10% of base signal strength to fitted ECM as well as drones.
+
+## Production planning with player orders
+
+Compare the NPC subtotal with the cheapest available combination of player and NPC orders at the current station. The estimate excludes your own offers and suspended sellers. Component times include research and training, with runs split into batches of up to 100. The one-slot estimate excludes queue waits and material acquisition.
 
 ## Siege and electronic warfare
 

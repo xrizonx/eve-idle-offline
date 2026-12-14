@@ -136,7 +136,21 @@ function open(db,{saleTax=()=>null}={}){
    const q=npc(p,asset,now,margin);
    const first=Math.min(needed,q?.availableToBuy||0);
    const second=Math.min(needed-first,q?.nextAsk?.amount||0);
-   return {asset,units:first+second,short:needed-first-second,
+   const asks=depth.all(asset,p.id).filter(x=>x.location===p.station&&x.side==='sell');
+   if(first)asks.push({price:q.buyPrice,amount:first,npc:true});
+   if(second)asks.push({...q.nextAsk,npc:true});
+   // Stable sort leaves player orders ahead of equal-priced station stock.
+   asks.sort((a,b)=>a.price-b.price);
+   let short=needed,players=0,total=0n;
+   for(const ask of asks){
+    if(!short)break;
+    const units=Math.min(short,ask.amount);
+    short-=units;
+    if(!ask.npc)players+=units;
+    total+=BigInt(units)*BigInt(ask.price);
+   }
+   const local={players,npc:needed-short-players,short,cost:String(total)};
+   return {asset,local,units:first+second,short:needed-first-second,
     cost:first*(q?.buyPrice||0)+second*(q?.nextAsk?.price||0)};
   });
  }

@@ -1,3 +1,6 @@
+## v0.3G-dev256
+Compare mixed market sourcing with NPC costs and calculate component build times.
+
 ## v0.3G-dev255
 Enable research and copying during queued production and explain original and queue locks.
 

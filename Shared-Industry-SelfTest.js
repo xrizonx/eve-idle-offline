@@ -266,6 +266,8 @@ pass('production preview expands only missing condensate without moving inventor
  fund('Offline Fullerite Condensate',1);fund('Water',1);fund('Offline Fullerite Gas',3);
  const q=act('industry-quote',{asset:'Symmetry Decryptor',quantity:2});
  assert.equal(q.plan.components.find(c=>c.asset==='Offline Fullerite Condensate').quantity,3);
+ const part=act('industry-quote',{asset:'Offline Fullerite Condensate',quantity:3});
+ assert.equal(q.plan.serialDuration,q.duration+part.duration);
  const water=q.plan.sourcing.find(x=>x.asset==='Water');
  assert.equal(water.units,5);assert(water.cost>0);assert.equal(water.short,0);
  assert.equal(q.plan.sources.Water,5);assert.equal(q.plan.sources['Offline Fullerite Gas'],9);

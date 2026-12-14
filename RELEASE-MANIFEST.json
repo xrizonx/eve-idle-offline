@@ -1,5 +1,5 @@
 {
-  "build": "0.3G-dev233",
+  "build": "0.3G-dev234",
   "files": [
     {
       "path": "ARTWORK-v03g23.md",
@@ -13,8 +13,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 109037,
-      "sha256": "19a1c5a7937247278278adea84daaa4096393d766256ced7140bc6b6ee000083"
+      "bytes": 109170,
+      "sha256": "64a716987ab32fe6175d5e1bb24091adbf8b7575899951e6c538ee5a05b87bb0"
     },
     {
       "path": "Diagnose-Artwork.cmd",
@@ -94,17 +94,17 @@
     {
       "path": "Release-Health.js",
       "bytes": 4522,
-      "sha256": "0c45ad9f898e921dc6d18a1dc4205f9e2a4a5c2be0becd1b2eb8559ffda844dc"
+      "sha256": "ddbf744c698f62863c6264fe63581f609f2b87e7d7c198a8f3894fa90432fb98"
     },
     {
       "path": "Release-Integrity.js",
       "bytes": 3098,
-      "sha256": "b7d66894ceeff2644734b15edf5e86abbe979a77f73893640d6ef3064f03281b"
+      "sha256": "13412d6b040af11d84843feeb3f2bdc4bac4efe3f8fdd1c924a6ee9535cfaf5d"
     },
     {
       "path": "Release-Preflight.js",
       "bytes": 2554,
-      "sha256": "f7115d5c5791968b136da085d67d109f879a4608bfbaf90f06e06475c7a54fd9"
+      "sha256": "a61135d1be444e065b7f9a9b9ffc963875db74cd8e6a7164b70d79021a3adcab"
     },
     {
       "path": "Release-Qualify.js",
@@ -114,12 +114,12 @@
     {
       "path": "Release-Recovery.js",
       "bytes": 2942,
-      "sha256": "e79c45068a357e23aed2d2c14c91abdcc491ae81058e207f5a8823c4b1e96817"
+      "sha256": "d8bfe9ca098d9d66971710a40f4cca09483789d03738780ea59381d608f9c00c"
     },
     {
       "path": "Release-Report.js",
       "bytes": 8335,
-      "sha256": "8d0b7aab25a1d7c9286eeff0abba970603e049f892ce02fc4249583bd7a998eb"
+      "sha256": "14cdd565e5275183d45d19ee907eb693f20c493768248f52f986ab66bfa422f6"
     },
     {
       "path": "SHARED-ECONOMY.md",
@@ -163,8 +163,8 @@
     },
     {
       "path": "Shared-Industry-SelfTest.js",
-      "bytes": 18655,
-      "sha256": "b0f74af4968624840c8604b3183a03e695de37c84203b85c9ba207f3859e51bb"
+      "bytes": 18799,
+      "sha256": "1c7db1a4da90544ed83ff72b12593743e47054a2b8a3d50154ca60ab0f39fbc8"
     },
     {
       "path": "Shared-Market-SelfTest.js",
@@ -919,7 +919,7 @@
     {
       "path": "server.js",
       "bytes": 26950,
-      "sha256": "351fd881bce3b1c6432b2cf6553517eceb857c3af978127f3c9019a10d830c99"
+      "sha256": "97cfbd6d4eb35dff6b97e5167d7b94dc32014382b7e43ff77f1efd1d5bc08982"
     },
     {
       "path": "shared-combat.js",
@@ -958,8 +958,8 @@
     },
     {
       "path": "shared-industry.js",
-      "bytes": 21742,
-      "sha256": "a805bbbf4e6294b0eda3289c81c7405b8eb40d0cba490f431ac1127e3e428539"
+      "bytes": 22730,
+      "sha256": "7294528dbbf83303c1a970cf4e747078e42931ff77a51cd659880b162f808224"
     },
     {
       "path": "shared-ledger.js",

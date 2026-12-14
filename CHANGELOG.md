@@ -1,3 +1,6 @@
+## v0.3G-dev234
+Add 29 invention paths covering every remaining II recipe, preserve legacy sources and check datacore availability.
+
 ## v0.3G-dev233
 Support fleet allies with six shield and armor repair drone types, independent cooldowns, trained repair output and credit for actual HP restored.
 

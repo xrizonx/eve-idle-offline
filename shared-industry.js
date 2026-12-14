@@ -28,6 +28,20 @@ registerCopies(['Offline Remote Armor Repairer','Multispectrum Energized Membran
 registerCopies(['Offline Remote Shield Booster','Offline Capacitor Transmitter','Cap Recharger'],
  ['High Energy Physics','Quantum Physics'],'Amarr Encryption Methods');
 registerCopies(['Mining Laser'],['Laser Physics','High Energy Physics'],'Amarr Encryption Methods');
+// Match paired equipment recipes to the existing local science and datacore markets.
+const disciplines={
+ laser:[['Laser Physics','High Energy Physics'],'Amarr Encryption Methods'],
+ hybrid:[['Quantum Physics','Mechanical Engineering'],'Gallente Encryption Methods'],
+ missile:[['High Energy Physics','Mechanical Engineering'],'Caldari Encryption Methods'],
+ projectile:[['Mechanical Engineering','Molecular Engineering'],'Minmatar Encryption Methods']
+};
+for(const [name,spec] of Object.entries(require('./weapon-runtime').specs)){
+ if(!name.endsWith(' II')||!recipes[name]||!recipes[name.slice(0,-1)])continue;
+ registerCopies([name.slice(0,-3)],...disciplines[spec.family]);
+}
+registerCopies(['Offline Beam Sentry','Offline Thermal Sentry','Offline Rail Sentry','Offline Artillery Sentry'],
+ ['Nanite Engineering','Mechanical Engineering'],'Gallente Encryption Methods');
+paths['Energy Turret']={product:'Pulse Laser II',science:disciplines.laser[0],encryption:disciplines.laser[1]};
 const advanced=new Map(Object.values(paths).map(x=>[x.product,x]));
 const PRODUCTS=Object.keys(recipes).sort((a,b)=>a.localeCompare(b));
 const supported=new Set(PRODUCTS),MAX=1000000000000000,RESEARCH_MAX=5;

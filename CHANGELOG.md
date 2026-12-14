@@ -1,3 +1,6 @@
+## v0.3G-dev255
+Enable research and copying during queued production and explain original and queue locks.
+
 ## v0.3G-dev254
 Scale fitted ECM with training and reward coordinated jams against fleet escorts.
 

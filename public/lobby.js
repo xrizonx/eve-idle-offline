@@ -762,12 +762,12 @@ function vendorBoard(v){
   if(!board)return;
   const term=search.value.trim().toLowerCase();
   const rows=board.rows.filter(q=>q.asset.toLowerCase().includes(term)&&(!owned.checked||inventory.has(q.asset)));
-  summary.textContent=rows.length+' items · '+board.station+' · NPC margin '+board.margin+'% after Trade and Broker Relations';
+  summary.textContent=rows.length+' items · '+board.station+' · NPC margin '+Number(board.margin.toFixed(2))+'% after trading skills';
   const fragment=document.createDocumentFragment();
   for(const q of rows){
    const row=el('article'),copy=el('div'),select=el('button','View market');
    copy.append(el('strong',q.asset+' · '+(inventory.get(q.asset)||0).toLocaleString()+' owned'),
-    el('small','Bid '+q.sellPrice.toLocaleString()+' ISK × '+q.availableToSell.toLocaleString()+
+    el('small',(q.discount?'Local supply −'+q.discount+'% · ':'')+'Bid '+q.sellPrice.toLocaleString()+' ISK × '+q.availableToSell.toLocaleString()+
     ' · Ask '+q.buyPrice.toLocaleString()+' ISK × '+q.availableToBuy.toLocaleString()));
    select.type='button';select.setAttribute('aria-label','View market for '+q.asset);
    select.onclick=()=>run(async()=>{

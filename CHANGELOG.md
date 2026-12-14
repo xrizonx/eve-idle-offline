@@ -1,3 +1,6 @@
+## v0.3G-dev235
+Price locally extracted ore and minerals below Jita at mining stations and show the supply adjustment on the NPC board.
+
 ## v0.3G-dev234
 Add 29 invention paths covering every remaining II recipe, preserve legacy sources and check datacore availability.
 

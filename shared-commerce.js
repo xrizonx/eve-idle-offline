@@ -65,9 +65,13 @@ function open(db,{saleTax=()=>null}={}){
  }
  function npc(p,asset,now=Date.now(),margin=spread(p.id),byAsset){
   if(!stockItems.has(asset))return null;
-  const base=ITEMS[asset].price,buyPrice=Math.ceil(base*(100+margin)/100),sellPrice=Math.max(1,Math.floor(base*(100-margin)/100)),day=Math.floor(now/DAY);
+  // Jita is the benchmark. Mining stations price local ore and its minerals below hub rates.
+  const ore=SYSTEMS[p.station]?.ore;
+  const discount=p.station==='Jita'?0:asset===ore?10:REFINE[ore]&&Object.hasOwn(REFINE[ore],asset)?5:0;
+  const base=ITEMS[asset].price,local=base*(100-discount)/100;
+  const buyPrice=Math.ceil(local*(100+margin)/100),sellPrice=Math.max(1,Math.floor(local*(100-margin)/100)),day=Math.floor(now/DAY);
   const limit=Math.max(1,Math.min(10000,Math.floor(2500000/Math.ceil(base*1.5))));const u=byAsset?byAsset.get(asset):usage.get(p.station,asset),sold=u?.day===day?u.sold:0,bought=u?.day===day?u.bought:0;
-  const terms={station:p.station,asset,day,buyPrice,sellPrice,limit};return {...terms,availableToBuy:Math.max(0,limit-sold),availableToSell:Math.max(0,limit-bought),quote:hash(terms),resetAt:(day+1)*DAY};
+  const terms={station:p.station,asset,day,buyPrice,sellPrice,limit};return {...terms,discount,availableToBuy:Math.max(0,limit-sold),availableToSell:Math.max(0,limit-bought),quote:hash(terms),resetAt:(day+1)*DAY};
  }
  function state(p,item){const now=Date.now();const nearby=db.prepare(`SELECT p.id,p.name FROM pilots p JOIN accounts a ON a.id=p.account_id JOIN world_flight_pilots f ON f.pilot=p.id WHERE p.account_id<>? AND a.suspended=0 AND f.system=? AND f.docked=1 AND f.arrival_at=0 ORDER BY p.name,p.id LIMIT 128`).all(active.get(p.id)?.account_id,p.station);
   const pending=db.prepare(`SELECT t.*,COALESCE(s.name,'Unavailable pilot') senderName,COALESCE(r.name,'Unavailable pilot') recipientName FROM world_direct_trades t LEFT JOIN pilots s ON s.id=t.sender LEFT JOIN pilots r ON r.id=t.recipient WHERE (t.sender=? OR t.recipient=?) AND t.status='pending' AND t.expires>? ORDER BY t.expires,t.id LIMIT 40`).all(p.id,p.id,now);

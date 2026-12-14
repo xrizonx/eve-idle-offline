@@ -100,6 +100,13 @@ pass('regional depth combines public station levels and preserves physical custo
  assert.throws(()=>book('Unknown region'));
  assert.throws(()=>act('regional-book',{item:'__proto__'}));
  db.exec("UPDATE world_flight_pilots SET system='Perimeter',docked=1 WHERE pilot='q';UPDATE world_owned_ships SET system='Perimeter' WHERE pilot='q';UPDATE world_economy_pilots SET station='Perimeter' WHERE id='q'");
+ const local=quote('q','Scordite'),hub=quote('q','Arkonor');
+ assert.equal(local.discount,10);assert.equal(quote('q','Pyerite').discount,5);assert.equal(hub.discount,0);
+ const prices=act('regional-book',{item:'Scordite'},'q').rows;
+ const benchmark=prices.find(x=>x.station==='Jita'),mine=prices.find(x=>x.station==='Perimeter');
+ assert.equal(mine.ask.price,local.buyPrice);assert.equal(mine.bid.price,local.sellPrice);
+ assert.ok(mine.ask.price<benchmark.ask.price&&mine.ask.price>benchmark.bid.price);
+ assert.deepEqual(act('npc-board',{},'q').rows.find(x=>x.asset==='Scordite'),local);
  fund('q',item,50,'Perimeter');
  const place=(quantity,price)=>act('place',{item,quantity,price,side:'sell'},'q');
  const o=place(5,103);place(7,103);place(3,105);

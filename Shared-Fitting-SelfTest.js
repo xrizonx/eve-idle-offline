@@ -2,6 +2,16 @@
 const assert=require('node:assert/strict'),{DatabaseSync}=require('node:sqlite'),{open}=require('./shared-economy'),{ITEMS,validateSharedFit}=require('./game');
 const db=new DatabaseSync(':memory:');db.exec(`PRAGMA foreign_keys=ON; CREATE TABLE accounts(id TEXT PRIMARY KEY,suspended INTEGER); CREATE TABLE pilots(id TEXT PRIMARY KEY,account_id TEXT,name TEXT,slot INTEGER); INSERT INTO accounts VALUES('a',0),('b',0); INSERT INTO pilots VALUES('p','a','Pilot',1),('q','b','Other',1);`);const e=open(db);for(const id of ['p','q']){db.exec('BEGIN');e.init(id);db.exec('COMMIT');}let n=0,seq=0;function pass(name,fn){fn();console.log('PASS '+name);n++;}function act(action,opts={},id='p',account='a'){return e.act(account,{pilot:id,action,requestId:'fitting-request-'+String(++seq).padStart(8,'0'),...opts});}const v=()=>act('view'),stock=asset=>v().inventory.find(r=>r.asset===asset)?.amount||0;const equip=(action,asset,extra={})=>act(action,{asset,ship:v().flight.activeShip,...extra});const buy=(asset,q=1,extra={})=>equip('buy-module',asset,{quantity:q,price:ITEMS[asset].price,...extra});
 pass('fresh pilot skills and catalog',()=>{assert.equal(v().flight.skills.offers.length,544);assert.equal(v().flight.fitting.offers.length,202);assert.deepEqual(v().flight.fitting.modules,[]);});
+pass('shared mastery and the fit quote use the combat multiplier',()=>{
+ const asset='Dual Light Pulse Laser I';
+ db.exec('SAVEPOINT mastery');
+ try{
+  db.exec("INSERT INTO world_pilot_skills VALUES('p','Small Energy Turret',3),('p','Small Pulse Laser Specialization',2)");
+  const m=v().flight.fitting.offers.find(x=>x.asset===asset).mastery;
+  assert.equal(m.percent,19);assert.equal(m.level,3);assert.equal(m.specialtyLevel,2);
+  assert.equal(equip('fit-preview',asset).moduleFactor,1.19);
+ }finally{db.exec('ROLLBACK TO mastery; RELEASE mastery');}
+});
 pass('preview validates without purchase or modification',()=>{
  const before=v(),ship=before.flight.activeShip;
  const p=equip('fit-preview','Cargo Expander');

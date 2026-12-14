@@ -20,7 +20,14 @@ function open(db){
  const balance=db.prepare('SELECT amount FROM world_ledger_balances WHERE owner=? AND asset=? AND location=?');
  const put=db.prepare('INSERT INTO world_ledger_balances VALUES(?,?,?,?) ON CONFLICT(owner,asset,location) DO UPDATE SET amount=excluded.amount');
  const levels=id=>Object.fromEntries(getLevel.all(id).map(r=>[r.skill,r.level]));
- function fitState(f,includeCatalog=true){const l=levels(f.pilot),mods=fitted.all(f.ship),h=SHIPS[f.hull],used=validateSharedFit(f.hull,mods.map(m=>m.asset),l),stock=includeCatalog?Object.fromEntries(db.prepare("SELECT asset,amount FROM world_ledger_balances WHERE owner=? AND location=? AND amount>0").all(f.pilot,f.system).map(r=>[r.asset,r.amount])):{};return {modules:mods,used,capacity:{...h.slots,cpu:h.cpu*(1+.05*(l['CPU Management']||0)),grid:h.grid*(1+.05*(l['Power Grid Management']||0)+.03*(l['Capacitor Systems']||0))},offers:includeCatalog?Object.entries(MODULES).filter(([asset,m])=>ITEMS[asset]&&Number.isSafeInteger(ITEMS[asset].price)&&ITEMS[asset].price>0).map(([asset,m])=>({asset,slot:m[0],cpu:m[1],grid:m[2],requires:m[3],eligible:reqMet(l,m[3]),price:ITEMS[asset].price,stock:Object.hasOwn(stock,asset)?stock[asset]:0})):[]};}
+ function mastery(asset,levels){
+  const {masteries,masteryFactor}=require('./weapon-runtime');
+  if(!Object.hasOwn(masteries,asset))return undefined;
+  const {skill,specialty}=masteries[asset];
+  return {skill,level:levels[skill]||0,specialty,specialtyLevel:levels[specialty]||0,
+   percent:Math.round(100*(masteryFactor(levels,asset)-1))};
+ }
+ function fitState(f,includeCatalog=true){const l=levels(f.pilot),mods=fitted.all(f.ship),h=SHIPS[f.hull],used=validateSharedFit(f.hull,mods.map(m=>m.asset),l),stock=includeCatalog?Object.fromEntries(db.prepare("SELECT asset,amount FROM world_ledger_balances WHERE owner=? AND location=? AND amount>0").all(f.pilot,f.system).map(r=>[r.asset,r.amount])):{};return {modules:mods.map(m=>({...m,mastery:mastery(m.asset,l)})),used,capacity:{...h.slots,cpu:h.cpu*(1+.05*(l['CPU Management']||0)),grid:h.grid*(1+.05*(l['Power Grid Management']||0)+.03*(l['Capacitor Systems']||0))},offers:includeCatalog?Object.entries(MODULES).filter(([asset,m])=>ITEMS[asset]&&Number.isSafeInteger(ITEMS[asset].price)&&ITEMS[asset].price>0).map(([asset,m])=>({asset,mastery:mastery(asset,l),slot:m[0],cpu:m[1],grid:m[2],requires:m[3],eligible:reqMet(l,m[3]),price:ITEMS[asset].price,stock:Object.hasOwn(stock,asset)?stock[asset]:0})):[]};}
  function skillState(id,includeCatalog=true){const l=levels(id),q=queue.all(id),future=projected(id);return {levels:l,training:training.get(id)||null,queue:q,queueLimit:10,offers:includeCatalog?Object.entries(SKILL_DATA).map(([skill,d])=>({skill,category:d.category,description:d.description,effectPreview:skillPreview(l,d,skill),level:l[skill]||0,requires:d.requires||{},eligible:(l[skill]||0)<5&&reqMet(l,d.requires),seconds:(l[skill]||0)<5?seconds(skill,(l[skill]||0)+1,l):0,queueEligible:(future[skill]||0)<5&&reqMet(future,d.requires),queueTarget:(future[skill]||0)+1,queueSeconds:(future[skill]||0)<5?seconds(skill,(future[skill]||0)+1,future):0})):[]};}
  function moduleBonus(f,effect,mods=fitted.all(f.ship)){
   return mods.reduce((sum,{asset})=>{
@@ -41,7 +48,8 @@ function open(db){
   let used;
   try{used=validateSharedFit(f.hull,mods.map(m=>m.asset),skills);}
   catch(error){return {eligible,reason:error.message};}
-  return {eligible,used,holds:holdCapacity(h,skills,moduleBonus(f,'cargo',mods)),
+  const moduleFactor=mastery(asset,skills)?require('./expansion-v03d3').weaponFactor({ship:f.hull,skills},asset):undefined;
+  return {eligible,used,moduleFactor,holds:holdCapacity(h,skills,moduleBonus(f,'cargo',mods)),
    travel:travelFactor(h,skills,moduleBonus(f,'travel',mods))};
  }
  function miningBonus(f){

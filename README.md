@@ -1,8 +1,8 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev215
+# EvE-Offline-IDLEL3S — v0.3G-dev216
 
 ## Ship mastery
 
-Matching module skills add 5% per level to the fitted contribution and matching specialties add 2%. Advanced hull purchases now check specialist training. Previously qualified offline pilots retain access to ships they owned before this change. Flexible mounts share the high slot limit. These are Idle rules.
+In shared fitting, search by module or skill and preview the combined hull and training multiplier. Matching module skills add 5% per level to the fitted contribution and matching specialties add 2%. Advanced hull purchases now check specialist training. Previously qualified offline pilots retain access to ships they owned before this change. Flexible mounts share the high slot limit. These are Idle rules.
 
 ## Skill coverage
 

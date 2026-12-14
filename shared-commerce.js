@@ -69,12 +69,15 @@ function open(db,{saleTax=()=>null}={}){
   const ore=SYSTEMS[p.station]?.ore;
   const discount=p.station==='Jita'?0:asset===ore?10:REFINE[ore]&&Object.hasOwn(REFINE[ore],asset)?5:0;
   const base=ITEMS[asset].price,local=base*(100-discount)/100;
-  const buyPrice=Math.ceil(local*(100+margin)/100),sellPrice=Math.max(1,Math.floor(local*(100-margin)/100)),day=Math.floor(now/DAY);
+  const sellPrice=Math.max(1,Math.floor(local*(100-margin)/100)),day=Math.floor(now/DAY);
   const baseLimit=Math.max(1,Math.min(10000,Math.floor(2500000/Math.ceil(base*1.5))));
   const quotaBonus=discount===10?25:discount===5?10:0;
   const limit=Math.floor(baseLimit*(100+quotaBonus)/100);
   const u=byAsset?byAsset.get(asset):usage.get(p.station,asset),sold=u?.day===day?u.sold:0,bought=u?.day===day?u.bought:0;
-  const terms={station:p.station,asset,day,buyPrice,sellPrice,limit};return {...terms,discount,quotaBonus,availableToBuy:Math.max(0,limit-sold),availableToSell:Math.max(0,limit-bought),quote:hash(terms),resetAt:(day+1)*DAY};
+  const scarce=discount>0&&sold*4>=limit*3;
+  const askDiscount=scarce?discount/2:discount;
+  const buyPrice=Math.ceil(base*(100-askDiscount)/100*(100+margin)/100);
+  const terms={station:p.station,asset,day,buyPrice,sellPrice,limit};return {...terms,discount,askDiscount,scarce,quotaBonus,availableToBuy:Math.max(0,limit-sold),availableToSell:Math.max(0,limit-bought),quote:hash(terms),resetAt:(day+1)*DAY};
  }
  function state(p,item){const now=Date.now();const nearby=db.prepare(`SELECT p.id,p.name FROM pilots p JOIN accounts a ON a.id=p.account_id JOIN world_flight_pilots f ON f.pilot=p.id WHERE p.account_id<>? AND a.suspended=0 AND f.system=? AND f.docked=1 AND f.arrival_at=0 ORDER BY p.name,p.id LIMIT 128`).all(active.get(p.id)?.account_id,p.station);
   const pending=db.prepare(`SELECT t.*,COALESCE(s.name,'Unavailable pilot') senderName,COALESCE(r.name,'Unavailable pilot') recipientName FROM world_direct_trades t LEFT JOIN pilots s ON s.id=t.sender LEFT JOIN pilots r ON r.id=t.recipient WHERE (t.sender=? OR t.recipient=?) AND t.status='pending' AND t.expires>? ORDER BY t.expires,t.id LIMIT 40`).all(p.id,p.id,now);

@@ -1,4 +1,4 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev241
+# EvE-Offline-IDLEL3S — v0.3G-dev242
 
 ## Shared mission progression and industry
 
@@ -9,6 +9,10 @@ Each material efficiency level on an original reduces new copy fees by 2%. Each 
 Claim newly accepted missions within six hours for 20% extra LP. The base reward remains available until mission expiry. Declining another offer from the same agent within four hours reduces agent standing by 0.05, corporation standing by 0.025 and faction standing by 0.0125. The mission panel shows the penalty window.
 
 New manufacturing quotes apply the same training and research calculation in both modes. Each shared research level counts as two offline levels. Materials round up per run. Installed jobs keep their original reservations and finish times.
+
+## Research fees and station supply
+
+New material and time research jobs cost 5% of the catalog price per target level (minimum 100 ISK per level). Cancelling before completion refunds the fee. Older jobs stay free. After 75% of local NPC stock sells, the discount on new purchases halves until the next UTC day. NPC bids and player orders stay unchanged.
 
 ## Siege and electronic warfare
 

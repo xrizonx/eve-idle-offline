@@ -69,7 +69,9 @@ function open(db,fitting){
  product TEXT NOT NULL,output INTEGER NOT NULL,success INTEGER NOT NULL CHECK(success IN (0,1)))`);
 
  const queueLimit=10;
- const jobs=db.prepare("SELECT j.id,j.station,j.asset,j.runs,j.ready_at AS readyAt,COALESCE(t.starts,0) AS starts,c.source AS copy,CASE WHEN i.job IS NOT NULL THEN 'invent' WHEN c.job IS NOT NULL AND c.source IS NULL THEN 'copy' ELSE COALESCE(r.kind,'manufacture') END kind,r.target FROM world_industry_jobs j LEFT JOIN world_inventions i ON i.job=j.id LEFT JOIN world_copy_jobs c ON c.job=j.id LEFT JOIN world_industry_schedule t ON t.job=j.id LEFT JOIN world_industry_research_jobs r ON r.job=j.id WHERE j.pilot=? ORDER BY j.ready_at,j.id");
+ if(!db.prepare('PRAGMA table_info(world_industry_research_jobs)').all().some(c=>c.name==='fee'))
+  db.exec('ALTER TABLE world_industry_research_jobs ADD COLUMN fee INTEGER NOT NULL DEFAULT 0');
+ const jobs=db.prepare("SELECT j.id,j.station,j.asset,j.runs,j.ready_at AS readyAt,COALESCE(t.starts,0) AS starts,c.source AS copy,CASE WHEN i.job IS NOT NULL THEN 'invent' WHEN c.job IS NOT NULL AND c.source IS NULL THEN 'copy' ELSE COALESCE(r.kind,'manufacture') END kind,r.target,r.fee AS researchFee FROM world_industry_jobs j LEFT JOIN world_inventions i ON i.job=j.id LEFT JOIN world_copy_jobs c ON c.job=j.id LEFT JOIN world_industry_schedule t ON t.job=j.id LEFT JOIN world_industry_research_jobs r ON r.job=j.id WHERE j.pilot=? ORDER BY j.ready_at,j.id");
  const stock=db.prepare('SELECT amount FROM world_ledger_balances WHERE owner=? AND asset=? AND location=?');
  const put=db.prepare('INSERT INTO world_ledger_balances VALUES(?,?,?,?) ON CONFLICT(owner,asset,location) DO UPDATE SET amount=excluded.amount');
  const amt=(f,k,loc=f.system)=>stock.get(f.pilot,k,loc)?.amount||0;
@@ -132,7 +134,10 @@ function open(db,fitting){
  return {...terms,missing,trained,owned:has,available:trained&&(has||!!source)&&terms.starts!==null&&Object.keys(missing).length===0,quote:digest(terms)};}
  function researchQuote(f,k,kind){if(!f.docked||f.arrival_at||!supported.has(k)||!['me','te'].includes(kind))throw Error('Dock and choose a research type and recipe');const r=levels(f,k),target=r[kind]+1,l=fitting.levels(f.pilot),metallurgy=kind==='me'?l.Metallurgy||0:0;
   const duration=6*target*(100-5*(l.Research||0))*(100-5*metallurgy);
-  const terms={station:f.system,asset:k,kind,target,duration,metallurgy};return {...terms,available:!!bp.get(f.pilot,f.system,k)&&target<=RESEARCH_MAX&&free(f,k,jobs.all(f.pilot)),quote:digest(terms)};}
+  const fee=Math.ceil(Math.max(100,ITEMS[k].price*.05)*target);
+  const terms={station:f.system,asset:k,kind,target,duration,metallurgy,fee};
+  const funded=amt(f,'ISK','global')>=fee;
+  return {...terms,funded,available:funded&&!!bp.get(f.pilot,f.system,k)&&target<=RESEARCH_MAX&&free(f,k,jobs.all(f.pilot)),quote:digest(terms)};}
  function act(f,a){if(!f.docked||f.arrival_at)throw Error('Dock to manage manufacturing');const k=a.asset;
  if(a.action==='buy-blueprint'){if(exclusive.has(k)||!supported.has(k)||a.price!==price(k)||bp.get(f.pilot,f.system,k))throw Error('Invalid or already owned blueprint');const isk=amt(f,'ISK','global');if(isk<a.price)throw Error('Insufficient ISK');put.run(f.pilot,'ISK','global',isk-a.price);db.prepare('INSERT INTO world_industry_blueprints VALUES(?,?,?)').run(f.pilot,f.system,k);return {asset:k,price:a.price};}
  if(a.action==='install-invention'){
@@ -179,7 +184,7 @@ function open(db,fitting){
   return {id,readyAt};
  }
  if(a.action==='install-job'){const q=quote(f,k,a.quantity,a.copy);if(a.quote!==q.quote||!q.available)throw Error('Job quote changed or requirements unmet');const id=crypto.randomUUID(),readyAt=(q.starts||Date.now())+q.duration;db.prepare('INSERT INTO world_industry_jobs VALUES(?,?,?,?,?,?)').run(id,f.pilot,f.system,k,q.runs,readyAt);if(q.copy)db.prepare('INSERT INTO world_copy_jobs VALUES(?,?,?,?,0)').run(id,q.copy,q.me,q.te);if(q.starts)db.prepare('INSERT INTO world_industry_schedule VALUES(?,?)').run(id,q.starts);for(const [asset,n] of Object.entries(q.reserved)){put.run(f.pilot,asset,f.system,amt(f,asset)-n);db.prepare('INSERT INTO world_industry_reserved VALUES(?,?,?)').run(id,asset,n);}return {id,asset:k,runs:q.runs,readyAt};}
- if(a.action==='install-research'){const q=researchQuote(f,k,a.kind);if(a.quote!==q.quote||!q.available)throw Error('Research quote changed or requirements unmet');const id=crypto.randomUUID(),readyAt=Date.now()+q.duration;db.prepare('INSERT INTO world_industry_jobs VALUES(?,?,?,?,?,?)').run(id,f.pilot,f.system,k,1,readyAt);db.prepare('INSERT INTO world_industry_research_jobs VALUES(?,?,?)').run(id,q.kind,q.target);return {id,asset:k,kind:q.kind,target:q.target,readyAt};}
+ if(a.action==='install-research'){const q=researchQuote(f,k,a.kind);if(a.quote!==q.quote||!q.available)throw Error('Research quote changed or requirements unmet');const id=crypto.randomUUID(),readyAt=Date.now()+q.duration;db.prepare('INSERT INTO world_industry_jobs VALUES(?,?,?,?,?,?)').run(id,f.pilot,f.system,k,1,readyAt);put.run(f.pilot,'ISK','global',amt(f,'ISK','global')-q.fee);db.prepare('INSERT INTO world_industry_research_jobs(job,kind,target,fee) VALUES(?,?,?,?)').run(id,q.kind,q.target,q.fee);return {id,asset:k,kind:q.kind,target:q.target,readyAt};}
  if(a.action==='deliver-ready-jobs'){
   if(!Array.isArray(a.jobs)||!a.jobs.length||a.jobs.length>13+queueLimit||new Set(a.jobs).size!==a.jobs.length||
    a.jobs.some(id=>typeof id!=='string'))throw Error('Select distinct ready jobs');
@@ -206,8 +211,8 @@ function open(db,fitting){
   }
   if(job.kind==='manufacture'){const n=amt(f,job.asset);if(n+job.runs>MAX)throw Error('Station stock limit reached');put.run(f.pilot,job.asset,f.system,n+job.runs);}}else{const r=levels(f,job.asset);if(r[job.kind]+1!==job.target)throw Error('Research level changed');r[job.kind]=job.target;db.prepare('INSERT INTO world_industry_research VALUES(?,?,?,?,?) ON CONFLICT(pilot,station,asset) DO UPDATE SET me=excluded.me,te=excluded.te').run(f.pilot,f.system,job.asset,r.me,r.te);}}
  else if(a.action==='cancel-job'){if(Date.now()>=job.readyAt)throw Error('Completed jobs must be delivered');
- if(job.kind==='copy'||job.kind==='invent'){
-  const fee=db.prepare('SELECT fee FROM world_copy_jobs WHERE job=?').get(job.id).fee;
+ if(job.researchFee||job.kind==='copy'||job.kind==='invent'){
+  const fee=job.researchFee||db.prepare('SELECT fee FROM world_copy_jobs WHERE job=?').get(job.id).fee;
   const wallet=amt(f,'ISK','global')+fee;if(wallet>MAX)throw Error('Wallet limit reached');
   put.run(f.pilot,'ISK','global',wallet);
  }

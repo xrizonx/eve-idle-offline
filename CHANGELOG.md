@@ -1,3 +1,6 @@
+## v0.3G-dev242
+Reserve and refund research fees and adjust regional NPC asks as local stock runs low.
+
 ## v0.3G-dev241
 Connect fitted ECM and dampeners to shared patrols and alternate siege siphons with escort surges.
 

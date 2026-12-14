@@ -24,9 +24,17 @@ pass('ordinary module blueprint purchase and original custody',()=>{buy(asset);a
 pass('research quote rejects missing blueprint and bad kind',()=>{assert(!act('research-quote',{asset:pack,kind:'me'}).available);assert.throws(()=>act('research-quote',{asset,kind:'constructor'}));});
 const base=act('industry-quote',{asset,quantity:2});
 pass('research install locks original and replay conflict',()=>{const q=act('research-quote',{asset,kind:'me'}),r={asset,kind:'me',quote:q.quote,requestId:'research-install-replay-1'};job=act('install-research',r).industryResult.id;assert(act('install-research',r).replayed);assert.throws(()=>act('install-research',{...r,kind:'te'}));assert(!act('industry-quote',{asset,quantity:1}).available);assert(!act('research-quote',{asset,kind:'te'}).available);assert.throws(()=>act('deliver-job',{job}));});
+pass('one research fee reserved across replay',()=>{
+ const q=act('research-quote',{asset,kind:'me'});
+ assert.equal(view().flight.industry.jobs[0].researchFee,q.fee);
+});
 pass('research restart and foreign job protection',()=>{reopen();assert.equal(view().flight.industry.jobs[0].id,job);assert.throws(()=>act('cancel-job',{job},'q'));assert.throws(()=>act('deliver-job',{job},'q'));});
 pass('ME delivery replay, lower inputs, no inventory output',()=>{ready(job);const r={job,requestId:'research-deliver-replay-1'};act('deliver-job',r);assert(act('deliver-job',r).replayed);assert.equal(offer(asset).me,1);assert.equal(stock(asset),0);const q=act('industry-quote',{asset,quantity:2});assert(q.reserved.Tritanium<base.reserved.Tritanium);assert.notEqual(q.quote,base.quote);});
-pass('TE cancel and stale quote',()=>{const q=act('research-quote',{asset,kind:'te'});job=installResearch(asset,'te');act('cancel-job',{job});assert.equal(offer(asset).te,0);job=installResearch(asset,'te');ready(job);act('deliver-job',{job});assert.equal(offer(asset).te,1);assert.throws(()=>act('install-research',{asset,kind:'te',quote:q.quote}));assert(act('industry-quote',{asset,quantity:2}).duration<base.duration);});
+pass('TE cancel and stale quote',()=>{const q=act('research-quote',{asset,kind:'te'});const wallet=view().wallet;
+ fund('ISK',q.fee-1);assert(!act('research-quote',{asset,kind:'te'}).available);
+ assert.throws(()=>act('install-research',{asset,kind:'te',quote:q.quote}));fund('ISK',wallet);
+ job=installResearch(asset,'te');assert.equal(view().wallet,wallet-q.fee);
+ reopen();act('cancel-job',{job});assert.equal(view().wallet,wallet);assert.equal(offer(asset).te,0);job=installResearch(asset,'te');ready(job);act('deliver-job',{job});assert.equal(offer(asset).te,1);assert.throws(()=>act('install-research',{asset,kind:'te',quote:q.quote}));assert(act('industry-quote',{asset,quantity:2}).duration<base.duration);});
 pass('research max five and cannot reuse completed job',()=>{for(let i=2;i<=5;i++){job=installResearch(asset,'me');ready(job);act('deliver-job',{job});}assert.equal(offer(asset).me,5);assert(!act('research-quote',{asset,kind:'me'}).available);assert.throws(()=>act('deliver-job',{job}));});
 pass('researched originals quote equivalent batches across offline and shared modes',()=>{
  const g=require('./game'),s=g.fresh(),bp=s.blueprints[asset];

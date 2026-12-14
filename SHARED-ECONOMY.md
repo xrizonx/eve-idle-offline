@@ -1,4 +1,8 @@
-# Shared economy — dev213
+# Shared economy — dev215
+
+## Ship mastery
+
+Matching module skills add 5% per level to the fitted contribution and matching specialties add 2%. Advanced hull purchases now check specialist training. Previously qualified offline pilots retain access to ships they owned before this change. Flexible mounts share the high slot limit. These are Idle rules.
 
 ## Skill coverage
 

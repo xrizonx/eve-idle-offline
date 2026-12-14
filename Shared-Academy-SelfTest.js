@@ -100,6 +100,24 @@ pass('all module masteries scale matching contributions once and ignore unrelate
   }
  }
 });
+pass('specialized hull progression preserves old pilot access but gates another purchase',()=>{
+ const g=require('./game'),s=g.fresh();
+ for(const h of Object.values(g.SHIPS).filter(h=>h.typeID)){
+  assert.ok(h.hardpoints);
+  if(h.role==='combat')assert.ok(h.combatBonus||h.universalWeaponFactor);
+ }
+ assert.equal(g.SHIPS.Tengu.requires['Caldari Strategic Cruiser'],1);
+ assert.equal(g.SHIPS.Erebus.requires['Gallente Titan'],1);
+ assert.equal(g.SHIPS.Paladin.requires['Amarr Battleship'],3);
+ s.isk=1e10;s.docked=true;
+ Object.assign(s.skills,g.SHIPS.Paladin.requires,{Trade:1});
+ const purchase=()=>g.act(s,{type:'ship',key:'Paladin'});
+ purchase();const id=s.owned.at(-1);
+ s.skills.Marauders=0;delete s.specialistHulls;
+ g.migrate(s);g.migrate(s);
+ assert.equal(s.legacyHulls.filter(k=>k===id).length,1);
+ assert.throws(purchase,/Marauders/);
+});
 pass('published ship catalog supports training, travel and physical hull packages',()=>{
  const {SHIPS,ITEMS,RECIPES,travelFactor,SKILL_DATA}=require('./game'),data=require('./ship-roadmap.json');
  const names=Object.values(data.groups).flat(),offers=new Set(v().flight.shipCatalog.map(x=>x.hull));

@@ -835,7 +835,7 @@ function shipBrowser(v,state,hangar){
     card.append(slots);
     const hp=s.hardpoints,trait=s.combatBonus;
     const mounts=!s.slots.high||hp&&!(hp.turrets||hp.launchers)?'No weapon mounts':
-     'Up to '+s.weaponSize+' · '+(hp?hp.turrets+' turret / '+hp.launchers+' launcher':'shared high slots');
+     'Up to '+s.weaponSize+' · '+(hp?.flexible?s.slots.high+' shared high slots':hp?hp.turrets+' turret / '+hp.launchers+' launcher':'shared high slots');
     card.append(el('span',mounts));
     if(trait)card.append(el('span',trait.family+' · +'+Number((100*trait.perLevel).toFixed(2))+'% per '+trait.skill+' level'));
    }

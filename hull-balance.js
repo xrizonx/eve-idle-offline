@@ -50,12 +50,53 @@ function expand(ships,items,packaged,recipes){
  }
 }
 // One local size classification for fit validation and both ship catalogs.
-function applySizes(ships){
+const previousRequirements=new Map();
+const classSkills={
+ Marauder:'Marauders','Black Ops':'Black Ops',Interdictor:'Interdictors',
+ 'Heavy Interdiction Cruiser':'Heavy Interdiction Cruisers',Logistics:'Logistics Cruisers',
+ 'Command Ship':'Command Ships','Command Destroyer':'Command Destroyers','Covert Ops':'Covert Ops',
+ 'Stealth Bomber':'Covert Ops','Lancer Dreadnought':'Lancer Dreadnoughts',
+ 'Jump Freighter':'Jump Freighters','Capital Industrial Ship':'Capital Industrial Ships',
+ 'Command Carrier':'Command Carriers','Expedition Command Ship':'Expedition Command Ships',
+ 'Flag Cruiser':'Flag Cruisers'
+};
+function specialize(name,h,raceID,skills){
+ const race=({1:'Caldari',2:'Minmatar',4:'Amarr',8:'Gallente',135:'Precursor',168:'EDENCOM'})[raceID];
+ const group=h.shipClass;
+ const racialClass=({Marauder:'Battleship','Black Ops':'Battleship',Supercarrier:'Carrier',
+  'Command Carrier':'Carrier','Force Auxiliary':'Carrier','Lancer Dreadnought':'Dreadnought',
+  'Heavy Interdiction Cruiser':'Cruiser',Logistics:'Cruiser','Command Ship':'Battlecruiser',
+  Interdictor:'Destroyer','Command Destroyer':'Destroyer','Stealth Bomber':'Frigate','Covert Ops':'Frigate'
+ })[group]||group;
+ const racial=race+' '+racialClass;
+ const special=classSkills[group];
+ const req={...h.requires};
+ const advanced=special||['Strategic Cruiser','Tactical Destroyer','Titan','Dreadnought','Carrier','Supercarrier','Force Auxiliary'].includes(group);
+ if(advanced||raceID===135||raceID===168){
+  if(skills[racial])req[racial]=Math.max(req[racial]||0,['Marauder','Black Ops'].includes(group)?3:1);
+  if(special)req[special]=Math.max(req[special]||0,1);
+  if(Object.keys(req).some(k=>req[k]!==h.requires[k])){
+   previousRequirements.set(name,h.requires);
+   h.requires=req;
+   h.idleBonus.skill=special||racial;
+  }
+ }
+ // Legacy unrestricted mounts remain interchangeable within the high-slot limit.
+ h.hardpoints??={turrets:h.slots.high,launchers:h.slots.high,flexible:true};
+ if(h.role!=='combat'||h.combatBonus||h.universalWeaponFactor)return;
+ const preferred=({1:'missile',2:'projectile',4:'laser',8:'hybrid',135:'laser',168:'hybrid'})[raceID]||'hybrid';
+ const family=h.largeLaunchers||!h.hardpoints.turrets?'missile':
+  preferred==='missile'&&(!h.hardpoints.launchers||h.largeTurrets)?'hybrid':preferred;
+ h.combatBonus={skill:h.idleBonus.skill,family,size:h.weaponSize,perLevel:advanced ? .05 : .03};
+}
+function applySizes(ships,skills){
+ const {raceIDs}=require('./ship-roadmap.json');
  const large=new Set(['Battleship','Siege Battleship','Titan','Dreadnought','Lancer Dreadnought','Black Ops','Marauder','Supercarrier','Carrier','Command Carrier','Force Auxiliary','Attack Battlecruiser']);
  const medium=new Set(['Cruiser','Battlecruiser','Heavy Assault Cruiser','Strategic Cruiser','Command Ship','Drone Cruiser','Armored Cruiser','Strike Battlecruiser','Force Recon Ship','Combat Recon Ship','Heavy Interdiction Cruiser','Logistics','Flag Cruiser','Expedition Command Ship','Combat Battlecruiser']);
  for(const [name,h] of Object.entries(ships)){
   const group=h.shipClass||name;
   h.weaponSize=h.largeTurrets||h.largeLaunchers||large.has(group)?'large':medium.has(group)?'medium':'small';
+  if(h.typeID)specialize(name,h,raceIDs[name],skills);
  }
 }
-module.exports={apply,prices,expand,applySizes};
+module.exports={previousRequirements,apply,prices,expand,applySizes};

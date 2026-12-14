@@ -1,3 +1,6 @@
+## v0.3G-dev215
+Specialize 119 hull training paths, give 194 more combat hulls matching bonuses and label flexible mounts while preserving existing fits.
+
 ## v0.3G-dev214
 Apply matched training to all 82 module contributions and show family and specialization levels in hull fitting.
 

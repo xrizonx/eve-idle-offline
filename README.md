@@ -1,4 +1,4 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev240
+# EvE-Offline-IDLEL3S — v0.3G-dev241
 
 ## Shared mission progression and industry
 
@@ -11,6 +11,8 @@ Claim newly accepted missions within six hours for 20% extra LP. The base reward
 New manufacturing quotes apply the same training and research calculation in both modes. Each shared research level counts as two offline levels. Materials round up per run. Installed jobs keep their original reservations and finish times.
 
 ## Siege and electronic warfare
+
+Fit Multispectral ECM I for four jam points at eight capacitor or Remote Sensor Dampener I for 45% mitigation at six capacitor. Matching hull bonuses apply. Both modules share a ten-second cooldown on the pilot and use the same signal meter as drones. The final siege escort alternates draining up to eight capacitor from the attacking ship and boosting retaliation. A full jam, a dampener or destroying the escort prevents the drain.
 
 Three-wave sieges require separate consent from every pilot. Health and cooldowns carry over. Wave three requires seven signal points for a jam and the escort boosts every second retaliation. Surviving contributors receive one final bounty.
 

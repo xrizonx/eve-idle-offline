@@ -1,3 +1,6 @@
+## v0.3G-dev241
+Connect fitted ECM and dampeners to shared patrols and alternate siege siphons with escort surges.
+
 ## v0.3G-dev240
 Scale mining station quotas for local resources and apply Metallurgy to material research.
 

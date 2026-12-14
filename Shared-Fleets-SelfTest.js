@@ -285,6 +285,11 @@ check('ECM wing shares one avoided retaliation and earns support credit',()=>{
 check('siege binds three-wave consent, persists each wave and pays contributors once',()=>{
  const original=ship('p'),carrier=v('p').flight.ships.find(x=>x.hull==='Venture').id;
  act('p','select-ship',{ship:carrier});
+ const jammer='Multispectral ECM I',damp='Remote Sensor Dampener I';
+ for(const asset of [jammer,damp]){
+  db.prepare("INSERT OR REPLACE INTO world_ledger_balances VALUES('p',?,'Jita',1)").run(asset);
+  act('p','fit-module',{ship:carrier,asset});
+ }
  const beforeSiege=v('p').wallet,pilot=id=>v(id).flight.combat.patrol;
  db.exec('UPDATE world_npc_patrols SET ready_at=0; UPDATE world_weapon_magazines SET ready_at=0; UPDATE world_combat_drones SET ready_at=0');
  for(const id of ['p','q'])act(id,'undock');
@@ -299,9 +304,33 @@ check('siege binds three-wave consent, persists each wave and pays contributors 
   const target=pilot('q');
   assert.equal(target.wave,wave);assert.equal(target.waves,3);assert.equal(target.signalMax,1+2*wave);
   assert.equal(target.signal,0);assert.equal(v('q').wallet,wallet);
+  const pulse={ship:carrier,encounter:pilot('p').id,asset:jammer,requestId:'siege-ewar-pulse-'+wave};
+  if(wave===1){
+   assert.equal(pilot('p').electronic.length,2);
+   assert.throws(()=>act('q','ewar-patrol',{ship:ship('q'),asset:jammer,encounter:target.id}));
+   db.prepare('INSERT OR REPLACE INTO world_ship_energy VALUES(?,0,?)').run(carrier,Date.now()+60000);
+   assert.throws(()=>act('p','ewar-patrol',pulse),/capacitor/);
+   db.prepare('DELETE FROM world_ship_energy WHERE ship=?').run(carrier);
+   assert.equal(act('p','ewar-patrol',pulse).combatResult.cost,8);
+   assert(act('p','ewar-patrol',pulse).replayed);
+   assert.equal(pilot('q').signal,3);
+  }
+  if(wave===2){
+   assert.throws(()=>act('p','ewar-patrol',pulse),/cycling/);
+  }
   if(wave===3){
-   db.exec('UPDATE world_group_patrols SET turns=1');
+   assert(pilot('q').siphon);
+   db.exec('UPDATE world_ship_damage SET shield=300,armor=300,hull=300; UPDATE world_weapon_magazines SET ready_at=0');
+   const hit=act('q','fire-patrol',{...fire,encounter:target.id}).combatResult;
+   assert.equal(hit.shot.drained,8);
+   db.exec('UPDATE world_npc_patrols SET ewar_ready=0');
+   assert.equal(act('p','ewar-patrol',{...pulse,asset:damp}).combatResult.dampen,45);
+   assert.equal(pilot('q').dampen,45);
    assert(pilot('p').surge);
+   db.exec('UPDATE world_group_patrols SET turns=2; UPDATE world_weapon_magazines SET ready_at=0; UPDATE world_ship_damage SET shield=300,armor=300,hull=300');
+   const blocked=act('q','fire-patrol',{...fire,encounter:target.id}).combatResult.shot;
+   assert.equal(blocked.dampened,45);assert.equal(blocked.drained,undefined);
+   assert.equal(pilot('p').jams,1);
   }
   db.exec('UPDATE world_npc_patrols SET hp=1; UPDATE world_weapon_magazines SET ready_at=0');
   const cmd={...fire,encounter:target.id,requestId:'siege-final-shot-'+wave};
@@ -311,7 +340,7 @@ check('siege binds three-wave consent, persists each wave and pays contributors 
   assert(act('q','fire-patrol',cmd).replayed);
   if(wave===3){assert(target.bounty>0);assert.equal(v('q').wallet,wallet+target.bounty);}
  }
- assert.equal(v('p').wallet,beforeSiege);
+ assert.equal(v('p').wallet,beforeSiege+v('q').wallet-wallet);
  for(const id of ['p','q'])act(id,'dock');
  act('p','select-ship',{ship:original});
  db.exec("UPDATE world_ledger_balances SET amount=100000 WHERE asset='ISK'");

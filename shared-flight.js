@@ -182,7 +182,7 @@ function open(db){
   if(p.cycle_ready)throw Error('Claim or cancel mining before moving or changing cargo');
   if(f.arrival_at&&action!=='arrive')throw Error('Complete travel before other flight actions');
   const wingCommand=['deploy-drone','recall-drone'].includes(action)&&Object.hasOwn(require('./game').DRONES,a.asset)&&!!(require('./game').DRONES[a.asset].dps||require('./game').DRONES[a.asset].supportLayer||require('./game').DRONES[a.asset].ecm);
-  if(combat.active(f)&&!wingCommand&&!['support-patrol','fire-patrol','drone-strike','retreat-patrol','load-ammo'].includes(action))combat.guard(f);
+  if(combat.active(f)&&!wingCommand&&!['support-patrol','ewar-patrol','fire-patrol','drone-strike','retreat-patrol','load-ammo'].includes(action))combat.guard(f);
   if(['hack-exploration','start-exploration','claim-exploration','cancel-exploration'].includes(action)){
    const explorationResult=exploration.act(f,a);
    if(action==='claim-exploration'&&['data','relic'].includes(a.kind)&&explorationResult.quantity>0)missions.victory(f,'exploration');
@@ -190,7 +190,7 @@ function open(db){
   }
   exploration.guard(f);
   if(['redeem-loyalty','deliver-mission','request-mission','accept-mission','decline-mission','abandon-mission','claim-mission','expire-mission'].includes(action))return {missionResult:missions.act(f,a)};
-  if(['start-patrol','start-risk-patrol','support-patrol','fire-patrol','drone-strike','retreat-patrol','repair-ship'].includes(action)){const result=combat.act(f,a,groupLaunch);return {...state(p.id,false),combatResult:result};}
+  if(['start-patrol','start-risk-patrol','support-patrol','ewar-patrol','fire-patrol','drone-strike','retreat-patrol','repair-ship'].includes(action)){const result=combat.act(f,a,groupLaunch);return {...state(p.id,false),combatResult:result};}
   if(action==='loot-wreck'){const result=wrecks.loot(f,a);if(result.recovered)missions.victory(f,'salvage');return {...state(p.id,false),loot:result};}
   if(action==='undock'){if(!f.docked)throw Error('Already undocked');db.prepare('UPDATE world_flight_pilots SET docked=0 WHERE pilot=?').run(p.id);}
   else if(action==='dock'){if(f.docked||!SYSTEMS[f.system].station)throw Error('Cannot dock');db.prepare('UPDATE world_flight_pilots SET docked=1 WHERE pilot=?').run(p.id);}

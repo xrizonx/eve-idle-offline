@@ -28,6 +28,7 @@ $('notice-panel').ontoggle=()=>{if($('notice-panel').open)run(()=>refreshNotices
 function economyId(){const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);return Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');}
 async function economyAction(action,extra={}){return api('economy',{pilot:$('economy-pilot').value,item:$('economy-item').value.trim(),action,requestId:economyId(),...extra});}
 let economyDronesOpen=false,economyCatalogLoaded=false,economyFittingOpen=false,economyTrainingOpen=false,economyIndustryOpen=false,economyCommerceOpen=false,economyTreasuryOpen=false,economyWeaponsOpen=false,economyCombatOpen=false;
+let industryDraft={};
 async function refreshEconomy(slot){if(!economyCatalogLoaded){const c=await api('notice-catalog');for(const item of c.items){const o=el('option');o.value=item;$('economy-items').append(o);}economyCatalogLoaded=true;}const sel=$('economy-pilot'),previous=sel.value,state=$('economy-state'),book=$('economy-book');
  const showing=state.dataset.pilot;
  let r,v;
@@ -273,21 +274,27 @@ const readyJobs=f.industry.jobs.filter(j=>j.station===f.system&&v.now>=j.readyAt
   collect.onclick=()=>run(async()=>{await economyAction('deliver-ready-jobs',{jobs:readyJobs.map(j=>j.id)});await refreshEconomy();});
   industry.append(collect);
  }
- industry.append(el('p','One base slot · +1 per Mass Production or Advanced Mass Production level · +1 per two Production Management levels.'));
+ const slotHelp=el('details');slotHelp.append(el('summary','Training for more job slots'));industry.append(slotHelp);
+ slotHelp.append(el('p','One base slot · +1 per Mass Production or Advanced Mass Production level · +1 per two Production Management levels.'));
  for(const skill of ['Mass Production','Advanced Mass Production','Production Management']){
   const level=f.skills.levels[skill]||0,next=skill==='Production Management'?2+2*Math.floor(level/2):level+1;
   if(next>5)continue;
   const train=el('button',skill+' '+next+' · +1 slot');train.type='button';
-  train.onclick=()=>state.querySelector('.skill-library').showPlan(skill,{[skill]:next});industry.append(train);
+  train.onclick=()=>state.querySelector('.skill-library').showPlan(skill,{[skill]:next});slotHelp.append(train);
  }
 for(const j of f.industry.jobs){const r=el('div');r.className='lobby-archive-row';r.append(el('span',(j.kind==='invent'?j.asset+' · Invention':j.kind==='copy'?j.asset+' · Copy · '+j.runs+' runs':j.kind==='manufacture'?j.runs+' × '+j.asset+(j.copy?' · using copy':''):j.asset+' · '+j.kind.toUpperCase()+' '+j.target)+' · '+j.station+' · '+(v.now>=j.readyAt?'Ready':v.now<j.starts?'Queued · starts '+new Date(j.starts).toLocaleString():'Finishes '+new Date(j.readyAt).toLocaleString())));if(f.docked&&j.station===f.system){const b=el('button',v.now>=j.readyAt?'Deliver':'Cancel…');b.type='button';b.onclick=()=>{if(v.now>=j.readyAt||confirm('Cancel job and recover any reserved materials?'))run(async()=>{const response=await economyAction(v.now>=j.readyAt?'deliver-job':'cancel-job',{job:j.id});await refreshEconomy();if(response.industryResult.success!=null)alert(response.industryResult.success?'Invention succeeded. Check station copies.':'Invention failed. One source run was spent.');});};r.append(b);}industry.append(r);}
 if(f.docked){const search=el('input'),select=el('select'),desc=el('p'),buy=el('button','Buy original…'),install=el('button','Quote job…'),me=el('button','Research ME…'),te=el('button','Research TE…');search.placeholder='Search recipes';search.setAttribute('aria-label','Search manufacturing recipes');select.setAttribute('aria-label','Manufacturing recipe');buy.type=install.type=me.type=te.type='button';const planRuns=el('input'),preview=el('button','Plan production'),report=el('div');
- planRuns.type='number';planRuns.value='1';planRuns.min='1';planRuns.max='100';planRuns.required=true;
+ const pilot=$('economy-pilot').value;
+ if(industryDraft.pilot!==pilot||industryDraft.station!==f.system)industryDraft={pilot,station:f.system};
+ const draft=industryDraft,actions=el('div'),transfer=el('div'),inputs=el('div'),lookup=el('div');
+ actions.className='job-actions';inputs.className='job-runs';transfer.className='job-gift';lookup.className='job-lookup';
+ search.type='search';search.value=draft.search||'';
+ planRuns.type='number';planRuns.value=draft.runs||'1';planRuns.min='1';planRuns.max='100';planRuns.required=true;
  planRuns.setAttribute('aria-label','Production runs');
  preview.type='button';report.setAttribute('aria-live','polite');report.className='production-report';
  let revision=0;
  function resetPlan(){revision++;report.replaceChildren();preview.disabled=!select.value||!planRuns.validity.valid;}
- planRuns.oninput=resetPlan;
+ planRuns.oninput=()=>{draft.runs=planRuns.value;describeJob();};
  preview.onclick=()=>run(async()=>{
   const version=++revision;
   const q=await economyAction('industry-quote',{asset:select.value,quantity:Number(planRuns.value)});
@@ -301,9 +308,23 @@ if(f.docked){const search=el('input'),select=el('select'),desc=el('p'),buy=el('b
   for(const [k,n] of Object.entries(q.plan.sources))line(k,n.toLocaleString()+' units');
   report.append(el('p',(!q.owned?'Final blueprint required. ':'')+(!q.trained?'Training required. ':'')+'Estimate uses station stock and original research. No items or job slots reserved.'));
  });
- function describeJob(){resetPlan();const o=f.industry.offers.find(x=>x.asset===select.value),locked=!!o&&f.industry.jobs.some(j=>!j.copy&&j.asset===o.asset&&j.station===f.system),full=f.industry.jobs.filter(j=>j.readyAt>v.now).length>=f.industry.limit;desc.textContent=o?(o.owned?'Original owned · ME '+o.me+' · TE '+o.te:o.invented?'Requires invention':o.price+' ISK for original')+' · '+Object.entries(o.materials).map(([a,n])=>n+' '+a).join(', ')+' base per run'+(f.industry.paths[o.asset]?' · Copy to invent '+f.industry.paths[o.asset].product:''):'No matching recipe';buy.disabled=!o||o.invented||o.owned||v.wallet<o.price;install.disabled=!o||!o.owned||f.industry.jobs.length>=f.industry.limit+f.industry.queueLimit||
- f.industry.jobs.some(j=>j.asset===o.asset&&j.station===f.system&&j.kind!=='manufacture');
- install.textContent=full||locked?'Quote queued job…':'Quote job…';me.disabled=install.disabled||full||locked||o?.me>=f.industry.researchMax;te.disabled=install.disabled||full||locked||o?.te>=f.industry.researchMax;}function recipeOptions(){const prev=select.value;select.replaceChildren();for(const o of f.industry.offers.filter(o=>o.asset.toLowerCase().includes(search.value.toLowerCase()))){const opt=el('option',(o.owned?'✓ ':'')+o.asset);opt.value=o.asset;select.append(opt);}if([...select.options].some(x=>x.value===prev))select.value=prev;describeJob();}search.oninput=recipeOptions;select.onchange=describeJob;recipeOptions();buy.onclick=()=>{const o=f.industry.offers.find(x=>x.asset===select.value);if(o&&confirm('Buy original for '+o.price+' ISK at this station?'))run(async()=>{await economyAction('buy-blueprint',{asset:o.asset,price:o.price});await refreshEconomy();});};install.onclick=()=>{const qty=prompt('Manufacturing runs (1–100)',planRuns.value);if(qty===null)return;run(async()=>{const q=await economyAction('industry-quote',{asset:select.value,quantity:Number(qty)});if(!q.available)throw Error('Job unavailable. Missing: '+JSON.stringify(q.missing));if(confirm((q.starts?'Scheduled start '+new Date(q.starts).toLocaleString()+'. ':'Start now. ')+'Reserve '+Object.entries(q.reserved).map(([a,n])=>n+' '+a).join(', ')+' for '+q.runs+' units in '+Math.ceil(q.duration/1000)+' seconds?')){await economyAction('install-job',{asset:q.asset,quantity:q.runs,quote:q.quote});await refreshEconomy();}});};function research(kind){run(async()=>{const q=await economyAction('research-quote',{asset:select.value,kind});if(!q.available)throw Error('Research unavailable');if(confirm('Research '+q.asset+' to '+kind.toUpperCase()+' '+q.target+' in '+Math.ceil(q.duration/1000)+' seconds?')){await economyAction('install-research',{asset:q.asset,kind,quote:q.quote});await refreshEconomy();}});}me.onclick=()=>research('me');te.onclick=()=>research('te');const duplicate=el('button',f.skills.levels.Research?'Copy original…':'Train Research I');duplicate.type='button';
+ function describeJob(){resetPlan();const o=f.industry.offers.find(x=>x.asset===select.value),locked=!!o&&f.industry.jobs.some(j=>!j.copy&&j.asset===o.asset&&j.station===f.system),full=f.industry.jobs.filter(j=>j.readyAt>v.now).length>=f.industry.limit;draft.search=search.value;draft.asset=select.value;
+ desc.className='job-recipe';desc.replaceChildren();
+ if(o){
+  const ownership=o.owned?'Original owned · ME '+o.me+' · TE '+o.te:o.invented?'Requires an invented copy':o.price.toLocaleString()+' ISK for original';
+  desc.append(idleSymbol('blueprints',o.asset),el('strong',ownership));
+  desc.append(el('span','Base per run · '+Object.entries(o.materials).map(([a,n])=>n.toLocaleString()+' '+a).join(' · ')));
+  if(f.industry.paths[o.asset])desc.append(el('span','Copy to invent '+f.industry.paths[o.asset].product));
+  if(!o.owned&&!o.invented&&v.wallet<o.price)desc.append(el('small','Short by '+(o.price-v.wallet).toLocaleString()+' ISK'));
+  if(locked)desc.append(el('small','Original in use · finish the current job before research or transfer'));
+  if(full)desc.append(el('small','All slots active · manufacturing may be queued'));
+  if(!planRuns.validity.valid)desc.append(el('small','Enter 1–100 whole runs'));
+ }else desc.textContent='No matching recipe. Clear the search to see all recipes.';
+ transfer.hidden=!o?.owned||locked;
+ buy.hidden=!!o?.owned||!!o?.invented;
+ buy.disabled=!o||o.invented||o.owned||v.wallet<o.price;install.disabled=!o||!o.owned||f.industry.jobs.length>=f.industry.limit+f.industry.queueLimit||
+ f.industry.jobs.some(j=>!j.copy&&j.asset===o.asset&&j.station===f.system&&j.kind!=='manufacture');
+ install.textContent=full||locked?'Quote queued job…':'Quote job…';me.disabled=install.disabled||full||locked||o?.me>=f.industry.researchMax;te.disabled=install.disabled||full||locked||o?.te>=f.industry.researchMax;install.disabled||=!planRuns.validity.valid;duplicate.disabled=!!f.skills.levels.Research&&(!o?.owned||locked||full);}function recipeOptions(){const prev=select.value||draft.asset;select.replaceChildren();for(const o of f.industry.offers.filter(o=>o.asset.toLowerCase().includes(search.value.toLowerCase()))){const opt=el('option',(o.owned?'✓ ':'')+o.asset);opt.value=o.asset;select.append(opt);}if([...select.options].some(x=>x.value===prev))select.value=prev;describeJob();}search.oninput=recipeOptions;select.onchange=describeJob;buy.onclick=()=>{const o=f.industry.offers.find(x=>x.asset===select.value);if(o&&confirm('Buy original for '+o.price+' ISK at this station?'))run(async()=>{await economyAction('buy-blueprint',{asset:o.asset,price:o.price});await refreshEconomy();});};install.onclick=()=>{const qty=planRuns.value;run(async()=>{const q=await economyAction('industry-quote',{asset:select.value,quantity:Number(qty)});if(!q.available){const needs=Object.entries(q.missing).map(([k,n])=>n.toLocaleString()+' '+k);report.replaceChildren(el('p',needs.length?'Missing supplies · '+needs.join(', '):!q.trained?'Complete required manufacturing training.':'Check the original and available queue slots.'));return;}if(confirm(q.asset+' · '+(q.starts?'Scheduled start '+new Date(q.starts).toLocaleString()+'. ':'Start now. ')+'Reserve '+Object.entries(q.reserved).map(([a,n])=>n+' '+a).join(', ')+' for '+q.runs+' units in '+Math.ceil(q.duration/1000)+' seconds?')){await economyAction('install-job',{asset:q.asset,quantity:q.runs,quote:q.quote});await refreshEconomy();}});};function research(kind){run(async()=>{const q=await economyAction('research-quote',{asset:select.value,kind});if(!q.available)throw Error('Research unavailable');if(confirm('Research '+q.asset+' to '+kind.toUpperCase()+' '+q.target+' in '+Math.ceil(q.duration/1000)+' seconds?')){await economyAction('install-research',{asset:q.asset,kind,quote:q.quote});await refreshEconomy();}});}me.onclick=()=>research('me');te.onclick=()=>research('te');const duplicate=el('button',f.skills.levels.Research?'Copy original…':'Train Research I');duplicate.type='button';
  duplicate.onclick=()=>{
   if(!f.skills.levels.Research)return state.querySelector('.skill-library').showPlan('Blueprint copying',{Research:1});
   const quantity=Number(prompt('Runs on this copy (1–100)','1'));if(!quantity)return;
@@ -314,7 +335,10 @@ if(f.docked){const search=el('input'),select=el('select'),desc=el('p'),buy=el('b
    await economyAction('install-copy',{asset:q.asset,quantity,quote:q.quote});await refreshEconomy();
   });
  };
- industry.append(search,select,desc,el('span','Runs'),planRuns,preview,report,buy,install,me,te,duplicate);
+ lookup.append(search,select);inputs.append(el('span','Runs'),planRuns,preview);
+ actions.append(buy,install,me,te,duplicate);
+ industry.append(lookup,desc,inputs,report,actions,transfer);
+ recipeOptions();
  if(v.commerce?.nearby.length){
   const recipient=el('select'),gift=el('button','Gift selected original…');
   recipient.setAttribute('aria-label','Original blueprint recipient');
@@ -325,7 +349,7 @@ if(f.docked){const search=el('input'),select=el('select'),desc=el('p'),buy=el('b
    if(confirm('Give the unlimited '+o.asset+' original and all research (ME '+o.me+', TE '+o.te+') to '+recipient.selectedOptions[0].textContent+' for free? This is permanent.'))
     run(async()=>{await economyAction('transfer-original',{asset:o.asset,me:o.me,te:o.te,target});await refreshEconomy();});
   };
-  industry.append(recipient,gift);
+  transfer.append(recipient,gift);
  }
  const library=el('details');library.append(el('summary','Station blueprint copies · '+f.industry.copies.length));
  for(const c of f.industry.copies){

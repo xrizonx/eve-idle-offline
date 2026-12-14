@@ -390,3 +390,14 @@ header{background:#111d2a}.card,#status,.kpi{border-color:var(--border)}.card>h3
 @media(max-width:800px){#economy-state .pilot-bridge nav{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:480px){#economy-state>details{padding-inline:10px}#economy-state>details>summary{margin-inline:-10px;padding-inline:10px}#economy-state .pilot-bridge nav button{font-size:12px;overflow-wrap:anywhere}}
 [data-eve-theme=contrast] #economy-state{--edge:#ccc;--panel:#000;--aqua:#fff}
+
+.job-lookup,.job-actions,.job-runs,.job-gift:not([hidden]){display:grid;gap:8px;margin-block:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.job-runs{grid-template-columns:auto minmax(54px,86px) minmax(0,1fr);align-items:center}
+.job-lookup>*,.job-actions>*,.job-runs>*,.job-gift>*{width:100%;min-width:0;margin:0!important;white-space:normal}
+.job-recipe{display:grid;grid-template-columns:auto 1fr;column-gap:12px;row-gap:3px;background:#132b3e;padding:12px;border-radius:8px}
+.job-recipe>*{grid-column:2;min-width:0}
+.job-recipe .idle-symbol{grid-column:1;grid-row:1/3}
+.job-recipe strong{color:#abe9ed}.job-recipe small{color:#ffcf8b;font-size:.88rem}
+.pilot-industry>details{padding:10px 0}.pilot-industry>details>summary{cursor:pointer;color:#b8d8eb}
+.pilot-industry>details>button{margin:4px}
+@media(max-width:490px){.job-runs{grid-template-columns:auto 1fr}.job-runs button{grid-column:1/-1}.job-actions{grid-template-columns:1fr 1fr}.job-recipe .idle-symbol{width:32px;height:32px}}

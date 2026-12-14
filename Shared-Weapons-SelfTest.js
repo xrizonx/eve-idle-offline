@@ -17,6 +17,23 @@ try{start();db.exec(`CREATE TABLE accounts(id TEXT PRIMARY KEY,suspended INTEGER
  check('cannot shoot before reload; consumes one shot and replay is safe',()=>{assert.throws(()=>act('practice-fire',{...args(),asset:'EMP S'}));ready();const requestId='weapons-fire-replay-0001';const shot=act('practice-fire',{...args(),asset:'EMP S',requestId});assert.equal(shot.weaponResult.remaining,15);assert.equal(shot.weaponResult.consumed,1);assert.equal(act('practice-fire',{...args(),asset:'EMP S',requestId}).replayed,true);assert.throws(()=>act('practice-fire',{...args(),asset:'EMP S'}));assert.equal(w().quantity,15);});
  check('cooldown survives restart',()=>{const until=w().readyAt;db.close();start();e=open(db);assert.equal(w().readyAt,until);assert.throws(()=>act('practice-fire',{...args(),asset:'EMP S'}));});
  check('unload only docked and crystal retained',()=>{ready();assert.throws(()=>act('unload-ammo',{...args(),asset:'EMP S'}));act('dock');act('unload-ammo',{...args(),asset:'EMP S'});assert.equal(stock('EMP S'),25);act('load-ammo',{...args('Energy Turret'),asset:'Multifrequency S',quantity:1,source:'station'});ready();act('undock');assert.equal(act('practice-fire',{...args('Energy Turret'),asset:'Multifrequency S'}).weaponResult.consumed,0);assert.equal(w('Energy Turret').quantity,1);});
+ check('physical capacitor charges by elapsed time and rejects exhausted fire atomically',()=>{
+  const energy=()=>v().flight.combat.capacitor;
+  const stored=()=>db.prepare('SELECT charge FROM world_ship_energy WHERE ship=?').get(ship).charge;
+  assert.equal(stored(),energy().cap-8);
+  assert.equal(w('Energy Turret').cost,8);
+  const set=db.prepare('UPDATE world_ship_energy SET charge=0,updated=? WHERE ship=?');
+  ready();set.run(Date.now(),ship);
+  const shot={...args('Energy Turret'),asset:'Multifrequency S',requestId:'capacitor-practice-225'};
+  assert.throws(()=>act('practice-fire',shot),/capacitor/);
+  assert.equal(w('Energy Turret').ready,false);assert.equal(w('Energy Turret').readyAt,0);
+  assert.equal(stored(),0);assert.equal(w('Energy Turret').quantity,1);
+  set.run(Date.now()-200000,ship);
+  assert.equal(energy().charge,energy().cap);
+  act('practice-fire',shot);
+  assert(act('practice-fire',shot).replayed);
+  assert.equal(stored(),energy().cap-8);
+ });
  check('fitted weapon slots remain independent',()=>{assert.equal(w().quantity,0);assert.equal(w('Energy Turret').quantity,1);});
  check('switching ships preserves loaded ammunition',()=>{ready();act('dock');act('buy-ship',{hull:'Venture'});const other=v().flight.ships.find(x=>x.hull==='Venture').id;act('select-ship',{ship:other});assert.equal(v().flight.weapons.length,0);act('select-ship',{ship});assert.equal(w('Energy Turret').quantity,1);});
  check('SQL rollback on magazine write failure',()=>{db.exec("CREATE TRIGGER fail_mag BEFORE INSERT ON world_weapon_magazines BEGIN SELECT RAISE(ABORT,'injected'); END");const before=stock('EMP S');assert.throws(()=>load('EMP S',1));assert.equal(stock('EMP S'),before);assert.equal(w().quantity,0);db.exec('DROP TRIGGER fail_mag');});

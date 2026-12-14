@@ -660,6 +660,7 @@ module.exports={jobSlots,travelFactor,holdCapacity,supplyHaulOptions,supplyForec
 
 module.exports.INDUSTRY={facilities:IE.facilities,compressed:IE.allCompressed,iceTypes:[Ice.ICE,Ice.WHITE],inventionSource:IE.source,inventionProduct:IE.product,inventionChains:{[IE.source]:{product:IE.product},...I1.chains},inventionProducts:[IE.product,...Object.keys(I1.byProduct)]};
 module.exports.PLANETARY={planets:PI.planets,facilities:PI.facilities,recipes:PI.recipes,items:PI.items};
+module.exports.weaponCost=(ship,skills,key)=>legacyWeaponCap({ship,skills:{'Energy Weapons':0,...skills}},key);
 module.exports.damageTraining=damageTraining;
 module.exports.MARKET_DIRECTORY=require('./market-directory').build(module.exports);
 

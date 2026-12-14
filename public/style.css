@@ -507,3 +507,5 @@ header{background:#111d2a}.card,#status,.kpi{border-color:var(--border)}.card>h3
 .patrol-slot small,.patrol-reward{color:#88dac6}
 .patrol-rack{grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
 @media(max-width:540px){.patrol-vitals{grid-template-columns:1fr}.patrol-vitals>div{grid-template-columns:1fr auto}.patrol-vitals progress{grid-column:1/-1}}
+
+.patrol-vitals .patrol-energy{grid-column:1/-1;grid-template-columns:1fr}.patrol-energy progress{accent-color:#79d6bc}

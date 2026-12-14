@@ -1,3 +1,6 @@
+## v0.3G-dev225
+Persist ship capacitor charge and regenerate by elapsed time using trained and fitted stats. Show shot costs and charge readiness in shared patrols.
+
 ## v0.3G-dev224
 Apply NPC damage profiles through trained and fitted layer resistances and report actual shared HP loss.
 

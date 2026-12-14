@@ -1,5 +1,5 @@
 {
-  "build": "0.3G-dev224",
+  "build": "0.3G-dev225",
   "files": [
     {
       "path": "ARTWORK-v03g23.md",
@@ -13,8 +13,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 107539,
-      "sha256": "d987d16d7bac08713c62022ac88016d3a8af79079a2ad21004657e47891b18c4"
+      "bytes": 107705,
+      "sha256": "f7e8a17abeebd1a83e11a89923a046c06cb5086575d1a6196eec3bd463d37786"
     },
     {
       "path": "Diagnose-Artwork.cmd",
@@ -94,17 +94,17 @@
     {
       "path": "Release-Health.js",
       "bytes": 4522,
-      "sha256": "2fe35c702176fda572f5c1013b6af8da1a64db40cf6e8b0bcfb03a3151a3eb7e"
+      "sha256": "6d7d9782de713a5e24041e8d3be7e48def2afcf2c83f72249483c38b328f4cbf"
     },
     {
       "path": "Release-Integrity.js",
       "bytes": 3098,
-      "sha256": "762d83ed0f5f6e8ff804674ec096d99cc2ed32d88d98a5e3301fb79c57fe62fb"
+      "sha256": "829f042c4e25ce478fd1b343a3af699c3a854ae8ef0a6ff1750a5904856b9554"
     },
     {
       "path": "Release-Preflight.js",
       "bytes": 2554,
-      "sha256": "f31fa0a8ea4280cc805b2f82dce6184bae41b574c11de622cbfab936c1358077"
+      "sha256": "11d561c07bb73656c360b8f7b2bcc4a76643d4ae31a044b7670f8390f7fe54a7"
     },
     {
       "path": "Release-Qualify.js",
@@ -114,12 +114,12 @@
     {
       "path": "Release-Recovery.js",
       "bytes": 2942,
-      "sha256": "a51e780f8658579a606b9dac475b91e143a241157120cf40ff63c422a0c5bea2"
+      "sha256": "e6e5b4f63a631b6bd72854d60ae1c688d9f37926a18a751361ba05c931adf95d"
     },
     {
       "path": "Release-Report.js",
       "bytes": 8335,
-      "sha256": "e6270759f1a4e1dcf828c3123a12dbf42f0caa8107c6fdbc356e8b46923f0a66"
+      "sha256": "3e54771c351976274eafb5e7ad851954827bb68a0cc340875007be46f01bbef7"
     },
     {
       "path": "SHARED-ECONOMY.md",
@@ -203,8 +203,8 @@
     },
     {
       "path": "Shared-Weapons-SelfTest.js",
-      "bytes": 6486,
-      "sha256": "2215159187d61f8062062df9a239301e91c8d5537577dec89e3d4ccc302cb525"
+      "bytes": 7465,
+      "sha256": "fb45ce51c5bf331b9af0ac70b24c42b703f0b737163f37d849815faf01166dca"
     },
     {
       "path": "Shared-Wrecks-SelfTest.js",
@@ -298,8 +298,8 @@
     },
     {
       "path": "defense.js",
-      "bytes": 3887,
-      "sha256": "69055324ff84fe42074cf358c432933c226fcba7cb780f64d312deee7dab3fb2"
+      "bytes": 4060,
+      "sha256": "506474d9533899669e1e6fc8f9eec61c7e474b9c22d285e2383f5d1711c4470b"
     },
     {
       "path": "directional-scan.js",
@@ -543,8 +543,8 @@
     },
     {
       "path": "game.js",
-      "bytes": 220819,
-      "sha256": "2cc301a1fb71f20526cd52d8b3294248c26110e858f48edafa4503dd91757780"
+      "bytes": 220931,
+      "sha256": "8a856e2a78f3f9a49ca2bb88aa211054ae25deec919d9c57eb8fa7d9eceb0f55"
     },
     {
       "path": "gas-sites.js",
@@ -763,8 +763,8 @@
     },
     {
       "path": "public/lobby.js",
-      "bytes": 110564,
-      "sha256": "9c61ad216e260b7d2efafbe288a7a21892b9e58014423c70e6c1eb57bf849779"
+      "bytes": 111433,
+      "sha256": "ad5c350a2b5d5467199d3e83219c4fc65f64a7feca72d5de1774a783f5bae283"
     },
     {
       "path": "public/logo.webp",
@@ -873,8 +873,8 @@
     },
     {
       "path": "public/style.css",
-      "bytes": 107537,
-      "sha256": "8790e385f5b42301065e3b414e9e3da166e0c2c1f93b7a4977325d5d93d98314"
+      "bytes": 107657,
+      "sha256": "829b2d1190f7f194e77424b80a0febf16ecf54cb8019b387f59e6f1604af05a7"
     },
     {
       "path": "public/workspace.js",
@@ -919,12 +919,12 @@
     {
       "path": "server.js",
       "bytes": 26950,
-      "sha256": "09d808b4cd0aebca8adcdd4f281afda0b3e25be2b72f1a21a833a03fe6f05562"
+      "sha256": "78958c948006b907fb3085fc68008c706c179827d5140aa3c759a87a3b5954b5"
     },
     {
       "path": "shared-combat.js",
-      "bytes": 11247,
-      "sha256": "f1864eeae25ef913fa2319fe5041c1e3a91177f4652a42a70b3cc4a521181ac6"
+      "bytes": 11278,
+      "sha256": "6bf656376a1931a74ac904deac8ae0e6e0a9ed57758950568feecd562490b52d"
     },
     {
       "path": "shared-commerce.js",
@@ -988,8 +988,8 @@
     },
     {
       "path": "shared-weapons.js",
-      "bytes": 5559,
-      "sha256": "558d347b9b4cbf4bd2b9e633afc8eb7df0a44b87bbb9ece2c89ac300bf284dfe"
+      "bytes": 7108,
+      "sha256": "090adfc317c03b1103bf3bc37e529620ae528fd2f2957ad489677ba94a2a3e6d"
     },
     {
       "path": "shared-world.js",

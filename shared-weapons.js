@@ -4,6 +4,26 @@ const {ammo,specs,compatible}=require('./weapon-runtime');
 const {ITEMS,MODULES,SHIPS}=require('./game');
 const MAX=1000000000000000, PRACTICE_COOLDOWN=5000;
 function open(db){
+ db.exec('CREATE TABLE IF NOT EXISTS world_ship_energy(ship TEXT PRIMARY KEY REFERENCES world_owned_ships(id) ON DELETE CASCADE,charge REAL NOT NULL CHECK(charge>=0),updated INTEGER NOT NULL)');
+ const energy=db.prepare('SELECT charge,updated FROM world_ship_energy WHERE ship=?');
+ const saveEnergy=db.prepare('INSERT INTO world_ship_energy VALUES(?,?,?) ON CONFLICT(ship) DO UPDATE SET charge=excluded.charge,updated=excluded.updated');
+ const trained=db.prepare('SELECT skill,level FROM world_pilot_skills WHERE pilot=?');
+ function power(f,now=Date.now()){
+  const skills=Object.fromEntries(trained.all(f.pilot).map(x=>[x.skill,x.level]));
+  const {cap,recharge}=require('./defense').capacitor(SHIPS[f.hull],skills,fitted.all(f.ship).map(m=>m.asset),MODULES);
+  const old=energy.get(f.ship);
+  const charge=old?Math.min(cap,old.charge+Math.max(0,now-old.updated)*recharge/1000):cap;
+  return {skills,charge,cap,recharge,now};
+ }
+ function capacitor(f){
+  const {charge,cap,recharge}=power(f);
+  return {charge,cap,recharge};
+ }
+ function spend(f,cost,p=power(f)){
+  if(!Number.isFinite(cost)||cost<0||cost>p.charge+1e-9)throw Error('Insufficient capacitor charge');
+  if(cost)saveEnergy.run(f.ship,Math.max(0,p.charge-cost),p.now);
+ }
+
  db.exec(`CREATE TABLE IF NOT EXISTS world_weapon_magazines(
  ship TEXT NOT NULL,slot TEXT NOT NULL,position INTEGER NOT NULL,ammo TEXT NOT NULL,
  quantity INTEGER NOT NULL CHECK(quantity BETWEEN 0 AND 10000),reload_at INTEGER NOT NULL CHECK(reload_at>=0),ready_at INTEGER NOT NULL CHECK(ready_at>=0),
@@ -20,7 +40,7 @@ function open(db){
  const cargo=db.prepare("SELECT amount FROM world_ship_cargo WHERE ship=? AND hold='cargo' AND asset=?");
  const setCargo=db.prepare("INSERT INTO world_ship_cargo VALUES(?,'cargo',?,?) ON CONFLICT(ship,hold,asset) DO UPDATE SET amount=excluded.amount");
  const supported=k=>typeof k==='string'&&Object.hasOwn(ammo,k)&&Object.hasOwn(ITEMS,k);
- function state(f,includeCatalog=true){const now=Date.now();return fitted.all(f.ship).filter(m=>Object.hasOwn(specs,m.asset)).map(m=>{const s=specs[m.asset],r=get.get(f.ship,m.slot,m.position);return {...m,family:s.family,size:s.size,capacity:s.capacity,ammo:r?.ammo||null,quantity:r?.quantity||0,reloadAt:r?.reload_at||0,readyAt:r?.ready_at||0,ready:!!r?.quantity&&now>=r.reload_at&&now>=r.ready_at,compatible:includeCatalog?Object.keys(ammo).filter(k=>supported(k)&&compatible(m.asset,k)).map(k=>({asset:k,reusable:!!ammo[k].reusable,station:stock.get(f.pilot,k,f.system)?.amount||0,cargo:cargo.get(f.ship,k)?.amount||0})):[]};});}
+ function state(f,includeCatalog=true){const now=Date.now(),p=power(f,now);return fitted.all(f.ship).filter(m=>Object.hasOwn(specs,m.asset)).map(m=>{const s=specs[m.asset],r=get.get(f.ship,m.slot,m.position);const cost=require("./game").weaponCost(f.hull,p.skills,m.asset),energyAt=cost>p.cap?null:now+Math.ceil(1000*Math.max(0,cost-p.charge)/p.recharge);return {...m,cost,energyAt,family:s.family,size:s.size,capacity:s.capacity,ammo:r?.ammo||null,quantity:r?.quantity||0,reloadAt:r?.reload_at||0,readyAt:r?.ready_at||0,ready:energyAt===now&&!!r?.quantity&&now>=r.reload_at&&now>=r.ready_at,compatible:includeCatalog?Object.keys(ammo).filter(k=>supported(k)&&compatible(m.asset,k)).map(k=>({asset:k,reusable:!!ammo[k].reusable,station:stock.get(f.pilot,k,f.system)?.amount||0,cargo:cargo.get(f.ship,k)?.amount||0})):[]};});}
  function beforeUnfit(f,a){const r=get.get(f.ship,a.slot,a.position);if(r&&(r.quantity||r.reload_at>Date.now()||r.ready_at>Date.now()))throw Error('Unload ammunition and wait for weapon cooldown before unfitting');}
  function act(f,a){if(a.ship!==f.ship)throw Error('Active ship changed; refresh weapon controls');if(f.arrival_at)throw Error('Complete travel first');
  const m=fitted.all(f.ship).find(x=>x.slot===a.slot&&x.position===a.position&&x.asset===a.weapon);if(!m||!Object.hasOwn(specs,m.asset))throw Error('Select a fitted compatible weapon');
@@ -34,9 +54,9 @@ function open(db){
   put.run(f.ship,m.slot,m.position,k,r.quantity+n,now+s.reload,0);return {ammo:k,quantity:r.quantity+n,reloadAt:now+s.reload};
  }
  if(a.action==='unload-ammo'){if(!f.docked)throw Error('Dock to unload magazine');if(!r.quantity||a.asset!==r.ammo)throw Error('Magazine empty or changed');const q=stock.get(f.pilot,r.ammo,f.system)?.amount||0;if(q+r.quantity>MAX)throw Error('Station stock limit reached');setStock.run(f.pilot,r.ammo,f.system,q+r.quantity);db.prepare('DELETE FROM world_weapon_magazines WHERE ship=? AND slot=? AND position=?').run(f.ship,m.slot,m.position);return {ammo:r.ammo,quantity:r.quantity};}
- if(a.action==='practice-fire'){if(f.docked)throw Error('Undock before firing at the practice target');if(!r.quantity||!supported(r.ammo)||!compatible(m.asset,r.ammo)||a.asset!==r.ammo)throw Error('Load ammunition or refresh magazine');const charge=ammo[r.ammo],remaining=r.quantity-(charge.reusable?0:1);put.run(f.ship,m.slot,m.position,r.ammo,remaining,0,now+PRACTICE_COOLDOWN);return {weapon:m.asset,ammo:r.ammo,remaining,consumed:charge.reusable?0:1,readyAt:now+PRACTICE_COOLDOWN,practice:true};}
+ if(a.action==='practice-fire'){if(f.docked)throw Error('Undock before firing at the practice target');if(!r.quantity||!supported(r.ammo)||!compatible(m.asset,r.ammo)||a.asset!==r.ammo)throw Error('Load ammunition or refresh magazine');const p=power(f,now),cost=require('./game').weaponCost(f.hull,p.skills,m.asset);spend(f,cost,p);const charge=ammo[r.ammo],remaining=r.quantity-(charge.reusable?0:1);put.run(f.ship,m.slot,m.position,r.ammo,remaining,0,now+PRACTICE_COOLDOWN);return {weapon:m.asset,cost,ammo:r.ammo,remaining,consumed:charge.reusable?0:1,readyAt:now+PRACTICE_COOLDOWN,practice:true};}
  throw Error('Unknown weapon action');
  }
- return {state,act,beforeUnfit};
+ return {state,act,beforeUnfit,capacitor,spend};
 }
 module.exports={open};

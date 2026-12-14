@@ -186,7 +186,7 @@ if(f.docked){const search=el('input');search.placeholder='Search module or skill
 fitting.classList.add('pilot-fit');state.append(fitting);
 const patrolRack=el('div');patrolRack.className='patrol-rack';
 const weapons=el('details');weapons.open=economyWeaponsOpen;weapons.ontoggle=()=>{economyWeaponsOpen=weapons.open;};weapons.append(el('summary','Weapon magazines · '+f.weapons.length+' fitted'),el('p','Load from station or ship cargo. Practice shots consume ordinary ammunition, not reusable crystals, and grant no rewards. Reload and cooldown timers update automatically.'));
-for(const w of f.weapons){const line=el('div');line.className='lobby-archive-row';line.append(el('span',w.asset+' · '+w.slot+' '+(w.position+1)+' · '+(w.ammo||'Empty')+' '+w.quantity+'/'+w.capacity));const args={ship:f.activeShip,slot:w.slot,position:w.position,weapon:w.asset};const until=Math.max(w.reloadAt,w.readyAt);let locked=true;const select=el('select');select.setAttribute('aria-label','Compatible ammunition');for(const x of w.compatible){if(w.quantity&&x.asset!==w.ammo)continue;const o=el('option',x.asset+' · station '+x.station+' / cargo '+x.cargo);o.value=x.asset;select.append(o);}const src=el('select');src.setAttribute('aria-label','Ammo source');for(const x of f.docked?['station','cargo']:['cargo']){const o=el('option',x);o.value=x;src.append(o);}const load=el('button','Load magazine');load.type='button';const describe=()=>{const x=w.compatible.find(x=>x.asset===select.value);load.disabled=locked||!x||w.quantity>=w.capacity||!(x[src.value]>0);};select.onchange=src.onchange=describe;describe();load.onclick=()=>run(async()=>{const x=w.compatible.find(x=>x.asset===select.value);await economyAction('load-ammo',{...args,asset:x.asset,source:src.value,quantity:Math.min(w.capacity-w.quantity,x[src.value])});await refreshEconomy();});const unload=el('button','Unload to station');unload.type='button';unload.disabled=locked||!f.docked||!w.quantity;unload.onclick=()=>run(async()=>{await economyAction('unload-ammo',{...args,asset:w.ammo});await refreshEconomy();});const fire=el('button',inCombat?'Fire at patrol':'Practice fire');fire.type='button';fire.disabled=locked||f.docked||!w.ready;fire.onclick=()=>run(async()=>{await economyAction(inCombat?'fire-patrol':'practice-fire',{...args,asset:w.ammo,...(inCombat?{encounter:f.combat.patrol.id}:{})});await refreshEconomy();});line.append(select,src,load,unload);
+for(const w of f.weapons){const line=el('div');line.className='lobby-archive-row';line.append(el('span',w.asset+' · '+w.slot+' '+(w.position+1)+' · '+(w.ammo||'Empty')+' '+w.quantity+'/'+w.capacity));const args={ship:f.activeShip,slot:w.slot,position:w.position,weapon:w.asset};const until=Math.max(w.reloadAt,w.readyAt),poweredAt=w.energyAt===null?Infinity:(w.energyAt||0);let locked=true;const select=el('select');select.setAttribute('aria-label','Compatible ammunition');for(const x of w.compatible){if(w.quantity&&x.asset!==w.ammo)continue;const o=el('option',x.asset+' · station '+x.station+' / cargo '+x.cargo);o.value=x.asset;select.append(o);}const src=el('select');src.setAttribute('aria-label','Ammo source');for(const x of f.docked?['station','cargo']:['cargo']){const o=el('option',x);o.value=x;src.append(o);}const load=el('button','Load magazine');load.type='button';const describe=()=>{const x=w.compatible.find(x=>x.asset===select.value);load.disabled=locked||!x||w.quantity>=w.capacity||!(x[src.value]>0);};select.onchange=src.onchange=describe;describe();load.onclick=()=>run(async()=>{const x=w.compatible.find(x=>x.asset===select.value);await economyAction('load-ammo',{...args,asset:x.asset,source:src.value,quantity:Math.min(w.capacity-w.quantity,x[src.value])});await refreshEconomy();});const unload=el('button','Unload to station');unload.type='button';unload.disabled=locked||!f.docked||!w.quantity;unload.onclick=()=>run(async()=>{await economyAction('unload-ammo',{...args,asset:w.ammo});await refreshEconomy();});const fire=el('button',inCombat?'Fire at patrol':'Practice fire');fire.type='button';fire.disabled=locked||f.docked||!w.ready;fire.onclick=()=>run(async()=>{await economyAction(inCombat?'fire-patrol':'practice-fire',{...args,asset:w.ammo,...(inCombat?{encounter:f.combat.patrol.id}:{})});await refreshEconomy();});line.append(select,src,load,unload);
 const readiness=el('small');
 if(inCombat){
  const slot=el('div');slot.className='patrol-slot';
@@ -196,12 +196,24 @@ if(inCombat){
 watch(fire,now=>{
  locked=!!f.travel||!!v.readyAt||now<until;
  describe();unload.disabled=locked||!f.docked||!w.quantity;
- fire.disabled=locked||f.docked||!w.quantity;
- readiness.textContent=now<until?(now<w.reloadAt?'Reloading ':'Cooldown ')+remainingTime(until-now):!w.quantity?'Load ammunition':f.docked?'Docked':'Ready';
- return now<until;
+ fire.disabled=locked||f.docked||!w.quantity||now<poweredAt;
+ readiness.textContent=(w.cost?Number(w.cost.toFixed(2))+' GJ · ':'')+(now<until?(now<w.reloadAt?'Reloading ':'Cooldown ')+remainingTime(until-now):!w.quantity?'Load ammunition':f.docked?'Docked':poweredAt===Infinity?'Insufficient capacity':now<poweredAt?'Charging '+remainingTime(poweredAt-now):'Ready');
+ return now<until||(poweredAt!==Infinity&&now<poweredAt);
 });
 weapons.append(line);}const weaponRefresh=el('button','Refresh weapon status');weaponRefresh.type='button';weaponRefresh.onclick=()=>run(()=>refreshEconomy());weapons.append(weaponRefresh);state.append(weapons);
 const combat=el('details');combat.open=economyCombatOpen||inCombat;combat.ontoggle=()=>{economyCombatOpen=combat.open;};const combatState=f.combat,patrol=combatState.patrol;combat.append(el('summary','NPC patrol · '+(patrol?.status||'Available')),patrolVitals(combatState),el('p','Opt-in turn-based patrol. NPC retaliates on nonlethal shots; no offline attacks. Standard patrol defeat leaves 1 hull HP. Loss-enabled patrols destroy the hull and return you to station in an empty Corvette; recover wreck items within 24 hours.'));if(patrol?.groupSize)combat.append(el('p','Group patrol · '+patrol.groupSize+' pilots · Damage '+patrol.contributed+' · Repairs '+patrol.repaired));
+if(combatState.capacitor){
+ const {charge,cap,recharge}=combatState.capacitor,stamp=v.now;
+ const bar=el('progress'),status=el('span'),row=el('div');
+ bar.max=cap;bar.setAttribute('aria-label','Ship capacitor');row.className='patrol-energy';
+ row.append(status,bar);combat.querySelector('.patrol-vitals').append(row);
+ watch(bar,now=>{
+  const current=Math.min(cap,charge+Math.max(0,now-stamp)*recharge/1000);
+  bar.value=current;
+  status.textContent='Capacitor '+current.toFixed(1)+' / '+cap+' GJ · +'+Number(recharge.toFixed(2))+' GJ/s';
+  return current<cap;
+ });
+}
 if(inCombat){
  combat.append(patrolRack);
  const manage=el('button','Manage ammunition');manage.type='button';
@@ -228,7 +240,7 @@ if(patrol?.support){
 }if(patrol&&!inCombat)combat.append(el('p',patrol.name+' · '+patrol.hp+'/'+patrol.maxHp+' HP · '+patrol.status+' · Bounty '+patrol.bounty+' ISK'+(patrol.ready_at>v.now?' · Next patrol '+new Date(patrol.ready_at).toLocaleTimeString():'')));function combatButton(label,action,args,disabled){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=()=>run(async()=>{await economyAction(action,{ship:f.activeShip,...args});await refreshEconomy();});combat.append(b);return b;}if(inCombat){combatButton('Retreat','retreat-patrol',{encounter:patrol.id},false);}else{const start=combatButton('Engage NPC patrol','start-patrol',{},true);
  const risk=combatButton('Engage loss-enabled patrol (hull at risk)','start-risk-patrol',{},true);
  const hint=el('p');combat.append(hint);
- const ready=Math.max(patrol?.ready_at||0,Math.min(...f.weapons.filter(w=>w.quantity).map(w=>Math.max(w.readyAt,w.reloadAt))));
+ const ready=Math.max(patrol?.ready_at||0,Math.min(...f.weapons.filter(w=>w.quantity).map(w=>Math.max(w.readyAt,w.reloadAt,w.energyAt===null?Infinity:w.energyAt||0))));
  watch(start,now=>{
   const reason=f.docked?'Undock to patrol.':f.travel||v.readyAt?'Finish your current operation.':!combatState.available?'No local patrols.':!Number.isFinite(ready)?'Fit and load a compatible module.':'';
   start.disabled=risk.disabled=!!reason||now<ready;

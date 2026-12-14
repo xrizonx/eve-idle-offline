@@ -5,6 +5,15 @@ function pass(name,fn){fn();console.log('PASS '+name);n++;}function a(action,opt
 try{db.exec(`PRAGMA foreign_keys=ON; CREATE TABLE accounts(id TEXT PRIMARY KEY,suspended INTEGER); CREATE TABLE pilots(id TEXT PRIMARY KEY,account_id TEXT,name TEXT,slot INTEGER); INSERT INTO accounts VALUES('a',0),('b',0); INSERT INTO pilots VALUES('p','a','Pilot',1),('q','b','Other',1);`);e=open(db);for(const id of ['p','q']){db.exec('BEGIN');e.init(id);db.exec('COMMIT');}
 
 const key='Neural Calibration';
+pass('release check tracks the complete catalog and rejects missing, duplicate and invalid cache records',()=>{
+ const {validArtCoverage}=require('./Release-Preflight'),A=require('./official-art');
+ const coverage=A.descriptors(require('./game')).filter(d=>!A.localReason(d)).map(({group,key})=>({group,key,status:'valid-cache'}));
+ const art={total:coverage.length,available:coverage.length,coverage};
+ assert(validArtCoverage(art));assert(!validArtCoverage({...art,available:0}));
+ assert(!validArtCoverage({...art,coverage:coverage.slice(1)}));
+ coverage[0].status='invalid-or-missing-file';assert(!validArtCoverage(art));
+ coverage[0]=coverage[1];assert(!validArtCoverage(art));
+});
 pass('local symbols cover every catalog entry with safe, distinct routes',()=>{
  const A=require('./official-art'),G=require('./game'),routes=A.symbols(G),serve=A.serveSymbols(G);
  assert.equal(routes.size,['SHIPS','SKILL_DATA','ITEMS','RECIPES','RECIPES'].reduce((n,k)=>n+Object.keys(G[k]).length,0));

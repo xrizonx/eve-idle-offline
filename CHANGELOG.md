@@ -1,3 +1,6 @@
+## v0.3G-dev209
+Exercise simultaneous market settlement and validate release cache coverage by catalog identity instead of an obsolete count.
+
 ## v0.3G-dev208
 Label slot layouts and trained travel bonuses clearly, preserve catalog position and focus the selected training plan.
 

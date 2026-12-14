@@ -1,4 +1,8 @@
-# EvE-Offline-IDLEL3S v0.3G-dev208 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev209 — release roadmap
+
+## dev209
+
+The market self-test now uses two worker connections to exercise simultaneous retries and competing fills. The release preflight compares validated artwork keys against the current catalog. Local symbols remain separate from the optional cache check. Full release qualification still requires representative 24-hour evidence.
 
 ## dev204–208
 
@@ -84,7 +88,7 @@ The Station circuit links all five agent specializations. The shared game suppor
 | Missions | Additional mission variants, multi-stop agent courier missions, time bonuses and decline penalties |
 | Economy | Receipt retention |
 | Fleets | Multiple cargo lines per stop and carrier-specific loads |
-| Qualification | Multi-worker concurrency, physical mobile devices and endurance testing |
+| Qualification | Multi-session gateway load, physical mobile devices and 24-hour endurance testing |
 
 Shared and isolated inventories remain separate. Preserve existing saves. Older release entries below describe their original versions.
 

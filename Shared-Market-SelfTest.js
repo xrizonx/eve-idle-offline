@@ -1,6 +1,35 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process'),{DatabaseSync}=require('node:sqlite');
 const {open}=require('./shared-market');
+const {Worker,workerData,parentPort}=require('node:worker_threads');
+if(workerData?.marketRace){
+ const {file,buyer,rounds}=workerData;
+ const db=new DatabaseSync(file);
+ try{
+  db.exec('PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL');
+  const market=open(db);
+  parentPort.once('message',()=>{
+   let won=0,replayed=0,unavailable=0;
+   try{
+    for(let i=0;i<rounds;i++){
+     // All connections retry the same command on even rounds. On odd rounds
+     // two buyers compete for the one remaining unit of an order.
+     const id=i%2?buyer:'a';
+     try{
+      const result=market.take('take-'+id+'-'+i,id,'sale-'+i,1,10);
+      if(result.replayed)replayed++;else won++;
+     }catch(e){
+      if(i%2&&e.message==='Order unavailable')unavailable++;
+      else throw e;
+     }
+    }
+   }finally{db.close();}
+   parentPort.postMessage({won,replayed,unavailable});
+  });
+  parentPort.postMessage('ready');
+ }catch(e){db.close();throw e;}
+ return;
+}
 if(process.argv[2]==='crash'){const db=new DatabaseSync(process.argv[3]);db.exec('PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL');const m=open(db);db.function('crash_now',()=>process.exit(73));db.exec('CREATE TEMP TRIGGER crash_after_debit BEFORE INSERT ON world_market_orders BEGIN SELECT crash_now(); END');m.place('crash','b','crash','sell','Tritanium','Jita',2,10);process.exit(99);}
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'market130-')),file=path.join(root,'test.sqlite');let db,m,n=0;
 function connect(){db=new DatabaseSync(file);db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=1000');m=open(db);}
@@ -29,5 +58,45 @@ ck('conservation before restart',()=>{assert.equal(total('ISK'),1500);assert.equ
 ck('outer transaction rolls back ledger when order insert fails',()=>{db.exec("CREATE TEMP TRIGGER abort_order BEFORE INSERT ON world_market_orders BEGIN SELECT RAISE(ABORT,'injected failure'); END");const before=balance('b','Tritanium','Jita');assert.throws(()=>m.place('inject','b','inject','sell','Tritanium','Jita',1,1),/injected failure/);assert.equal(balance('b','Tritanium','Jita'),before);assert.equal(db.prepare("SELECT count(*) n FROM world_ledger_receipts WHERE id='market-inject'").get().n,0);db.exec('DROP TRIGGER abort_order')});
 ck('process exit after debit before order commit rolls back',()=>{const before=balance('b','Tritanium','Jita');db.close();const child=spawnSync(process.execPath,[__filename,'crash',file]);assert.equal(child.status,73,child.stderr.toString());connect();assert.equal(balance('b','Tritanium','Jita'),before);assert.equal(db.prepare("SELECT count(*) n FROM world_ledger_accounts WHERE id='market-escrow-crash'").get().n,0);assert.equal(db.prepare("SELECT count(*) n FROM world_ledger_receipts WHERE id='market-crash'").get().n,0);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok')});
 ck('committed receipt survives restart',()=>{assert.equal(m.take('f2','b','b1',20,12).replayed,true);assert.equal(balance('b'),390);assert.equal(total('ISK'),1500);assert.equal(total('Tritanium'),120)});
-console.log('TOTAL',n);
+
 }finally{try{db.close()}catch{}fs.rmSync(root,{recursive:true,force:true})}
+
+async function race(){
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'market-race-')),file=path.join(root,'race.sqlite');
+ const workers=[],db=new DatabaseSync(file),rounds=200;
+ try{
+  db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000');
+  const market=open(db);
+  db.exec("INSERT INTO world_ledger_accounts VALUES('a','pilot'),('b','pilot'),('c','pilot');INSERT INTO world_ledger_balances VALUES('a','ISK','global',5000),('b','Tritanium','Jita',200),('c','ISK','global',5000)");
+  for(let i=0;i<rounds;i++)market.place('place-'+i,'b','sale-'+i,'sell','Tritanium','Jita',1,10);
+  let ready=0;
+  const results=await Promise.all(['a','c'].map(buyer=>new Promise((resolve,reject)=>{
+   const w=new Worker(__filename,{workerData:{marketRace:true,file,buyer,rounds}});workers.push(w);
+   const timeout=setTimeout(()=>reject(Error('Market worker stalled')),30000);
+   let result;
+   w.on('error',reject);
+   w.on('message',msg=>{
+    if(msg==='ready'){
+     if(++ready===2)for(const worker of workers)worker.postMessage('go');
+    }else result=msg;
+   });
+   w.on('exit',code=>{
+    clearTimeout(timeout);
+    if(code||!result)reject(Error('Market worker exited without completing'));
+    else resolve(result);
+   });
+  })));
+  for(const [key,count] of Object.entries({won:rounds,replayed:rounds/2,unavailable:rounds/2}))
+   assert.equal(results.reduce((sum,r)=>sum+r[key],0),count);
+  assert.equal(market.balance('b','ISK','global'),rounds*10);
+  assert.equal(market.balance('a','ISK','global')+market.balance('c','ISK','global'),10000-rounds*10);
+  assert.equal(market.balance('a','Tritanium','Jita')+market.balance('c','Tritanium','Jita'),rounds);
+  assert.equal(db.prepare('SELECT SUM(volume) n FROM world_market_history').get().n,rounds);
+  assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
+  console.log('PASS two concurrent market connections settle 200 orders once across retries and competing fills');
+ }finally{
+  await Promise.all(workers.map(w=>w.terminate()));db.close();fs.rmSync(root,{recursive:true,force:true});
+ }
+}
+race().then(()=>console.log('TOTAL',n+1)).catch(e=>{console.error(e);process.exitCode=1});

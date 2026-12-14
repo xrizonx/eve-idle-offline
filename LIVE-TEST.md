@@ -1,10 +1,10 @@
-# Dev130 — Windows acceptance checklist
+# EvE-Offline-IDLEL3S — Windows acceptance checklist
 
 1. Extract to a fresh writable directory. Verify with `node Release-Integrity.js`. Import official artwork using `Import-All-Art.cmd` (online); start or restart using `node server.js` for standalone qualification (stop the lobby first).
 2. Optional quick recovery check: `node Release-Recovery.js`. This uses a synthetic pilot in its own scratch directory, not your real saves. The full runner repeats it automatically.
-3. In another PowerShell window in the game directory run `node Release-Qualify.js --out-dir release-evidence-dev132`. The runner performs integrity/artwork preflight and isolated filesystem recovery, then waits for readiness before timing. Use `--port N` for a custom port. Do not stop the server or collector until the full run finishes.
+3. In another PowerShell window in the game directory run `node Release-Qualify.js --out-dir release-evidence-dev209`. The runner performs integrity/artwork preflight and isolated filesystem recovery, then waits for readiness before timing. Use `--port N` for a custom port. Do not stop the server or collector until the full run finishes.
 4. Exercise exploration/combat, mining, market, production jobs, corporation and automated hauling as representative of your play; record workload manually. In Settings, review HTTP status/route diagnostics if errors occur. Ordinary client rejections are not crashes; report reproducible server failures.
-5. Verify 1,813 actual artwork targets, circular fitting/progress styles, responsive layout at 1080p/1440p/4K and narrow widths, keyboard focus, reduced motion, browser responsiveness. Measure physical disk activity separately (logical save payload is not physical I/O).
+5. Verify all current remote artwork targets listed by Release-Preflight.js, circular fitting/progress styles, responsive layout at 1080p/1440p/4K and narrow widths, keyboard focus, reduced motion, browser responsiveness. Measure physical disk activity separately (logical save payload is not physical I/O).
 6. Verify graceful native Windows shutdown and restart and recovery on a copy of the save directory. The isolated recovery test is not a substitute for live-server testing. Review third-party distribution rights before public distribution.
 7. ZIP the evidence folder (readiness, recovery self-test, preflight reports, health JSONL, performance report, manual acceptance). Exclude pilot saves, tokens and unrelated personal files. Short diagnostic: `node Release-Qualify.js --out-dir quick-dev124 --samples 2 --interval 1` cannot qualify the release.
 

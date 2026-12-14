@@ -1,4 +1,8 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev208
+# EvE-Offline-IDLEL3S — v0.3G-dev209
+
+## dev209
+
+The market self-test now uses two worker connections to exercise simultaneous retries and competing fills. The release preflight compares validated artwork keys against the current catalog. Local symbols remain separate from the optional cache check. Full release qualification still requires representative 24-hour evidence.
 
 ## dev204–208
 
@@ -189,7 +193,7 @@ Open the board in the lobby to post buy/sell interest for a catalog item at a kn
 - [CHANGELOG.md](CHANGELOG.md) — full historical patch notes.
 - [ROADMAP.md](ROADMAP.md) and [V1-RELEASE-TRACKER.md](V1-RELEASE-TRACKER.md) — current development status.
 - [LIVE-TEST.md](LIVE-TEST.md) and [RELEASE-QUALIFICATION.md](RELEASE-QUALIFICATION.md) — current acceptance requirements and evidence scope.
-- [ARTWORK-v03g23.md](ARTWORK-v03g23.md) — historical artwork command reference; current target is 1,813 entries.
+- [ARTWORK-v03g23.md](ARTWORK-v03g23.md) — artwork commands and current catalog coverage.
 
 Dev119 adds a read-only package audit for obsolete or unexpected files. Run `node Release-Audit.js` to check the active distribution. It never deletes anything; unknown paths require manual review. Historical versioned documents and the former README are preserved in the dev117 archive and Git history. Gameplay, assets, optional importers and recovery tools remain intact. Do not commit pilot saves, downloaded artwork, local configuration, diagnostics, telemetry or build archives.
 

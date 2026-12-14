@@ -1,3 +1,6 @@
+## v0.3G-dev257
+Allow web-assisted and sensor-linked escort interception with shared damage and replay protection.
+
 ## v0.3G-dev256
 Compare mixed market sourcing with NPC costs and calculate component build times.
 

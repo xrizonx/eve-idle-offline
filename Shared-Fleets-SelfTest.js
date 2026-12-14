@@ -449,7 +449,7 @@ check('fleet marks and tackle survive restart and credit a support pilot only on
   for(const id of ['p','q'])f(id,'siege-ready',{plan,ship:ship(id)});
   f('p','siege',{plan});
   const w=v('q').flight.weapons[0];
-  const fire=()=>act('q','fire-patrol',{ship:ship('q'),weapon:w.asset,slot:w.slot,position:w.position,asset:w.ammo,encounter:pilot('q').id}).combatResult;
+  const fire=(extra={})=>act('q','fire-patrol',{ship:ship('q'),weapon:w.asset,slot:w.slot,position:w.position,asset:w.ammo,encounter:pilot('q').id,...extra}).combatResult;
   for(let i=0;i<2;i++){reset();db.exec('UPDATE world_npc_patrols SET hp=1');fire();}
   for(const [i,asset] of assets.entries()){
    reset();
@@ -460,7 +460,17 @@ check('fleet marks and tackle survive restart and credit a support pilot only on
    assert.equal(pilot('p').jams,i);
    reset();assert.throws(()=>act('p','ewar-patrol',{...pulse,requestId:pulse.requestId+'-repeat'}),/already active/);
    if(mod.tackle)db.exec('UPDATE world_npc_patrols SET hp=270');
-   const result=fire();
+   const hp=pilot('p').hp,intercept={target:'escort',requestId:'fleet-interception-257'};
+   if(!mod.web)assert.throws(()=>fire({target:'escort'}),/web or sensor/);
+   const result=fire(mod.web?intercept:{});
+   if(mod.web){
+    assert.equal(result.shot.target,'escort');assert.equal(result.shot.droneDamage,0);
+    assert.equal(pilot('p').hp,hp);assert.equal(pilot('p').escort,10-result.dealt);
+    assert.equal(pilot('q').escort,pilot('p').escort);
+    fire(intercept);assert.equal(v('q').flight.weapons[0].quantity,15);
+    assert.throws(()=>fire({...intercept,target:'primary'}));
+    reset();assert.throws(()=>fire({target:'escort'}),/web or sensor/);
+   }
    if(mod.tackle){
     assert.equal(pilot('q').tackle,i);assert(!result.shot.surge);
     assert(!result.shot.drained&&!result.shot.regroup);
@@ -536,6 +546,15 @@ check('blockade consent, rotating attackers, painter counter and final settlemen
  const helped=fire('p').combatResult;
  assert(helped.shot.sensorBonus>0);assert(!helped.shot.adapted);
  assert.equal(pilot('p').sensor,0);assert.equal(pilot('q').jams,assists+1);
+ reset();db.exec('UPDATE world_ship_energy SET updated=updated-10000');
+ act('q','support-patrol',aid);
+ reset();db.exec('UPDATE world_ship_energy SET updated=updated-10000');
+ act('q','ewar-patrol',{ship:ship('q'),asset:damp,encounter:pilot('q').id});
+ const unchanged=pilot('q').hp;
+ const intercepted=fire('p',{target:'escort'}).combatResult;
+ assert(!intercepted.defeated);assert.equal(intercepted.dealt,6);
+ assert.equal(pilot('q').hp,unchanged);assert.equal(pilot('q').escort,4);
+ assert.equal(pilot('p').sensor,0);assert(pilot('p').adapted);
  reset();db.exec('UPDATE world_npc_patrols SET hp=1');
  const final={requestId:'blockade-final-250'};
  const bounty=pilot('q').bounty;

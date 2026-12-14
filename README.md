@@ -1,4 +1,4 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev256
+# EvE-Offline-IDLEL3S — v0.3G-dev257
 
 ## Shared mission progression and industry
 
@@ -69,6 +69,10 @@ When at least two active pilots contribute to a full jam, blocking a retaliation
 ## Production planning with player orders
 
 Compare the NPC subtotal with the cheapest available combination of player and NPC orders at the current station. The estimate excludes your own offers and suspended sellers. Component times include research and training, with runs split into batches of up to 100. The one-slot estimate excludes queue waits and material acquisition.
+
+## Escort interception
+
+A web on the patrol or a personal or linked sensor boost unlocks Intercept escort. The attack uses a normal firing cycle, applies up to 5 base damage plus web and sensor bonuses, and leaves drone cycles available. It consumes the active web and sensor boost. It does not change the last primary attacker in a blockade.
 
 ## Siege and electronic warfare
 

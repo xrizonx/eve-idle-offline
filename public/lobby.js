@@ -188,16 +188,22 @@ fitting.classList.add('pilot-fit');state.append(fitting);
 const patrolRack=el('div');patrolRack.className='patrol-rack';
 const weapons=el('details');weapons.open=economyWeaponsOpen;weapons.ontoggle=()=>{economyWeaponsOpen=weapons.open;};weapons.append(el('summary','Weapon magazines · '+f.weapons.length+' fitted'),el('p','Load from station or ship cargo. Practice shots consume ordinary ammunition, not reusable crystals, and grant no rewards. Reload and cooldown timers update automatically.'));
 for(const w of f.weapons){const line=el('div');line.className='lobby-archive-row';line.append(el('span',w.asset+' · '+w.slot+' '+(w.position+1)+' · '+(w.ammo||'Empty')+' '+w.quantity+'/'+w.capacity));const args={ship:f.activeShip,slot:w.slot,position:w.position,weapon:w.asset};const until=Math.max(w.reloadAt,w.readyAt),poweredAt=w.energyAt===null?Infinity:(w.energyAt||0);let locked=true;const select=el('select');select.setAttribute('aria-label','Compatible ammunition');for(const x of w.compatible){if(w.quantity&&x.asset!==w.ammo)continue;const o=el('option',x.asset+' · station '+x.station+' / cargo '+x.cargo);o.value=x.asset;select.append(o);}const src=el('select');src.setAttribute('aria-label','Ammo source');for(const x of f.docked?['station','cargo']:['cargo']){const o=el('option',x);o.value=x;src.append(o);}const load=el('button','Load magazine');load.type='button';const describe=()=>{const x=w.compatible.find(x=>x.asset===select.value);load.disabled=locked||!x||w.quantity>=w.capacity||!(x[src.value]>0);};select.onchange=src.onchange=describe;describe();load.onclick=()=>run(async()=>{const x=w.compatible.find(x=>x.asset===select.value);await economyAction('load-ammo',{...args,asset:x.asset,source:src.value,quantity:Math.min(w.capacity-w.quantity,x[src.value])});await refreshEconomy();});const unload=el('button','Unload to station');unload.type='button';unload.disabled=locked||!f.docked||!w.quantity;unload.onclick=()=>run(async()=>{await economyAction('unload-ammo',{...args,asset:w.ammo});await refreshEconomy();});const fire=el('button',inCombat?'Fire at patrol':'Practice fire');fire.type='button';fire.disabled=locked||f.docked||!w.ready;fire.onclick=()=>run(async()=>{await economyAction(inCombat?'fire-patrol':'practice-fire',{...args,asset:w.ammo,...(inCombat?{encounter:f.combat.patrol.id}:{})});await refreshEconomy();});line.append(select,src,load,unload);
-const readiness=el('small');
+const readiness=el('small');let escortFire;
 if(inCombat){
  const slot=el('div');slot.className='patrol-slot';
  slot.append(el('strong',w.asset+' · '+(w.position+1)),el('span',(w.ammo||'Empty')+' · '+w.quantity+'/'+w.capacity),readiness,fire);
+ const target=f.combat.patrol;
+ if(target.escort&&(target.web||target.sensor)){
+  escortFire=el('button','Intercept escort');escortFire.type='button';slot.append(escortFire);
+  escortFire.onclick=()=>run(async()=>{await economyAction('fire-patrol',{...args,asset:w.ammo,encounter:target.id,target:'escort'});await refreshEconomy();});
+ }
  patrolRack.append(slot);
 }else line.append(readiness,fire);
 watch(fire,now=>{
  locked=!!f.travel||!!v.readyAt||now<until;
  describe();unload.disabled=locked||!f.docked||!w.quantity;
  fire.disabled=locked||f.docked||!w.quantity||now<poweredAt;
+ if(escortFire)escortFire.disabled=fire.disabled;
  readiness.textContent=(w.cost?Number(w.cost.toFixed(2))+' GJ · ':'')+(now<until?(now<w.reloadAt?'Reloading ':'Cooldown ')+remainingTime(until-now):!w.quantity?'Load ammunition':f.docked?'Docked':poweredAt===Infinity?'Insufficient capacity':now<poweredAt?'Charging '+remainingTime(poweredAt-now):'Ready');
  return now<until||(poweredAt!==Infinity&&now<poweredAt);
 });
@@ -216,6 +222,7 @@ if(combatState.capacitor){
  });
 }
 if(inCombat){
+ if(patrol.escort&&f.weapons.length)combat.append(el('p',patrol.web||patrol.sensor?'Intercept escort · Up to 5 base damage plus active bonuses. Uses one turn without drone assist.':'Use a web or sensor boost to intercept the escort with a fitted weapon.'));
  combat.append(patrolRack);
  const neutralized=patrol.disruption==='neutralize';
  if(patrol.turretBonus||patrol.missileBonus)combat.append(el('p',[patrol.turretBonus?'Turrets +'+patrol.turretBonus+'%':'',patrol.missileBonus?'Missiles +'+patrol.missileBonus+'%':''].filter(Boolean).join(' · ')));
@@ -231,7 +238,7 @@ if(inCombat){
  if(!neutralized&&!patrol.tackle&&patrol.escortRepair&&patrol.disruption!=='guidance'&&patrol.signal<patrol.signalMax)combat.append(el('p','Escort repair next · Up to '+patrol.escortRepair+' HP, capped at half the primary hit. Jam, disrupt guidance or destroy the escort.'));
  if(patrol.disruption)combat.append(el('p',neutralized?'Neutralized · Escort abilities blocked this turn':patrol.disruption==='tracking'?'Tracking disrupted · Surge blocked':'Guidance disrupted · Repair and siphon blocked'));
  if(!neutralized&&!patrol.tackle&&patrol.siphon&&(!patrol.dampen||patrol.disruption==='tracking')&&patrol.signal<patrol.signalMax)combat.append(el('p','Escort siphon next · Up to '+(patrol.siphonLimit||8)+' capacitor. Jam, dampen, disrupt guidance or destroy the escort to block it.'));
- if(patrol.sensor)combat.append(el('p','Sensor boost · +'+patrol.sensor+'% on your next primary hit'));
+ if(patrol.sensor)combat.append(el('p','Sensor boost · +'+patrol.sensor+'% on your next primary hit or interception'));
  for(const m of patrol.electronic||[]){
   const b=el('button');b.type='button';combat.append(b);
   watch(b,now=>{

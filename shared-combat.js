@@ -261,6 +261,9 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
   }
   const reduced=adapted(group,r);
   const primaryDamage=n=>reduced&&n>0?Math.max(1,Math.round(n*.6)):n;
+  const intercept=a.action==='fire-patrol'&&a.target==='escort';
+  if(a.action==='fire-patrol'&&a.target!==undefined&&!['primary','escort'].includes(a.target))throw Error('Invalid patrol target');
+  if(intercept&&(!r.escort||!(r.web||r.sensor)))throw Error('Live escort and a web or sensor boost required');
   let shot,dealt,left=r.hp;
   if(a.action==='drone-strike'){
    if(typeof a.unit!=='string'||!a.unit||!['primary','escort'].includes(a.target))throw Error('Select a drone and target');
@@ -269,15 +272,7 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    const damage=resources.volley(f,skills,mods,res,a.unit);
    dealt=escort?Math.min(r.escort,damage):Math.min(r.hp,primaryDamage(damage));
    shot={unit:a.unit,target:a.target,droneDamage:dealt};
-   if(escort){
-    if(r.web){
-     shot.fieldBonus=Math.min(r.escort-dealt,Math.ceil(dealt*r.web/100));
-     dealt+=shot.fieldBonus;
-    }
-    r.escort-=dealt;
-    if(group)db.prepare("UPDATE world_npc_patrols SET escort=? WHERE status='active' AND id IN (SELECT encounter FROM world_group_patrols WHERE team=?)").run(r.escort,group.team);
-    else db.prepare('UPDATE world_npc_patrols SET escort=? WHERE id=?').run(r.escort,r.id);
-   }else left-=dealt;
+   if(!escort)left-=dealt;
   }else{
    if(a.action!=='fire-patrol')throw Error('Unknown combat action');
    shot={...weapons.act(f,{...a,action:'practice-fire'}),practice:false};
@@ -288,27 +283,43 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    const missile=require('./expansion-v03d3').family(shot.weapon)==='missile';
    shot.enhancement=missile?effects.missileBonus:effects.turretBonus;
    shot.interference=effects.interference;
-   const direct=Math.min(r.hp,primaryDamage(Math.max(1,Math.round(raw*mult*(1+shot.enhancement/100)*(1-shot.interference/100)))));
-   shot.droneDamage=direct===r.hp?0:Math.min(r.hp-direct,primaryDamage(resources.volley(f,skills,mods,res)));
-   dealt=direct+shot.droneDamage;left-=dealt;
+   const damage=Math.max(1,Math.round(raw*mult*(1+shot.enhancement/100)*(1-shot.interference/100)));
+   if(intercept){
+    shot.target='escort';shot.droneDamage=0;
+    dealt=Math.min(r.escort,5,damage);
+   }else{
+    const direct=Math.min(r.hp,primaryDamage(damage));
+    shot.droneDamage=direct===r.hp?0:Math.min(r.hp-direct,primaryDamage(resources.volley(f,skills,mods,res)));
+    dealt=direct+shot.droneDamage;left-=dealt;
+   }
   }
   const primary=left<r.hp;
   if(primary&&group?.wave===4){
    shot.adapted=reduced;
    db.prepare('UPDATE world_group_patrols SET last_primary=(pilot=?) WHERE team=?').run(f.pilot,group.team);
   }
+  if(shot.target==='escort'&&r.web){
+   shot.fieldBonus=Math.min(r.escort-dealt,Math.ceil(dealt*r.web/100));
+   dealt+=shot.fieldBonus;
+  }
   if(primary&&(r.paint||r.web)){
    shot.fieldBonus=Math.min(left,Math.ceil(dealt*(r.paint||r.web)/100));
    left-=shot.fieldBonus;dealt+=shot.fieldBonus;
   }
-  if(r.sensor&&primary){
-   shot.sensorBonus=Math.min(left,Math.ceil(dealt*r.sensor/100));
-   left-=shot.sensorBonus;dealt+=shot.sensorBonus;
+  if(r.sensor&&(primary||intercept)){
+   shot.sensorBonus=Math.min(primary?left:r.escort-dealt,Math.ceil(dealt*r.sensor/100));
+   if(primary)left-=shot.sensorBonus;
+   dealt+=shot.sensorBonus;
    db.prepare('UPDATE world_npc_patrols SET sensor=0 WHERE id=?').run(r.id);
    if(group?.sensor_source){
-    if(shot.sensorBonus>0)db.prepare('UPDATE world_group_patrols SET jams=jams+1 WHERE team=? AND pilot=?').run(group.team,group.sensor_source);
+    if(shot.sensorBonus>0||intercept)db.prepare('UPDATE world_group_patrols SET jams=jams+1 WHERE team=? AND pilot=?').run(group.team,group.sensor_source);
     db.prepare('UPDATE world_group_patrols SET sensor_source=NULL WHERE encounter=?').run(r.id);
    }
+  }
+  if(shot.target==='escort'){
+    r.escort-=dealt;
+    if(group)db.prepare("UPDATE world_npc_patrols SET escort=? WHERE status='active' AND id IN (SELECT encounter FROM world_group_patrols WHERE team=?)").run(r.escort,group.team);
+    else db.prepare('UPDATE world_npc_patrols SET escort=? WHERE id=?').run(r.escort,r.id);
   }
   const regroup=group?.wave===3&&!r.regrouped&&left>0&&left<=target.maxHp*group.size/2;
   if(regroup&&r.escort&&!suppressed(r)&&r.signal<jamCap(group)){
@@ -320,7 +331,7 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    const remaining=r.escort?Math.max(0,r.tackle-1):0;
    field(r,group,primary?0:r.paint,0,remaining,regroup?1:r.regrouped);
    if(group&&spent){
-    const helped=shot.fieldBonus>0||(r.tackle&&left&&r.escort&&r.signal<jamCap(group));
+    const helped=shot.fieldBonus>0||(intercept&&r.web)||(r.tackle&&left&&r.escort&&r.signal<jamCap(group));
     if(helped||!remaining)db.prepare('UPDATE world_group_patrols SET jams=jams+pending_field*?,pending_field=0 WHERE team=?').run(helped?1:0,group.team);
    }
   }

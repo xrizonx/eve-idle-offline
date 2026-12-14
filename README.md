@@ -1,4 +1,8 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev216
+# EvE-Offline-IDLEL3S — v0.3G-dev218
+
+## Resource and drone training
+
+Drone specialization follows the deployed type. Mining Drone Specialization adds 5% yield per level in both modes. Gas Cloud Harvesting adds one unit per fitted harvester per level before hull modifiers. Reprocessing adds 2% and the matching ore or ice skill adds 3% per level before rounding and station caps. Shared gas batches use Gas Decompression Efficiency.
 
 ## Ship mastery
 

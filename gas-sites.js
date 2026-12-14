@@ -14,7 +14,7 @@ function scan(s,systems,at,score,estimate){const g=state(s);if(!g||!cls(systems,
 function focus(s,systems,id){const r=local(s,systems,clock(s));return r&&metadata(s,s.system,r.epoch).id===id?r:null;}
 function idle(s){const x=s.exploration;check(!s.docked&&!s.travel&&s.activity==='idle'&&!s.site&&!s.enemy&&!s.mission&&!s.patrolActive&&!x.probes.length&&!x.scan&&!x.site&&!x.warp&&!x.combatWarp&&!x.expeditions?.pending&&!x.resourceSites?.pending&&!x.resourceSites?.active&&!s.drones[s.ship].some(d=>d.deployed),'Use an idle ship; recover probes, recall drones and finish other operations first');}
 function useResourceHold(s,ships){return !!(state(s)?.useResourceHold??ships[s.shipTypes[s.ship]]?.defaultGasResourceHold);}
-function cycleYield(s,ships){return Math.floor(s.modules.filter(m=>m===MODULE).length*(2+s.skills.Mining)*(ships[s.shipTypes[s.ship]]?.gasYieldFactor||1));}
+function cycleYield(s,ships){return Math.floor(s.modules.filter(m=>m===MODULE).length*(2+s.skills.Mining+(s.skills['Gas Cloud Harvesting']||0))*(ships[s.shipTypes[s.ship]]?.gasYieldFactor||1));}
 function equipped(s,ships){return s.skills.Mining>=1&&s.modules.includes(MODULE)&&ships[s.shipTypes[s.ship]]?.role==='mine';}
 function refresh(s,at=clock(s)){const g=state(s);if(g?.operation&&g.operation.epoch!==epoch(at))g.operation=null;}
 function guard(s,type){if(state(s)?.operation)check(['explorationGasEnter','explorationGasStart','explorationGasStop','explorationGasLeave','explorationDirectionalScan','train','pauseTrain','cancelTrain','moveTrain','pilot','settings'].includes(type),'Stop harvesting and leave or cancel the gas pocket first');}

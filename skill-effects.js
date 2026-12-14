@@ -21,7 +21,25 @@ const labels={production:'manufacturing time reduction',damage:'base damage',def
  mining:'ore laser yield',training:'training speed',market:'NPC spread reduction',travel:'travel time reduction',cargo:'cargo capacity'};
 const tracks={production:'Industry',damage:'Combat',defense:'Engineering',cargo:'Ships',travel:'Ships',market:'Support',training:'Core',mining:'Mining'};
 const pools={};
-const droneEffects={
+const processingSkills={
+ Veldspar:'Simple Ore Processing',Scordite:'Simple Ore Processing',Pyroxeres:'Coherent Ore Processing',
+ Hedbergite:'Variegated Ore Processing',Arkonor:'Complex Ore Processing',
+ 'Blue Ice':'Ice Processing','White Glaze':'Ice Processing'
+};
+function processingBonus(levels,asset,gas=false){
+ const skill=gas?'Gas Decompression Efficiency':processingSkills[asset];
+ const percent=(gas?0:2*(levels.Reprocessing||0))+3*(levels[skill]||0);
+ return {skill,percent};
+}
+// Integer percentages avoid losing a unit to floating point at whole batch boundaries.
+function refinedUnits(base,quantity,level,percent){
+ return Math.floor(base*quantity*(10+level)*(100+percent)/1000);
+}
+const specialEffects={
+ 'Gas Cloud Harvesting':'+1 gas unit per fitted harvester before hull bonuses',
+ 'Gas Decompression Efficiency':'+3% shared condensate output',
+ Reprocessing:'+2% ore and ice refining yield',
+
  'Drone Navigation':'+5% independent combat drone speed',
  'Drone Sharpshooting':'+5% independent drone optimal range',
  'Drone Avionics':'+2 km independent drone control range',
@@ -32,10 +50,14 @@ const droneEffects={
  'Salvage Drone Specialization':'+3% drone salvage power and +1 percentage point to recovery chance',
  'Sentry Drone Interfacing':'+5% sentry drone damage'
 };
-for(const size of ['Light','Medium','Heavy'])droneEffects[size+' Drone Operation']='+5% '+size.toLowerCase()+' mobile combat drone damage';
+for(const skill of new Set(Object.values(processingSkills))){
+ const assets=Object.keys(processingSkills).filter(k=>processingSkills[k]===skill);
+ specialEffects[skill]='+3% refining yield for '+assets.join(', ');
+}
+for(const size of ['Light','Medium','Heavy'])specialEffects[size+' Drone Operation']='+5% '+size.toLowerCase()+' mobile combat drone damage';
 const racialDrones={Amarr:['Acolyte','Infiltrator','Praetor'],Caldari:['Hornet','Vespa','Wasp'],
  Gallente:['Hobgoblin','Hammerhead','Ogre'],Minmatar:['Warrior','Valkyrie','Berserker']};
-for(const [race,names] of Object.entries(racialDrones))droneEffects[race+' Drone Specialization']='+3% damage for '+names.join(', ');
+for(const [race,names] of Object.entries(racialDrones))specialEffects[race+' Drone Specialization']='+3% damage for '+names.join(', ');
 const miningDroneFactor=levels=>1+.05*(levels['Mining Drone Specialization']||0);
 function droneFactor(levels,name,d){
  if(d.yield)return miningDroneFactor(levels);
@@ -63,7 +85,7 @@ function install(skills){
    const rank=/Titan|Capital|Dreadnought|Carrier/.test(name)?5:/Advanced|Specialization|Strategic|Mastery|Large/.test(name)?3:2;
    (pools[effect]??=[]).push(name);
    skills[name]={typeID,publishedGroup:group,category:group,track:tracks[effect],rank,effect,requires:{[base]:rank-1},
-    description:(droneEffects[name]?droneEffects[name]+' per level. ':'')+'Each level adds 1 point to '+labels[effect]+'. Shared bonus = 25% × points / (100 + points).'};
+    description:(specialEffects[name]?specialEffects[name]+' per level. ':'')+'Each level adds 1 point to '+labels[effect]+'. Shared bonus = 25% × points / (100 + points).'};
   }
  }
 }
@@ -77,4 +99,4 @@ function preview(levels,skill,key){
  const percent=n=>(100*bonus(levels,skill.effect,n)).toFixed(3)+'%';
  return 'Total '+labels[skill.effect]+' '+percent(0)+((levels[key]||0)<5?' → '+percent(1):' · Max level');
 }
-module.exports={miningDroneFactor,droneFactor,install,bonus,labels,preview};
+module.exports={processingBonus,refinedUnits,miningDroneFactor,droneFactor,install,bonus,labels,preview};

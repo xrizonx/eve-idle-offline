@@ -1,3 +1,6 @@
+## v0.3G-dev218
+Apply ore, ice and gas training to processing quotes and harvest rates, with stale quote protection and cross-mode tests.
+
 ## v0.3G-dev217
 Apply matching size, faction, sentry, handling, repair and salvage drone skills and unify the mining drone specialization bonus across modes.
 

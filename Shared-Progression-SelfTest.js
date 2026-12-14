@@ -10,6 +10,33 @@ pass('restart preserves queue',()=>{const before=v().flight.skills;db.close();db
 pass('claim promotes original scheduled task',()=>{const next=v().flight.skills.queue[0];assert.throws(()=>a('claim-skill'));ready();a('claim-skill');assert.equal(v().flight.skills.levels.Mining,1);assert.equal(v().flight.skills.training.readyAt,next.readyAt);assert.equal(v().flight.skills.queue[0].position,1);});
 pass('cancel clears dependent queue',()=>{a('cancel-skill');assert.equal(v().flight.skills.training,null);assert.deepEqual(v().flight.skills.queue,[]);assert.equal(v().flight.skills.levels.Mining,1);});
 pass('queue capacity and clear keeps active',()=>{a('train-skill',{skill:'Mining'});for(const skill of ['Engineering','Industry','Trade','Navigation','Exploration','Salvaging','Gunnery','CPU Management','Power Grid Management','Mining'])a('queue-skill',{skill});assert.throws(()=>a('queue-skill',{skill:'Mining'}));a('clear-training-queue');assert.equal(v().flight.skills.queue.length,0);assert.equal(v().flight.skills.training.skill,'Mining');a('cancel-skill');});
+pass('matching processing training updates offline and shared quotes and invalidates the old receipt',()=>{
+ const g=require('./game'),s=g.fresh(),request={asset:'Veldspar',quantity:100};
+ const old=a('refine-quote',request);
+ db.exec("INSERT INTO world_pilot_skills VALUES('p','Simple Ore Processing',4),('p','Reprocessing',1)");
+ try{
+  const q=a('refine-quote',request);
+  assert.equal(q.processing.percent,14);assert.equal(q.outputs.Tritanium,342);
+  const wrong=a('refine-quote',{asset:'Arkonor',quantity:100});
+  assert.equal(wrong.processing.percent,2);
+  assert.throws(()=>a('refine-ore',{...request,quote:old.quote}),/changed/);
+  s.inventory.Veldspar=100;s.skills['Simple Ore Processing']=4;s.skills.Reprocessing=1;
+  assert.deepEqual(g.view(s).refiningQuotes.Veldspar.outputs,q.outputs);
+  const gas=require('./gas-sites');
+  s.modules=[gas.MODULE];s.skills.Mining=3;
+  const before=gas.cycleYield(s,g.SHIPS);
+  s.skills['Gas Cloud Harvesting']=3;
+  assert.equal(gas.cycleYield(s,g.SHIPS),before+3);
+  const {stationQuote}=require('./industry-v03e');
+  s.market={version:52,books:{}};
+  const yieldFor=key=>stationQuote(s,{kind:'refine',key,qty:100},g.REFINE,()=>1).yieldRate;
+  assert.equal(yieldFor('Veldspar'),yieldFor('Compressed Veldspar'));
+  const ice=yieldFor('Blue Ice');
+  s.skills['Ice Processing']=5;
+  assert.ok(yieldFor('Blue Ice')>ice);
+  assert.equal(a('refine-quote',{asset:'Blue Ice',quantity:100}).processing.skill,'Ice Processing');
+ }finally{db.exec("DELETE FROM world_pilot_skills WHERE pilot='p' AND skill IN ('Simple Ore Processing','Reprocessing')");}
+});
 pass('refining stale quote and stock checks',()=>{const q=a('refine-quote',{asset:'Veldspar',quantity:10});assert.equal(q.outputs.Tritanium,30);assert.equal(q.fee,159);assert.throws(()=>a('refine-ore',{asset:'Veldspar',quantity:11,quote:q.quote}));assert.equal(a('refine-quote',{asset:'Blue Ice',quantity:1}).affordable,false);assert.throws(()=>a('refine-quote',{asset:'Core Scanner Probe I',quantity:1}));assert.equal(stock('Veldspar'),100);const bad=a('refine-quote',{asset:'Veldspar',quantity:101});assert.throws(()=>a('refine-ore',{asset:'Veldspar',quantity:101,quote:bad.quote}));});
 pass('refining atomic debit credit and replay',()=>{const q=a('refine-quote',{asset:'Veldspar',quantity:10}),wallet=v().wallet,req={asset:'Veldspar',quantity:10,quote:q.quote,requestId:'refine-replay-request-001'};a('refine-ore',req);assert.equal(stock('Veldspar'),90);assert.equal(stock('Tritanium'),30);assert.equal(v().wallet,wallet-q.fee);assert.equal(a('refine-ore',req).replayed,true);assert.equal(stock('Tritanium'),30);});
 pass('training refining skill boosts output',()=>{for(const skill of ['Industry','Refining']){a('train-skill',{skill});ready();a('claim-skill');}assert.equal(a('refine-quote',{asset:'Veldspar',quantity:10}).outputs.Tritanium,33);});

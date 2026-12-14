@@ -1,5 +1,5 @@
 {
-  "build": "0.3G-dev231",
+  "build": "0.3G-dev232",
   "files": [
     {
       "path": "ARTWORK-v03g23.md",
@@ -13,8 +13,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 108722,
-      "sha256": "9d457079d963aff67fb341f3f601d3e96268fc2958083c15fe23a92e69def48d"
+      "bytes": 108873,
+      "sha256": "8b7129db1b8fcf26b1ccd327c99d1da90d96dcb96e8bfad36431ae306c0e1a44"
     },
     {
       "path": "Diagnose-Artwork.cmd",
@@ -73,8 +73,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 50583,
-      "sha256": "1da28781b6eabd7d674352d86cc9130696b7f49ed74fb55f2bf66af2f629296e"
+      "bytes": 51190,
+      "sha256": "7c77c36137a2febe4d55d3c974c9eaea975858ae8aac2d0a626aadae09c85a34"
     },
     {
       "path": "RELEASE-QUALIFICATION.md",
@@ -83,8 +83,8 @@
     },
     {
       "path": "ROADMAP.md",
-      "bytes": 35526,
-      "sha256": "ae1f083b47829506b0474af5d3f0d84c46d5ee2633d2ac87fe16eae89d173b8f"
+      "bytes": 36133,
+      "sha256": "48a1ced6bf5a06c24d0d0bb68c32a203d8d850d695e8689c76386c0074b4b34a"
     },
     {
       "path": "Release-Audit.js",
@@ -94,17 +94,17 @@
     {
       "path": "Release-Health.js",
       "bytes": 4522,
-      "sha256": "86b583050e44a29d64e20934ff347453b83e2bbfae2e82740820d5e7c525f436"
+      "sha256": "5c46e1cca300f90077736635e3ec65968fb2aba82d02349c03c07a3db9e9e8e1"
     },
     {
       "path": "Release-Integrity.js",
       "bytes": 3098,
-      "sha256": "4eaef948230a96ffd5094772e6d91656b519ab95e0570e6ad0e9f4947b3a70dd"
+      "sha256": "79733a01d46e4071387f3bed894979dfda834cc0d02a36df24e81296ccb4dd35"
     },
     {
       "path": "Release-Preflight.js",
       "bytes": 2554,
-      "sha256": "849cb0e22ca61c51df50ea1a146500697c1939703751bd75880e991190cbb62f"
+      "sha256": "53c5b2ad313ad46bc69f71f4a64f957e03fec82e47155575e7b0ac4e3519cdfb"
     },
     {
       "path": "Release-Qualify.js",
@@ -114,17 +114,17 @@
     {
       "path": "Release-Recovery.js",
       "bytes": 2942,
-      "sha256": "26bc18860e25bb94611cfd8ff8aaf1c5da84414aacdfcc6cb658e184e69b5858"
+      "sha256": "7a15bcca32c6741823fd36687c5b2d600e5e4e702df0821c9dc19999b11fd958"
     },
     {
       "path": "Release-Report.js",
       "bytes": 8335,
-      "sha256": "25767f1e6108e21b1a351b92e42c0f4eeddf53a5131a5a267b6fd87b1b1b6ed8"
+      "sha256": "c0a9f1d8d7a17c6a7c6a8a45f0eac0ae757625f8600a87d30ec07370e00f3321"
     },
     {
       "path": "SHARED-ECONOMY.md",
-      "bytes": 41620,
-      "sha256": "9eaefcbb939a550113b4202b3c6600dc2e2c90ac1551e8ad8085bd5bac6706c7"
+      "bytes": 42227,
+      "sha256": "d2f63980bde83bcb0a7f50fb940cc8f5354533b3501ac3277ed8164ba1063065"
     },
     {
       "path": "START-HERE.md",
@@ -178,8 +178,8 @@
     },
     {
       "path": "Shared-Missions-SelfTest.js",
-      "bytes": 12445,
-      "sha256": "9beefaaf1f5464d3eb9a8a2ea46aaf4cbe15e62fbbca97ecaedb0557b709146f"
+      "bytes": 13670,
+      "sha256": "2750c34e51584aa451352d198f899d09abd93a563fa78a8d69cd451500d96588"
     },
     {
       "path": "Shared-Progression-SelfTest.js",
@@ -763,8 +763,8 @@
     },
     {
       "path": "public/lobby.js",
-      "bytes": 115362,
-      "sha256": "2cf13d7d2ab191e8e107c189c3a8ea5e1a816953063bca67acd2f195b578fcb8"
+      "bytes": 116322,
+      "sha256": "a90aa0d640e81e93f71159aadcdff170d05908c780d0bc4ca362968505ad528b"
     },
     {
       "path": "public/logo.webp",
@@ -919,7 +919,7 @@
     {
       "path": "server.js",
       "bytes": 26950,
-      "sha256": "e3d60a1799563e85d5a38249599f047547c4b8dbd705dda8ae1cda742f2a1730"
+      "sha256": "74b507d6ab39e3eda135faa7660c7dc0d3d341ddec8aec61332f13d628476f9a"
     },
     {
       "path": "shared-combat.js",
@@ -973,8 +973,8 @@
     },
     {
       "path": "shared-missions.js",
-      "bytes": 14638,
-      "sha256": "6a9fa6aec4864eb8da3b6cbc1b543fd3c4f3a532e48839fe5ff1e36f36b49e2a"
+      "bytes": 16485,
+      "sha256": "253e1cab1604217ccf2c4b3b3040526891dd0bf60149e0412f9065ea4081ff48"
     },
     {
       "path": "shared-resources.js",

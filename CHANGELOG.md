@@ -1,3 +1,6 @@
+## v0.3G-dev232
+Award early mission LP, show bonus expiry and apply standing penalties for repeated declines with persistent, replay-safe settlement.
+
 ## v0.3G-dev231
 Calculate new manufacturing reservations and durations consistently for equivalent research, training and batch sizes in both modes.
 

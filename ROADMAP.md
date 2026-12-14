@@ -1,4 +1,10 @@
-# EvE-Offline-IDLEL3S v0.3G-dev230 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev232 — release roadmap
+
+## Shared mission progression and industry
+
+Claim newly accepted missions within six hours for 20% extra LP. The base reward remains available until mission expiry. Declining another offer from the same agent within four hours reduces agent standing by 0.05, corporation standing by 0.025 and faction standing by 0.0125. The mission panel shows the penalty window.
+
+New manufacturing quotes apply the same training and research calculation in both modes. Each shared research level counts as two offline levels. Materials round up per run. Installed jobs keep their original reservations and finish times.
 
 ## Shared drone and capacitor operations
 

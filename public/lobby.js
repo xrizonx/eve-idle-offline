@@ -334,7 +334,24 @@ const missions=el('details');missions.open=!!f.missions.current;missions.append(
   }
  }else guide.append(el('b','Circuit complete · All five assignments claimed'));
  missions.append(guide);
- function missionButton(label,action,args,disabled){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=()=>run(async()=>{await economyAction(action,args);await refreshEconomy();});missions.append(b);}if(m){const local=f.docked&&!f.travel&&f.system===m.system;missions.append(el('p',m.kind+' · '+m.system+' · '+(m.expired?'expired':m.status)+' · '+(m.kind!=='mining'?m.progress+'/'+m.target+' '+objective[m.kind]:m.available+'/'+m.target+' '+m.asset+' in station')+' · '+m.reward+' ISK + '+m.lp+' LP'));if(m.route){
+ let declinePenalty=false;
+ function missionButton(label,action,args,disabled){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=()=>run(async()=>{if(action==='decline-mission'&&declinePenalty&&!confirm('Declining again within four hours reduces agent, corporation and faction standings. Continue?'))return;await economyAction(action,args);await refreshEconomy();});missions.append(b);}if(m){const local=f.docked&&!f.travel&&f.system===m.system;missions.append(el('p',m.kind+' · '+m.system+' · '+(m.expired?'expired':m.status)+' · '+(m.kind!=='mining'?m.progress+'/'+m.target+' '+objective[m.kind]:m.available+'/'+m.target+' '+m.asset+' in station')+' · '+m.reward+' ISK + '+m.lp+' LP'));if(m.status==='offered'&&m.bonusLP)missions.append(el('p','Claim within 6 hours of acceptance for +'+m.bonusLP+' LP.'));
+ if(m.status==='active'&&m.bonus_until){
+  const timer=el('p');missions.append(timer);
+  watch(timer,now=>{
+   timer.textContent=now<m.bonus_until?'Early claim +'+m.bonusLP+' LP · '+remainingTime(m.bonus_until-now):'Early bonus ended · Base reward unchanged';
+   return now<m.bonus_until;
+  });
+ }
+ if(m.status==='offered'&&m.declineUntil>v.now){
+  const warning=el('p');missions.append(warning);
+  watch(warning,now=>{
+   declinePenalty=now<m.declineUntil;
+   warning.textContent=declinePenalty?'Declining costs 0.05 agent standing · Penalty ends in '+remainingTime(m.declineUntil-now):'No decline penalty';
+   return now<m.declineUntil;
+  });
+ }
+ if(m.route){
   missions.append(el('p',m.progress?'Delivered · Return to '+m.system+' for payment':m.route.volume+' m³ sealed freight → '+m.route.destination+
    (m.route.ship&&m.route.ship!==f.activeShip?' · Board the original ship':' ')));
   if(m.status==='active'&&!m.expired&&!m.progress)missionButton('Deliver sealed freight','deliver-mission',{mission:m.id},!f.docked||f.system!==m.route.destination||m.route.ship!==f.activeShip);

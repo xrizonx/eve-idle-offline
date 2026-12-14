@@ -35,7 +35,12 @@ function open(db,treasury,fitting,room){
   try{
    db.exec('ALTER TABLE world_agent_missions RENAME TO world_legacy_missions');
    db.exec(schema);
-   db.exec('INSERT INTO world_agent_missions SELECT * FROM world_legacy_missions');
+   const extras=['bonus_until','bonus_paid','penalty'];
+   const legacy=db.prepare('PRAGMA table_info(world_legacy_missions)').all();
+   for(const key of extras)if(legacy.some(c=>c.name===key))
+    db.exec('ALTER TABLE world_agent_missions ADD COLUMN '+key+' INTEGER NOT NULL DEFAULT 0');
+   const names=['id','pilot','agent','kind','system','asset','target','progress','reward','lp','status','expires','ended_at',...extras.filter(key=>legacy.some(c=>c.name===key))].join(',');
+   db.exec('INSERT INTO world_agent_missions('+names+') SELECT '+names+' FROM world_legacy_missions');
    db.exec('DROP TABLE world_legacy_missions');
    db.exec('RELEASE upgrade_missions');
   }catch(error){db.exec('ROLLBACK TO upgrade_missions; RELEASE upgrade_missions');throw error;}
@@ -49,17 +54,28 @@ function open(db,treasury,fitting,room){
  db.exec(`CREATE TABLE IF NOT EXISTS world_agent_social(
   pilot TEXT NOT NULL,agent TEXT NOT NULL,bonus INTEGER NOT NULL CHECK(bonus>=0),
   PRIMARY KEY(pilot,agent),FOREIGN KEY(pilot,agent) REFERENCES world_agent_progress(pilot,agent))`);
- const progress=db.prepare(`SELECT p.agent,p.completed,COALESCE(s.bonus,0) bonus
+ const columns=db.prepare('PRAGMA table_info(world_agent_missions)').all();
+ for(const key of ['bonus_until','bonus_paid','penalty']){
+  if(!columns.some(c=>c.name===key))db.exec('ALTER TABLE world_agent_missions ADD COLUMN '+key+' INTEGER NOT NULL DEFAULT 0');
+ }
+ db.exec('CREATE INDEX IF NOT EXISTS world_mission_outcomes ON world_agent_missions(pilot,agent,status,ended_at)');
+ const lastDecline=db.prepare("SELECT MAX(ended_at) at_ms FROM world_agent_missions WHERE pilot=? AND agent=? AND status='declined'");
+ function declineUntil(pilot,agent){
+  const last=lastDecline.get(pilot,agent).at_ms;
+  return last==null?0:last+DEFAULTS.agentDeclineHours*3600000;
+ }
+ const bonusLP=r=>Math.floor(r.lp/5);
+ const progress=db.prepare(`SELECT p.agent,p.completed,COALESCE(s.bonus,0) bonus,COALESCE((SELECT SUM(m.penalty) FROM world_agent_missions m WHERE m.pilot=p.pilot AND m.agent=p.agent),0) penalties
   FROM world_agent_progress p LEFT JOIN world_agent_social s USING(pilot,agent) WHERE p.pilot=?`);
  function reputation(f){
   const skills=fitting.levels(f.pilot),standings={agent:{},corporation:{},faction:{}};
   for(const row of progress.all(f.pilot)){
    const agent=AGENTS[row.agent];
    if(!agent)continue;
-   const points=100*row.completed+row.bonus;
+   const points=100*row.completed+row.bonus-row.penalties;
    for(const [scope,key,scale] of [['agent',agent.id,1],['corporation',agent.corporation,2],['faction',agent.faction,4]]){
     const values=standings[scope];
-    values[key]=Math.min(10,Math.round((values[key]||0)*4000+points*4/scale)/4000);
+    values[key]=Math.max(-10,Math.min(10,Math.round((values[key]||0)*4000+points*4/scale)/4000));
    }
   }
   return {skills,standings};
@@ -134,7 +150,7 @@ function open(db,treasury,fitting,room){
   }
   return {asset:o.asset,kind:o.kind,quantity:o.qty};
  }
- function state(f){const now=Date.now(),r=current.get(f.pilot),rep=reputation(f);return {campaign:itinerary(f,r),store:store(f,rep),agents:directory(f,rep),current:r?{...r,route:r.kind==='distribution'?cargo.get(r.id)||route(AGENTS[r.agent]):null,expired:r.expires<=now,available:r.asset?balance.get(f.pilot,r.asset,r.system)?.amount||0:0}:null,history:db.prepare("SELECT id,agent,kind,status,reward,ended_at FROM world_agent_missions WHERE pilot=? AND status NOT IN ('offered','active') ORDER BY ended_at DESC,rowid DESC LIMIT 20").all(f.pilot),standings:db.prepare('SELECT agent,completed,standing_bp FROM world_agent_progress WHERE pilot=?').all(f.pilot),lp:db.prepare('SELECT corporation,amount FROM world_agent_lp WHERE pilot=?').all(f.pilot)};}
+ function state(f){const now=Date.now(),r=current.get(f.pilot),rep=reputation(f);return {campaign:itinerary(f,r),store:store(f,rep),agents:directory(f,rep),current:r?{...r,bonusLP:bonusLP(r),declineUntil:declineUntil(f.pilot,r.agent),route:r.kind==='distribution'?cargo.get(r.id)||route(AGENTS[r.agent]):null,expired:r.expires<=now,available:r.asset?balance.get(f.pilot,r.asset,r.system)?.amount||0:0}:null,history:db.prepare("SELECT id,agent,kind,status,reward,lp,bonus_paid,penalty,ended_at FROM world_agent_missions WHERE pilot=? AND status NOT IN ('offered','active') ORDER BY ended_at DESC,rowid DESC LIMIT 20").all(f.pilot),standings:progress.all(f.pilot).map(x=>({agent:x.agent,completed:x.completed,standing_bp:Math.round(rep.standings.agent[x.agent]*100)})),lp:db.prepare('SELECT corporation,amount FROM world_agent_lp WHERE pilot=?').all(f.pilot)};}
  function victory(f,kind='security'){const r=current.get(f.pilot);if(r?.status==='active'&&r.kind===kind&&r.system===f.system&&r.expires>Date.now()&&r.progress<r.target)db.prepare('UPDATE world_agent_missions SET progress=progress+1 WHERE id=?').run(r.id);}
  function act(f,a){if(a.action==='redeem-loyalty')return redeem(f,a);const now=Date.now();let r=current.get(f.pilot);if(a.action==='request-mission'){
   const agent=directory(f).find(x=>x.id===a.agent);if(!agent)throw Error('Unsupported agent');if(!agent.eligible)throw Error('Insufficient standing');local(f,agent.system);
@@ -160,19 +176,24 @@ function open(db,treasury,fitting,room){
    if(room(f)<volume*1000)throw Error('Free cargo space for the sealed shipment');
    db.prepare('INSERT INTO world_courier_holds VALUES(?,?,?,?)').run(r.id,f.ship,destination,volume);
   }
-  db.prepare("UPDATE world_agent_missions SET status='active',expires=? WHERE id=?").run(now+TTL,r.id);return {status:'active'};}
- if(a.action==='decline-mission'&&r.status==='offered'){status.run('declined',now,r.id);return {status:'declined'};}
+  db.prepare("UPDATE world_agent_missions SET status='active',expires=?,bonus_until=? WHERE id=?").run(now+TTL,now+TTL/4,r.id);return {status:'active'};}
+ if(a.action==='decline-mission'&&r.status==='offered'){
+  const penalty=declineUntil(f.pilot,r.agent)>now?50:0;
+  if(penalty)db.prepare('INSERT OR IGNORE INTO world_agent_progress VALUES(?,?,0,0)').run(f.pilot,r.agent);
+  db.prepare("UPDATE world_agent_missions SET status='declined',penalty=?,ended_at=? WHERE id=?").run(penalty,now,r.id);
+  return {status:'declined',penalty:penalty/1000};}
  if(a.action==='abandon-mission'&&r.status==='active'){status.run('abandoned',now,r.id);return {status:'abandoned'};}
  if(a.action!=='claim-mission'||r.status!=='active')throw Error('Invalid mission action');
  if(r.kind!=='mining'){if(r.progress!==r.target)throw Error('Mission objective incomplete');}else{const n=balance.get(f.pilot,r.asset,r.system)?.amount||0;if(n<r.target)throw Error('Insufficient procurement stock');put.run(f.pilot,r.asset,r.system,n-r.target);}
  const tax=treasury.sale(f.pilot,r.reward,'mission-tax');money(f.pilot,r.reward-(tax?.amount||0));if(tax)money(tax.to,tax.amount);
- const agent=AGENTS[r.agent];db.prepare('INSERT INTO world_agent_lp VALUES(?,?,?) ON CONFLICT(pilot,corporation) DO UPDATE SET amount=amount+excluded.amount').run(f.pilot,agent.corporation,r.lp);
+ const bonus=now<r.bonus_until?bonusLP(r):0;
+ const agent=AGENTS[r.agent];db.prepare('INSERT INTO world_agent_lp VALUES(?,?,?) ON CONFLICT(pilot,corporation) DO UPDATE SET amount=amount+excluded.amount').run(f.pilot,agent.corporation,r.lp+bonus);
  db.prepare('INSERT INTO world_agent_progress VALUES(?,?,1,10) ON CONFLICT(pilot,agent) DO UPDATE SET completed=completed+1').run(f.pilot,r.agent);
  const extra=5*(fitting.levels(f.pilot).Social||0);
  if(extra)db.prepare('INSERT INTO world_agent_social VALUES(?,?,?) ON CONFLICT(pilot,agent) DO UPDATE SET bonus=bonus+excluded.bonus').run(f.pilot,r.agent,extra);
  db.prepare(`UPDATE world_agent_progress SET standing_bp=MIN(1000,completed*10+ROUND(COALESCE(
   (SELECT bonus FROM world_agent_social WHERE pilot=? AND agent=?),0)/10.0)) WHERE pilot=? AND agent=?`).run(f.pilot,r.agent,f.pilot,r.agent);
- db.prepare("UPDATE world_agent_missions SET progress=target,status='claimed',ended_at=? WHERE id=?").run(now,r.id);return {status:'claimed',reward:r.reward,tax:tax?.amount||0,lp:r.lp};
+ db.prepare("UPDATE world_agent_missions SET progress=target,status='claimed',bonus_paid=?,ended_at=? WHERE id=?").run(bonus,now,r.id);return {status:'claimed',reward:r.reward,tax:tax?.amount||0,lp:r.lp+bonus,bonusLP:bonus};
  }
  return {state,act,victory,carried};
 }

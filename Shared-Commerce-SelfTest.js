@@ -120,12 +120,18 @@ pass('regional depth combines public station levels and preserves physical custo
  assert.throws(()=>act('npc-buy',{asset:'Scordite',quantity:2,quote:local.quote},'q'),/volume/);
  act('npc-buy',{asset:'Scordite',quantity:1,quote:local.quote},'q');
  assert.deepEqual(quote('q','Scordite'),scarce);
+ assert.deepEqual(mine.nextAsk,{price:scarce.buyPrice,amount:scarce.availableToBuy});
+ assert.equal(scarce.nextAsk,null);
+ const sourcing=require('./shared-commerce').open(db,{saleTax:()=>null}).sourceCosts;
+ const [cost]=sourcing({id:'q',station:'Perimeter'},{Scordite:scarce.availableToBuy+3});
+ assert.equal(cost.short,3);assert.equal(cost.cost,scarce.availableToBuy*scarce.buyPrice);
  assert.equal(scarce.askDiscount,5);assert.equal(scarce.sellPrice,local.sellPrice);
  assert(scarce.buyPrice>local.buyPrice);
  assert.throws(()=>act('npc-buy',{asset:'Scordite',quantity:1,quote:local.quote},'q'));
  assert.equal(act('regional-book',{item:'Scordite'},'q').rows.find(r=>r.station==='Perimeter').ask.price,scarce.buyPrice);
  db.prepare("UPDATE world_npc_vendor_usage SET bought=? WHERE station='Perimeter' AND asset='Scordite'").run(Math.ceil(local.limit*.75));
  const full=quote('q','Scordite');
+ assert.equal(mine.nextBid.price,full.sellPrice);assert.equal(full.nextBid,null);
  assert.equal(full.bidDiscount,15);assert.equal(full.buyPrice,scarce.buyPrice);
  assert(full.sellPrice<scarce.sellPrice);
  assert.equal(act('regional-book',{item:'Scordite'},'q').rows.find(r=>r.station==='Perimeter').bid.price,full.sellPrice);

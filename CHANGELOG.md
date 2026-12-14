@@ -1,3 +1,6 @@
+## v0.3G-dev253
+Show regional NPC price tiers and estimate local procurement costs for production plans.
+
 ## v0.3G-dev252
 Link fleet sensors to counter escort interference and adaptive defenses.
 

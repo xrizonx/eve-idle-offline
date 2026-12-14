@@ -587,7 +587,8 @@ if(f.docked){const search=el('input'),select=el('select'),desc=el('p'),buy=el('b
   if(q.plan.components.length)report.append(el('h4','Build missing components in this order'));
   for(const c of q.plan.components)line(c.asset+' × '+c.quantity,c.jobs+' job(s)'+(c.owned?'':' · Original needed'));
   if(Object.keys(q.plan.sources).length)report.append(el('h4','Remaining supplies after component builds'));
-  for(const [k,n] of Object.entries(q.plan.sources))line(k,n.toLocaleString()+' units');
+  for(const x of q.plan.sourcing)line(x.asset+' × '+(x.units+x.short).toLocaleString(),x.units.toLocaleString()+' from NPCs · '+x.cost.toLocaleString()+' ISK'+(x.short?' · Still need '+x.short.toLocaleString():''));
+  if(q.plan.sourcing.length)line('Local NPC subtotal',q.plan.sourcing.reduce((n,x)=>n+x.cost,0).toLocaleString()+' ISK');
   report.append(el('p',(!q.owned?'Final blueprint required. ':'')+(!q.trained?'Training required. ':'')+'Estimate uses station stock and original research. No items or job slots reserved.'));
  });
  function describeJob(){resetPlan();const o=f.industry.offers.find(x=>x.asset===select.value),locked=!!o&&f.industry.jobs.some(j=>!j.copy&&j.asset===o.asset&&j.station===f.system),full=f.industry.jobs.filter(j=>j.readyAt>v.now).length>=f.industry.limit;draft.search=search.value;draft.asset=select.value;
@@ -755,12 +756,13 @@ function regionalMarket(v){
  trend.append(el('summary','Trade history (UTC)'),span,download,days);
  panel.append(el('summary','Regional prices · '+v.item),tools,status,trend,list);
  let book;
- function levels(rows,vendor,side){
+ function levels(rows,vendor,side,next){
   const prices=rows.map(r=>({...r,npc:0}));
-  if(npc.checked&&vendor){
-   const same=prices.find(r=>r.price===vendor.price);
-   if(same){same.amount+=vendor.amount;same.npc=vendor.amount;}
-   else prices.push({...vendor,npc:vendor.amount});
+  if(npc.checked)for(const tier of [vendor,next]){
+   if(!tier)continue;
+   const same=prices.find(r=>r.price===tier.price);
+   if(same){same.amount+=tier.amount;same.npc+=tier.amount;}
+   else prices.push({...tier,npc:tier.amount});
   }
   return prices.sort((a,b)=>side*(a.price-b.price));
  }
@@ -795,7 +797,7 @@ function regionalMarket(v){
    const bar=el('meter');bar.max=peak;bar.value=t.volume;bar.setAttribute('aria-label','Units traded');
    days.append(el('p',new Date(day*86400000).toISOString().slice(0,10)+' · Avg '+(t.value/t.volume).toFixed(2)+' · '+t.low+'–'+t.high+' ISK · '+t.volume.toLocaleString()+' units'),bar);
   }
-  const rows=book.rows.map(r=>({...r,bids:levels(r.buy,r.bid,-1),asks:levels(r.sell,r.ask,1),jumps:r.route?r.route.length-1:Infinity}));
+  const rows=book.rows.map(r=>({...r,bids:levels(r.buy,r.bid,-1,r.nextBid),asks:levels(r.sell,r.ask,1,r.nextAsk),jumps:r.route?r.route.length-1:Infinity}));
   const value=r=>order.selectedIndex===2?r.jumps:order.selectedIndex===1?-(r.bids[0]?.price??-Infinity):r.asks[0]?.price??Infinity;
   rows.sort((a,b)=>value(a)-value(b)||a.jumps-b.jumps||a.station.localeCompare(b.station));
   status.textContent=book.region+' · '+rows.length+' stations · '+new Date(book.now).toLocaleTimeString()+' · Your own orders are excluded. Dock locally to trade.';

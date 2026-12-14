@@ -1,4 +1,4 @@
-# Shared economy — dev252
+# Shared economy — dev253
 
 ## Shared mission progression and industry
 
@@ -57,6 +57,10 @@ Idle intervals on an original can now be used for copying or research alongside 
 ## Fleet sensor links
 
 Sensor Booster I can boost your next primary hit by 40% or an active teammate’s by 20%. Both options cost five capacitor and share the ten-second electronic cooldown. The boost cancels interference and the blockade escort’s repeat-hit penalty for that attack. It expires at wave changes. The sender earns an electronic assist when the link adds damage.
+
+## Regional depth and production costs
+
+Regional NPC depth includes the remaining volume in both daily price tiers. Production previews estimate the local NPC cost of missing raw supplies after component builds, using both tiers and marking any shortage beyond station capacity. Estimates exclude blueprint purchases and player orders and reserve nothing.
 
 ## Siege and electronic warfare
 

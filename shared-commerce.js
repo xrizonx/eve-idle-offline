@@ -49,6 +49,7 @@ function open(db,{saleTax=()=>null}={}){
   const rows=stations.filter(k=>regionOf(k)===region).map(station=>{
    const q=npc({id:p.id,station},item,now,margin);
    return {station,route:routes.get(station)||null,...(orders.get(station)||{buy:[],sell:[]}),
+    nextBid:q?.nextBid,nextAsk:q?.nextAsk,
     bid:q?.availableToSell?{price:q.sellPrice,amount:q.availableToSell}:null,
     ask:q?.availableToBuy?{price:q.buyPrice,amount:q.availableToBuy}:null};
   });
@@ -76,14 +77,18 @@ function open(db,{saleTax=()=>null}={}){
   const u=byAsset?byAsset.get(asset):usage.get(p.station,asset),sold=u?.day===day?u.sold:0,bought=u?.day===day?u.bought:0;
   const saturated=discount>0&&bought*4>=limit*3;
   const bidDiscount=discount+(saturated?5:0);
-  const sellPrice=Math.max(1,Math.floor(base*(100-bidDiscount)/100*(100-margin)/100));
+  const bidAt=d=>Math.max(1,Math.floor(base*(100-d)/100*(100-margin)/100));
+  const sellPrice=bidAt(bidDiscount);
   const scarce=discount>0&&sold*4>=limit*3;
   const askDiscount=scarce?discount/2:discount;
-  const buyPrice=Math.ceil(base*(100-askDiscount)/100*(100+margin)/100);
+  const askAt=d=>Math.ceil(base*(100-d)/100*(100+margin)/100);
+  const buyPrice=askAt(askDiscount);
   // Only advertise the quantity that can trade at this price.
   const threshold=Math.ceil(limit*3/4);
   const askLimit=discount&&!scarce?threshold:limit,bidLimit=discount&&!saturated?threshold:limit;
-  const terms={station:p.station,asset,day,buyPrice,sellPrice,limit};return {...terms,sold,bought,discount,askDiscount,bidDiscount,saturated,scarce,quotaBonus,availableToBuy:Math.max(0,askLimit-sold),availableToSell:Math.max(0,bidLimit-bought),quote:hash(terms),resetAt:(day+1)*DAY};
+  const nextAsk=askLimit<limit?{price:askAt(discount/2),amount:limit-askLimit}:null;
+  const nextBid=bidLimit<limit?{price:bidAt(discount+5),amount:limit-bidLimit}:null;
+  const terms={station:p.station,asset,day,buyPrice,sellPrice,limit};return {...terms,nextAsk,nextBid,sold,bought,discount,askDiscount,bidDiscount,saturated,scarce,quotaBonus,availableToBuy:Math.max(0,askLimit-sold),availableToSell:Math.max(0,bidLimit-bought),quote:hash(terms),resetAt:(day+1)*DAY};
  }
  function state(p,item){const now=Date.now();const nearby=db.prepare(`SELECT p.id,p.name FROM pilots p JOIN accounts a ON a.id=p.account_id JOIN world_flight_pilots f ON f.pilot=p.id WHERE p.account_id<>? AND a.suspended=0 AND f.system=? AND f.docked=1 AND f.arrival_at=0 ORDER BY p.name,p.id LIMIT 128`).all(active.get(p.id)?.account_id,p.station);
   const pending=db.prepare(`SELECT t.*,COALESCE(s.name,'Unavailable pilot') senderName,COALESCE(r.name,'Unavailable pilot') recipientName FROM world_direct_trades t LEFT JOIN pilots s ON s.id=t.sender LEFT JOIN pilots r ON r.id=t.recipient WHERE (t.sender=? OR t.recipient=?) AND t.status='pending' AND t.expires>? ORDER BY t.expires,t.id LIMIT 40`).all(p.id,p.id,now);
@@ -125,6 +130,16 @@ function open(db,{saleTax=()=>null}={}){
   }else throw Error('Unknown trade action');
   const status={'trade-accept':'completed','trade-cancel':'cancelled','trade-decline':'declined'}[a.action];db.prepare('UPDATE world_direct_trades SET status=? WHERE id=?').run(status,t.id);return {tradeId:t.id,status};
  }
- return {state,act,board,npc,regional};
+ function sourceCosts(p,sources){
+  const now=Date.now(),margin=spread(p.id);
+  return Object.entries(sources).map(([asset,needed])=>{
+   const q=npc(p,asset,now,margin);
+   const first=Math.min(needed,q?.availableToBuy||0);
+   const second=Math.min(needed-first,q?.nextAsk?.amount||0);
+   return {asset,units:first+second,short:needed-first-second,
+    cost:first*(q?.buyPrice||0)+second*(q?.nextAsk?.price||0)};
+  });
+ }
+ return {state,act,board,npc,regional,sourceCosts};
 }
 module.exports={open,stockItems};

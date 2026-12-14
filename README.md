@@ -1,10 +1,14 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev232
+# EvE-Offline-IDLEL3S — v0.3G-dev233
 
 ## Shared mission progression and industry
 
 Claim newly accepted missions within six hours for 20% extra LP. The base reward remains available until mission expiry. Declining another offer from the same agent within four hours reduces agent standing by 0.05, corporation standing by 0.025 and faction standing by 0.0125. The mission panel shows the penalty window.
 
 New manufacturing quotes apply the same training and research calculation in both modes. Each shared research level counts as two offline levels. Materials round up per run. Installed jobs keep their original reservations and finish times.
+
+## Fleet repair drones
+
+Assign light, medium or heavy shield and armor repair drones at a station. A deployed repair drone qualifies a pilot for a coordinated patrol even without a loaded module. Choose an active ally with missing HP. Each drone has its own five-second cooldown and repairs only its matching layer. Drone Interfacing and Repair Drone Operation increase the amount. Only HP restored counts toward fleet contribution.
 
 ## Shared drone and capacitor operations
 

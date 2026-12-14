@@ -223,7 +223,7 @@ if(inCombat){
   const count=wing.reduce((n,d)=>n+d.amount-d.standby,0);
   const status=el('p'),manageWing=el('button','Manage combat drones');
   watch(status,now=>{
-   const active=(f.drones.units||[]).filter(d=>d.deployed);
+   const active=(f.drones.units||[]).filter(d=>d.deployed&&!d.supportLayer);
    const wait=Math.max(f.drones.combatReadyAt||0,active.length?Math.min(...active.map(d=>d.readyAt)):0)-now;
    status.textContent=count+' combat drones deployed · '+(!count?'Recalled':wait>0?'Ready in '+remainingTime(wait):'Assist on next shot');
    return !!count&&wait>0;
@@ -231,7 +231,7 @@ if(inCombat){
   manageWing.type='button';manageWing.onclick=()=>{drones.open=true;drones.scrollIntoView({block:'center'});};
   combat.append(status,manageWing);
   for(const [i,d] of (f.drones.units||[]).entries()){
-   if(!d.deployed)continue;
+   if(!d.deployed||d.supportLayer)continue;
    const tile=el('div');tile.className='patrol-slot';
    tile.append(el('strong',d.asset+' #'+(i+1)+' · '+d.hp+'/'+d.maxHp+' HP'));
    for(const target of ['primary','escort']){
@@ -255,10 +255,21 @@ if(patrol?.support){
  const {power,allies,ready,reserve}=patrol.support;
  combat.append(el('p','Defense buffer '+patrol.buffer+'/20 · Up to 10 spent per incoming hit for 3% protection per unit.'));
  if('capacitor' in power)combat.append(el('p','Transmitter reserve '+reserve+' · Sent '+patrol.sent+' · Resets each patrol'));
- if(!Object.keys(power).length)combat.append(el('p','Fit a capacitor transmitter, remote shield booster or armor repairer before patrol to support allies.'));
+ if(!Object.keys(power).length&&!patrol.support.drones?.length)combat.append(el('p','Fit a capacitor transmitter, remote shield booster or armor repairer before patrol to support allies.'));
  for(const ally of allies){
   const row=el('div');row.className='lobby-archive-row';
   row.append(el('span',ally.name+' · '+ally.hull+' · Shield '+ally.hp.shield+'/'+ally.max.shield+' · Armor '+ally.hp.armor+'/'+ally.max.armor+' · Buffer '+ally.buffer+'/20 · Capacitor '+ally.hp.energy+'/'+ally.max.energy+' GJ · Damage '+ally.contributed+' · Repairs '+ally.repaired+' · Sent '+ally.sent));
+  for(const [i,d] of (patrol.support.drones||[]).entries()){
+   const layer=d.supportLayer,amount=Math.min(d.amount,ally.max[layer]-ally.hp[layer]);
+   const b=el('button');b.type='button';
+   watch(b,now=>{
+    b.disabled=!amount||now<d.readyAt;
+    b.textContent='Drone '+(i+1)+' · '+layer+' +'+amount+' HP'+(now<d.readyAt?' · '+remainingTime(d.readyAt-now):'');
+    return now<d.readyAt;
+   });
+   b.onclick=()=>run(async()=>{await economyAction('support-patrol',{ship:f.activeShip,encounter:patrol.id,target:ally.pilot,layer,unit:d.id});await refreshEconomy();});
+   row.append(b);
+  }
   for(const [layer,amount] of Object.entries(power)){
    const label=layer==='energy'?'Recharge ship':layer==='capacitor'?'Boost buffer':'Restore '+layer;
    const b=el('button',label);b.type='button';
@@ -280,7 +291,7 @@ if(patrol?.support){
 }if(patrol&&!inCombat)combat.append(el('p',patrol.name+' · '+patrol.hp+'/'+patrol.maxHp+' HP · '+patrol.status+' · Bounty '+patrol.bounty+' ISK'+(patrol.ready_at>v.now?' · Next patrol '+new Date(patrol.ready_at).toLocaleTimeString():'')));function combatButton(label,action,args,disabled){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=()=>run(async()=>{await economyAction(action,{ship:f.activeShip,...args});await refreshEconomy();});combat.append(b);return b;}if(inCombat){combatButton('Retreat','retreat-patrol',{encounter:patrol.id},false);}else{const start=combatButton('Engage NPC patrol','start-patrol',{},true);
  const risk=combatButton('Engage loss-enabled patrol (hull at risk)','start-risk-patrol',{},true);
  const hint=el('p');combat.append(hint);
- const ready=Math.max(patrol?.ready_at||0,Math.min(...(f.drones.units||[]).filter(d=>d.deployed).map(d=>d.readyAt),...f.weapons.filter(w=>w.quantity).map(w=>Math.max(w.readyAt,w.reloadAt,w.energyAt===null?Infinity:w.energyAt||0))));
+ const ready=Math.max(patrol?.ready_at||0,Math.min(...(f.drones.units||[]).filter(d=>d.deployed&&!d.supportLayer).map(d=>d.readyAt),...f.weapons.filter(w=>w.quantity).map(w=>Math.max(w.readyAt,w.reloadAt,w.energyAt===null?Infinity:w.energyAt||0))));
  watch(start,now=>{
   const reason=f.docked?'Undock to patrol.':f.travel||v.readyAt?'Finish your current operation.':!combatState.available?'No local patrols.':!Number.isFinite(ready)?'Load a compatible module or deploy a combat drone.':'';
   start.disabled=risk.disabled=!!reason||now<ready;
@@ -378,7 +389,7 @@ const missions=el('details');missions.open=!!f.missions.current;missions.append(
 }
 for(const x of f.missions.standings)missions.append(el('p',x.agent+' · '+x.completed+' completed · Standing '+(x.standing_bp/100).toFixed(2)));for(const x of f.missions.history.slice(0,5))missions.append(el('p',x.kind+' · '+x.status));missions.classList.add('pilot-missions');state.append(missions);
 
-const drones=el('details');drones.className='pilot-drones';drones.open=economyDronesOpen||!!f.drones.flight;drones.ontoggle=()=>{economyDronesOpen=drones.open;};drones.append(el('summary','Drone bay · '+f.drones.count+' assigned'),el('p',f.drones.volume+' / '+f.drones.bay+' m³ · '+f.drones.bandwidth+' / '+f.drones.bandwidthLimit+' Mbit/s · '+f.drones.yield+' extra units per mining cycle. Combat drones assist patrol shots once every 5 seconds. Mining drones work on mining cycles. Recalled drones stay aboard.'));
+const drones=el('details');drones.className='pilot-drones';drones.open=economyDronesOpen||!!f.drones.flight;drones.ontoggle=()=>{economyDronesOpen=drones.open;};drones.append(el('summary','Drone bay · '+f.drones.count+' assigned'),el('p',f.drones.volume+' / '+f.drones.bay+' m³ · '+f.drones.bandwidth+' / '+f.drones.bandwidthLimit+' Mbit/s · '+f.drones.yield+' extra units per mining cycle. Combat drones assist patrol shots once every 5 seconds. Shield and armor drones repair allies in group patrols. Mining drones work on mining cycles. Recalled drones stay aboard.'));
 for(const d of f.drones.wing){const r=el('div');r.className='lobby-archive-row';r.append(el('span',d.asset+' · '+(d.amount-d.standby)+' active · '+d.standby+' recalled'));
  const units=(f.drones.units||[]).filter(x=>x.asset===d.asset);
  for(const [index,unit] of units.entries()){
@@ -391,13 +402,13 @@ for(const d of f.drones.wing){const r=el('div');r.className='lobby-archive-row';
  }
  if(!units.length)for(const [label,action,available] of [['Recall one','recall-drone',d.amount-d.standby],['Deploy one','deploy-drone',d.standby]]){
   const cmd=el('button',label);cmd.type='button';cmd.setAttribute('aria-label',label+' '+d.asset);
-  cmd.disabled=!!f.drones.flight||!available||!!v.readyAt||!!f.travel||(inCombat&&!d.combat)||!!f.exploration.pending;
+  cmd.disabled=!!f.drones.flight||!available||!!v.readyAt||!!f.travel||(inCombat&&!d.combat&&!d.supportLayer)||!!f.exploration.pending;
   cmd.onclick=()=>run(async()=>{await economyAction(action,{asset:d.asset,ship:f.activeShip});await refreshEconomy();});
   r.append(cmd);
  }
  const b=el('button','Return one to station');b.type='button';b.disabled=!f.docked||!!v.readyAt;b.onclick=()=>run(async()=>{await economyAction('unload-drone',{asset:d.asset,ship:f.activeShip});await refreshEconomy();});r.append(b);drones.append(r);}
 if(f.docked&&f.drones.bay){const pick=el('select'),desc=el('p'),buy=el('button','Buy drone…'),load=el('button','Assign from station');pick.setAttribute('aria-label','Mining or combat drone');buy.type=load.type='button';for(const d of f.drones.offers){const o=el('option',d.asset);o.value=d.asset;pick.append(o);}const trainDrone=el('button','View drone training path');trainDrone.type='button';drones.append(trainDrone);
- function describeDrone(){const d=f.drones.offers.find(x=>x.asset===pick.value);trainDrone.hidden=!d||d.eligible;trainDrone.onclick=()=>state.querySelector('.skill-library').showPlan(d.asset,d.requires);desc.textContent=d?(d.dps?d.dps+' base combat damage':'Mining yield '+d.yield)+' · '+d.stock+' in station · '+d.price+' ISK · '+d.volume+' m³ · '+d.bandwidth+' Mbit/s · '+(d.eligible?'Skills ready':'Missing skills'):'No drone available';buy.disabled=!d||!!v.readyAt||v.wallet<d.price;load.disabled=!d||!!v.readyAt||!d.stock||!d.eligible||f.drones.count>=f.drones.limit||f.drones.volume+d.volume>f.drones.bay||f.drones.bandwidth+d.bandwidth>f.drones.bandwidthLimit;}pick.onchange=describeDrone;describeDrone();buy.onclick=()=>{const d=f.drones.offers.find(x=>x.asset===pick.value);if(d&&confirm('Buy '+d.asset+' for '+d.price+' ISK?'))run(async()=>{await economyAction('buy-drone',{asset:d.asset,quantity:1,price:d.price,ship:f.activeShip});await refreshEconomy();});};load.onclick=()=>run(async()=>{await economyAction('load-drone',{asset:pick.value,ship:f.activeShip});await refreshEconomy();});drones.append(pick,desc,buy,load);}const sortie=f.drones.flight;
+ function describeDrone(){const d=f.drones.offers.find(x=>x.asset===pick.value);trainDrone.hidden=!d||d.eligible;trainDrone.onclick=()=>state.querySelector('.skill-library').showPlan(d.asset,d.requires);desc.textContent=d?(d.supportLayer?d.supportAmount+' base '+d.supportLayer+' repair per fleet cycle':d.dps?d.dps+' base combat damage':'Mining yield '+d.yield)+' · '+d.stock+' in station · '+d.price+' ISK · '+d.volume+' m³ · '+d.bandwidth+' Mbit/s · '+(d.eligible?'Skills ready':'Missing skills'):'No drone available';buy.disabled=!d||!!v.readyAt||v.wallet<d.price;load.disabled=!d||!!v.readyAt||!d.stock||!d.eligible||f.drones.count>=f.drones.limit||f.drones.volume+d.volume>f.drones.bay||f.drones.bandwidth+d.bandwidth>f.drones.bandwidthLimit;}pick.onchange=describeDrone;describeDrone();buy.onclick=()=>{const d=f.drones.offers.find(x=>x.asset===pick.value);if(d&&confirm('Buy '+d.asset+' for '+d.price+' ISK?'))run(async()=>{await economyAction('buy-drone',{asset:d.asset,quantity:1,price:d.price,ship:f.activeShip});await refreshEconomy();});};load.onclick=()=>run(async()=>{await economyAction('load-drone',{asset:pick.value,ship:f.activeShip});await refreshEconomy();});drones.append(pick,desc,buy,load);}const sortie=f.drones.flight;
  if(sortie||f.drones.yield){
   const target=el('select');target.setAttribute('aria-label','Drone asteroid');
   for(const rock of f.belt.asteroids){
@@ -430,7 +441,7 @@ if(f.docked&&f.drones.bay){const pick=el('select'),desc=el('p'),buy=el('button',
    refresh.onclick=()=>run(()=>refreshEconomy());drones.append(refresh,abort);watch(command,now=>command.disabled=now<sortie.readyAt);
   }else{
    drones.append(el('p','Launch separately before starting a ship cycle. Drones share the belt and reserve hold space until collection. Recall before travel.'));
-   for(const d of f.drones.wing.filter(x=>!x.combat))for(let i=0;i<d.amount-d.standby;i++){
+   for(const d of f.drones.wing.filter(x=>!x.combat&&!x.supportLayer))for(let i=0;i<d.amount-d.standby;i++){
     const pick=target.cloneNode(true),label=el('label',d.asset+' #'+(targets.length+1));
     pick.setAttribute('aria-label','Drone asteroid '+(targets.length+1));label.append(pick);targets.push(pick);drones.append(label);
    }

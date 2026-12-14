@@ -206,6 +206,43 @@ check('two-wave assault requires separate consent, shares escort and carries pil
  act('p','select-ship',{ship:original});
  db.exec("UPDATE world_ledger_balances SET amount=100000 WHERE asset='ISK'");
 });
+check('support-only pilot repairs two layers independently and earns one fleet reward',()=>{
+ const original=ship('p'),carrier=v('p').flight.ships.find(x=>x.hull==='Venture').id;
+ db.exec("UPDATE world_ledger_balances SET amount=1000000 WHERE asset='ISK';UPDATE world_pilot_skills SET level=2 WHERE pilot='p' AND skill='Drones';UPDATE world_npc_patrols SET ready_at=0;UPDATE world_weapon_magazines SET ready_at=0");
+ for(const skill of ['Shield Management','Hull Plating','Repair Drone Operation'])
+  db.prepare("INSERT OR REPLACE INTO world_pilot_skills VALUES('p',?,4)").run(skill);
+ act('p','select-ship',{ship:carrier});
+ const cost=v('p').flight.combat.repairCost;
+ if(cost)act('p','repair-ship',{ship:carrier,price:cost});
+ act('p','unload-drone',{ship:carrier,asset:'Light Combat Drone I'});
+ for(const layer of ['Shield','Armor']){
+  const d={ship:carrier,asset:'Offline Light '+layer+' Repair Drone I'};
+  act('p','buy-drone',{...d,price:18000,quantity:1});act('p','load-drone',d);
+ }
+ for(const id of ['p','q'])act(id,'undock');
+ assert.throws(()=>act('p','start-patrol',{ship:carrier}),/loaded weapon/);
+ plan=f('p','patrol-plan').plan.id;consent('p');consent('q');f('p','patrol',{plan});
+ const patrol=()=>v('p').flight.combat.patrol;
+ const [shield,armor]=patrol().support.drones;
+ const args={ship:carrier,encounter:patrol().id,target:'q',layer:'shield',unit:shield.id,requestId:'shield-drone-233'};
+ const before=v('p').wallet;
+ db.prepare('INSERT OR REPLACE INTO world_ship_damage VALUES(?,10,10,30)').run(ship('q'));
+ assert.throws(()=>act('p','support-patrol',{...args,unit:armor.id}));
+ assert.throws(()=>act('p','drone-strike',{...args,target:'primary'}));
+ assert.equal(act('p','support-patrol',args).combatResult.repaired,6);
+ assert(act('p','support-patrol',args).replayed);
+ assert.throws(()=>act('p','support-patrol',{...args,requestId:'shield-drone-233-again'}),/cycling/);
+ act('p','support-patrol',{...args,unit:armor.id,layer:'armor',requestId:'armor-drone-233-001'});
+ assert.equal(patrol().repaired,12);
+ const ally=v('q').flight,w=ally.weapons[0];
+ assert.equal(ally.combat.health.shield,16);assert.equal(ally.combat.health.armor,16);
+ db.exec("UPDATE world_npc_patrols SET hp=1");
+ act('q','fire-patrol',{ship:ship('q'),weapon:w.asset,slot:w.slot,position:w.position,asset:w.ammo,encounter:ally.combat.patrol.id});
+ assert.equal(v('p').wallet,before+180);assert.equal(patrol().contributed,0);
+ for(const id of ['p','q'])act(id,'dock');
+ act('p','select-ship',{ship:original});
+ db.exec("UPDATE world_ledger_balances SET amount=100000 WHERE asset='ISK'");
+});
 check('docked and invalid gate denied',()=>{assert.throws(()=>f('p','plan',{system:'Perimeter'}));act('p','undock');act('q','undock');assert.throws(()=>f('p','plan',{system:'invalid'}));makePlan();assert.throws(()=>f('q','ready',{plan,ship:ship('p')}));assert.throws(()=>f('r','ready',{plan,ship:ship('r')}));});
 check('cooperative mining binds consent, command skill, cargo and atomic starts',()=>{
  db.exec("INSERT INTO world_pilot_skills VALUES('p','Fleet Command',3)");

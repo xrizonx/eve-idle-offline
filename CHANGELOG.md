@@ -1,3 +1,6 @@
+## v0.3G-dev233
+Support fleet allies with six shield and armor repair drone types, independent cooldowns, trained repair output and credit for actual HP restored.
+
 ## v0.3G-dev232
 Award early mission LP, show bonus expiry and apply standing penalties for repeated declines with persistent, replay-safe settlement.
 

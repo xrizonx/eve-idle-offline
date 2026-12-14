@@ -153,7 +153,7 @@ function open(db){
   const processing=processingBonus(levels,asset,!!batch);
   const outputs=batch?{'Offline Fullerite Condensate':refinedUnits(1,quantity/batch,level,processing.percent)}:Object.fromEntries(Object.entries(REFINE[asset]).map(([k,n])=>[k,refinedUnits(n,quantity,level,processing.percent)]));const value=Object.entries(outputs).reduce((v,[k,n])=>v+n*ITEMS[k].price,0),fee=Math.max(0,value-quantity*ITEMS[asset].price)+Math.ceil(value*3/100);const stock=balances.get(id,asset,f.system)?.amount||0,wallet=balances.get(id,'ISK','global')?.amount||0;const quote={station:f.system,asset,quantity,outputs,fee,level,processing};return {...quote,stock,wallet,affordable:stock>=quantity&&wallet>=fee,quote:crypto.createHash('sha256').update(JSON.stringify(quote)).digest('hex')};}
  function refine(f,a){const q=refineQuote(f.pilot,a.asset,a.quantity);if(a.quote!==q.quote)throw Error('Refining quote changed; refresh');if(!q.affordable)throw Error('Insufficient station stock or ISK');for(const [k,n] of Object.entries(q.outputs)){if((balances.get(f.pilot,k,f.system)?.amount||0)+n>MAX_AMOUNT)throw Error('Station stock limit reached');}put.run(f.pilot,q.asset,f.system,q.stock-q.quantity);put.run(f.pilot,'ISK','global',q.wallet-q.fee);for(const [k,n] of Object.entries(q.outputs))put.run(f.pilot,k,f.system,(balances.get(f.pilot,k,f.system)?.amount||0)+n);return {asset:q.asset,quantity:q.quantity,outputs:q.outputs,fee:q.fee};}
- function act(p,a){const f=row.get(p.id);if(!f)throw Error('Shared ship not found');const action=a.action;
+ function act(p,a,groupLaunch=false){const f=row.get(p.id);if(!f)throw Error('Shared ship not found');const action=a.action;
   const wing=resources.flight(f.ship);
   if(action==='secure-wing'||action==='collect-wing'||action==='abort-wing'){
    if(!wing||a.ship!==f.ship||a.flight!==wing.id)throw Error('Refresh the active drone flight');
@@ -181,7 +181,7 @@ function open(db){
   }
   if(p.cycle_ready)throw Error('Claim or cancel mining before moving or changing cargo');
   if(f.arrival_at&&action!=='arrive')throw Error('Complete travel before other flight actions');
-  const wingCommand=['deploy-drone','recall-drone'].includes(action)&&Object.hasOwn(require('./game').DRONES,a.asset)&&require('./game').DRONES[a.asset].dps>0;
+  const wingCommand=['deploy-drone','recall-drone'].includes(action)&&Object.hasOwn(require('./game').DRONES,a.asset)&&!!(require('./game').DRONES[a.asset].dps||require('./game').DRONES[a.asset].supportLayer);
   if(combat.active(f)&&!wingCommand&&!['support-patrol','fire-patrol','drone-strike','retreat-patrol','load-ammo'].includes(action))combat.guard(f);
   if(['hack-exploration','start-exploration','claim-exploration','cancel-exploration'].includes(action)){
    const explorationResult=exploration.act(f,a);
@@ -190,7 +190,7 @@ function open(db){
   }
   exploration.guard(f);
   if(['redeem-loyalty','deliver-mission','request-mission','accept-mission','decline-mission','abandon-mission','claim-mission','expire-mission'].includes(action))return {missionResult:missions.act(f,a)};
-  if(['start-patrol','start-risk-patrol','support-patrol','fire-patrol','drone-strike','retreat-patrol','repair-ship'].includes(action)){const result=combat.act(f,a);return {...state(p.id,false),combatResult:result};}
+  if(['start-patrol','start-risk-patrol','support-patrol','fire-patrol','drone-strike','retreat-patrol','repair-ship'].includes(action)){const result=combat.act(f,a,groupLaunch);return {...state(p.id,false),combatResult:result};}
   if(action==='loot-wreck'){const result=wrecks.loot(f,a);if(result.recovered)missions.victory(f,'salvage');return {...state(p.id,false),loot:result};}
   if(action==='undock'){if(!f.docked)throw Error('Already undocked');db.prepare('UPDATE world_flight_pilots SET docked=0 WHERE pilot=?').run(p.id);}
   else if(action==='dock'){if(f.docked||!SYSTEMS[f.system].station)throw Error('Cannot dock');db.prepare('UPDATE world_flight_pilots SET docked=1 WHERE pilot=?').run(p.id);}

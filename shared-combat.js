@@ -42,7 +42,7 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
   const storage=db.prepare("SELECT level FROM world_pilot_skills WHERE pilot=? AND skill='Energy Storage'").get(f.pilot)?.level||0;
   const reserve=Math.max(0,30+5*storage-g.sent);
   if(power.capacitor)power.energy=power.capacitor=Math.min(power.capacitor,reserve);
-  return {power,reserve,ready:g.support_ready,allies:allies.map(x=>{
+  return {drones:resources.supportWing(f,levels(f.pilot)),power,reserve,ready:g.support_ready,allies:allies.map(x=>{
    const energy=weapons.capacitor(x),limits=max(x);
    return {...x,energy,hp:{...hp(x,limits),capacitor:x.buffer,energy:Math.ceil(energy.charge)},max:{...limits,capacitor:20,energy:energy.cap}};
   })};
@@ -92,15 +92,26 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
  function active(f){return get.get(f.pilot)?.status==='active';}
  function guard(f){if(active(f))throw Error('Finish or retreat from the active NPC patrol first');}
  function finish(f,r,status,hpLeft){db.prepare('UPDATE world_npc_patrols SET hp=?,status=?,ready_at=? WHERE pilot=?').run(hpLeft,status,Date.now()+COOLDOWN,f.pilot);}
- function act(f,a){if(a.ship!==f.ship)throw Error('Active ship changed; refresh combat controls');if(f.arrival_at)throw Error('Complete travel first');const r=get.get(f.pilot);
+ function act(f,a,groupLaunch=false){if(a.ship!==f.ship)throw Error('Active ship changed; refresh combat controls');if(f.arrival_at)throw Error('Complete travel first');const r=get.get(f.pilot);
   if(a.action==='repair-ship'){if(!f.docked||active(f))throw Error('Dock before repairing');const m=max(f),d=hp(f,m),cost=resources.repairCost(f.ship)+Object.keys(m).reduce((n,k)=>n+m[k]-d[k],0);if(a.price!==cost||cost===0)throw Error('Repair quote changed or no damage');const n=balance.get(f.pilot)?.amount||0;if(n<cost)throw Error('Insufficient ISK for repair');setBalance.run(n-cost,f.pilot);resources.repair(f.ship);put.run(f.ship,m.shield,m.armor,m.hull);return {cost};}
   if(f.docked)throw Error('Undock before engaging a patrol');
-  if(a.action==='start-patrol'||a.action==='start-risk-patrol'){const risk=a.action==='start-risk-patrol';if(risk)wrecks.prepare(f);const faction=factions.patrolFaction[f.system];if(!faction)throw Error('No supported patrol here');if(r&&(r.status==='active'||r.ready_at>Date.now()))throw Error('Patrol active or on cooldown');if(!weapons.state(f,false).some(w=>w.ready)&&!resources.units(f.ship).some(d=>d.deployed&&d.readyAt<=Date.now()))throw Error('Prepare a loaded weapon first or deploy a combat drone');const d=hp(f);if(d.hull<=1)throw Error('Repair the ship before combat');const id=randomUUID();db.prepare(`INSERT INTO world_npc_patrols(pilot,id,ship,system,faction,hp,status,ready_at,risk) VALUES(?,?,?,?,?,?,'active',0,?) ON CONFLICT(pilot) DO UPDATE SET id=excluded.id,ship=excluded.ship,system=excluded.system,faction=excluded.faction,hp=excluded.hp,status='active',ready_at=0,escort=10,risk=excluded.risk`).run(f.pilot,id,f.ship,f.system,faction,spec(faction).maxHp,Number(risk));return {encounter:id,risk};}
+  if(a.action==='start-patrol'||a.action==='start-risk-patrol'){const risk=a.action==='start-risk-patrol';if(risk)wrecks.prepare(f);const faction=factions.patrolFaction[f.system];if(!faction)throw Error('No supported patrol here');if(r&&(r.status==='active'||r.ready_at>Date.now()))throw Error('Patrol active or on cooldown');if(!weapons.state(f,false).some(w=>w.ready)&&!resources.units(f.ship).some(d=>d.deployed&&(!d.supportLayer||groupLaunch===true)&&d.readyAt<=Date.now()))throw Error('Prepare a loaded weapon first or deploy a combat drone');const d=hp(f);if(d.hull<=1)throw Error('Repair the ship before combat');const id=randomUUID();db.prepare(`INSERT INTO world_npc_patrols(pilot,id,ship,system,faction,hp,status,ready_at,risk) VALUES(?,?,?,?,?,?,'active',0,?) ON CONFLICT(pilot) DO UPDATE SET id=excluded.id,ship=excluded.ship,system=excluded.system,faction=excluded.faction,hp=excluded.hp,status='active',ready_at=0,escort=10,risk=excluded.risk`).run(f.pilot,id,f.ship,f.system,faction,spec(faction).maxHp,Number(risk));return {encounter:id,risk};}
   if(!r||r.status!=='active'||r.ship!==f.ship||r.system!==f.system||r.id!==a.encounter)throw Error('Active patrol changed; refresh');
   if(a.action==='support-patrol'){
    const g=membership.get(f.pilot,r.id),now=Date.now();
-   if(!g||g.support_ready>now)throw Error('Fleet support unavailable');
-   const {power,allies}=support(f,g),ally=allies.find(x=>x.pilot===a.target),k=a.layer;
+   if(!g||(a.unit==null&&g.support_ready>now))throw Error('Fleet support unavailable');
+   const {power,allies,drones}=support(f,g),ally=allies.find(x=>x.pilot===a.target),k=a.layer;
+   if(a.unit!=null){
+    const unit=drones.find(d=>d.id===a.unit&&d.supportLayer===k);
+    if(!ally||!unit)throw Error('Select a deployed repair drone and active ally');
+    const repaired=Math.min(unit.amount,ally.max[k]-ally.hp[k]);
+    if(!repaired)throw Error('Ally already at capacity');
+    resources.cycleSupport(unit.id,now);
+    ally.hp[k]+=repaired;
+    put.run(ally.ship,ally.hp.shield,ally.hp.armor,ally.hp.hull);
+    db.prepare('UPDATE world_group_patrols SET repaired=repaired+? WHERE pilot=?').run(repaired,f.pilot);
+    return {repaired,target:a.target,layer:k,unit:unit.id};
+   }
    if(!ally||!['shield','armor','capacitor','energy'].includes(k)||!power[k])throw Error('Check ally and fitted support module');
    const d=ally.hp,repaired=Math.min(power[k],ally.max[k]-d[k]);
    if(!repaired)throw Error('Ally already at capacity');

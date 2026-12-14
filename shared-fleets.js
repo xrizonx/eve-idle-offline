@@ -24,7 +24,7 @@ function open(db,flight,cycleMs=60000){
  function patrol(group,pl){
   for(const {pilot} of group){
    const f=active.get(pilot);
-   const r=flight.act(f,{action:pl.risk?'start-risk-patrol':'start-patrol',ship:f.active_ship});
+   const r=flight.act(f,{action:pl.risk?'start-risk-patrol':'start-patrol',ship:f.active_ship},true);
    db.prepare('UPDATE world_npc_patrols SET hp=hp*? WHERE pilot=?').run(group.length,pilot);
    db.prepare('INSERT OR REPLACE INTO world_group_patrols(pilot,encounter,team,size) VALUES(?,?,?,?)')
     .run(pilot,r.combatResult.encounter,pl.id,group.length);

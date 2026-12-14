@@ -1,3 +1,6 @@
+## v0.3G-dev230
+Add separately consented two-wave fleet assaults with shared escorts, fresh target IDs, persistent pilot state and one final reward for active contributors.
+
 ## v0.3G-dev229
 Give each deployed combat drone its own five-second cycle and independent choice of primary or escort, including drone-only patrols and shared escort health.
 

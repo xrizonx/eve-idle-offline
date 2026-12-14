@@ -21,6 +21,10 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
  }
  if(!db.prepare('PRAGMA table_info(world_npc_patrols)').all().some(c=>c.name==='escort'))
   db.exec('ALTER TABLE world_npc_patrols ADD COLUMN escort INTEGER NOT NULL DEFAULT 10');
+ for(const key of ['wave','waves']){
+  if(!db.prepare('PRAGMA table_info(world_group_patrols)').all().some(c=>c.name===key))
+   db.exec('ALTER TABLE world_group_patrols ADD COLUMN '+key+' INTEGER NOT NULL DEFAULT 1');
+ }
  function support(f,g){
   const power={};
   for(const {asset} of db.prepare('SELECT asset FROM world_ship_modules WHERE ship=?').all(f.ship)){
@@ -50,6 +54,16 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
   const team=db.prepare(`SELECT g.pilot,g.contributed,g.repaired,g.sent,g.encounter FROM world_group_patrols g
    JOIN world_npc_patrols p ON p.id=g.encounter AND p.pilot=g.pilot
    WHERE g.team=? AND p.status='active'`).all(group.team);
+  if(!left&&group.wave<group.waves){
+   // A new encounter ID rejects delayed attacks against the previous target.
+   const wave=group.wave+1,hp=spec(r.faction,wave).maxHp*group.size;
+   for(const member of team){
+    const next=randomUUID();
+    db.prepare('UPDATE world_npc_patrols SET hp=?,escort=10,id=? WHERE id=?').run(hp,next,member.encounter);
+    db.prepare('UPDATE world_group_patrols SET wave=?,encounter=? WHERE pilot=?').run(wave,next,member.pilot);
+   }
+   return {dealt,shot,wave,bounty:0,victory:false};
+  }
   let bounty=0;
   for(const {pilot,contributed,repaired,sent,encounter} of team){
    if(left){db.prepare('UPDATE world_npc_patrols SET hp=? WHERE pilot=?').run(left,pilot);continue;}
@@ -73,8 +87,8 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
  const max=(f,skills=levels(f.pilot))=>require('./defense').sharedLimits(
   f.hull,SHIPS[f.hull],skills,fitted.all(f.ship).map(x=>x.asset),MODULES);
  const hp=(f,m=max(f))=>{const d=damage.get(f.ship);return d?Object.fromEntries(Object.keys(m).map(k=>[k,Math.min(m[k],d[k])])):m;};
- const spec=faction=>factions.patrolSpec(faction,1,false);
- function state(f){const r=get.get(f.pilot),group=r&&membership.get(f.pilot,r.id),m=max(f),d=hp(f,m),faction=factions.patrolFaction[f.system];return {capacitor:weapons.capacitor(f),health:d,maxHealth:m,droneRepairCost:resources.repairCost(f.ship),repairCost:resources.repairCost(f.ship)+Object.keys(m).reduce((n,k)=>n+m[k]-d[k],0),available:!!faction,patrol:r?{...r,name:spec(r.faction).name,damageProfile:spec(r.faction).damageProfile,sent:group?.sent,buffer:group?.buffer,repaired:group?.repaired,support:group&&r.status==='active'?support(f,group):null,groupSize:group?.size,contributed:group?.contributed,maxHp:spec(r.faction).maxHp*(group?.size||1),bounty:spec(r.faction).bounty}:null};}
+ const spec=(faction,wave=1)=>factions.patrolSpec(faction,wave,false);
+ function state(f){const r=get.get(f.pilot),group=r&&membership.get(f.pilot,r.id),m=max(f),d=hp(f,m),faction=factions.patrolFaction[f.system],enemy=r&&spec(r.faction,group?.wave);return {capacitor:weapons.capacitor(f),health:d,maxHealth:m,droneRepairCost:resources.repairCost(f.ship),repairCost:resources.repairCost(f.ship)+Object.keys(m).reduce((n,k)=>n+m[k]-d[k],0),available:!!faction,patrol:r?{...r,wave:group?.wave||1,waves:group?.waves||1,name:enemy.name,damageProfile:enemy.damageProfile,sent:group?.sent,buffer:group?.buffer,repaired:group?.repaired,support:group&&r.status==='active'?support(f,group):null,groupSize:group?.size,contributed:group?.contributed,maxHp:enemy.maxHp*(group?.size||1),bounty:spec(r.faction,group?.waves).bounty}:null};}
  function active(f){return get.get(f.pilot)?.status==='active';}
  function guard(f){if(active(f))throw Error('Finish or retreat from the active NPC patrol first');}
  function finish(f,r,status,hpLeft){db.prepare('UPDATE world_npc_patrols SET hp=?,status=?,ready_at=? WHERE pilot=?').run(hpLeft,status,Date.now()+COOLDOWN,f.pilot);}
@@ -103,8 +117,9 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    return {repaired,target:a.target,layer:k};
   }
   if(a.action==='retreat-patrol'){finish(f,r,'retreated',r.hp);return {retreated:true};}
-  const target=spec(r.faction),res=factions.resist(target),skills=levels(f.pilot);
-  const group=membership.get(f.pilot,r.id),mods=fitted.all(f.ship).map(m=>m.asset);
+  const group=membership.get(f.pilot,r.id);
+  const target=spec(r.faction,group?.wave),res=factions.resist(target),skills=levels(f.pilot);
+  const mods=fitted.all(f.ship).map(m=>m.asset);
   let shot,dealt,left=r.hp;
   if(a.action==='drone-strike'){
    if(typeof a.unit!=='string'||!a.unit||!['primary','escort'].includes(a.target))throw Error('Select a drone and target');

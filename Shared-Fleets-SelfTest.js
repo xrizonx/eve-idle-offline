@@ -165,6 +165,47 @@ check('patrol consent, shared target, withdrawal of stale turns and reward repla
  }
  db.exec("UPDATE world_ledger_balances SET amount=100000 WHERE asset='ISK'");
 });
+check('two-wave assault requires separate consent, shares escort and carries pilot state across restart',()=>{
+ const original=ship('p'),pilot=id=>v(id).flight.combat.patrol;
+ db.exec("UPDATE world_ledger_balances SET amount=10000000 WHERE asset='ISK'; INSERT INTO world_pilot_skills VALUES('p','Drones',1); UPDATE world_npc_patrols SET ready_at=0; UPDATE world_weapon_magazines SET ready_at=0");
+ act('p','buy-ship',{hull:'Venture'});
+ const carrier=v('p').flight.ships.find(x=>x.hull==='Venture').id;
+ act('p','select-ship',{ship:carrier});
+ const drone={ship:carrier,asset:'Light Combat Drone I'};
+ act('p','buy-drone',{...drone,quantity:1,price:6000});
+ act('p','load-drone',drone);
+ for(const id of ['p','q'])act(id,'undock');
+ const proposal=f('p','assault-plan').plan;plan=proposal.id;
+ assert(proposal.assault);assert.throws(()=>consent('p'));
+ for(const id of ['p','q'])f(id,'assault-ready',{plan,ship:ship(id)});
+ assert.throws(()=>f('p','patrol',{plan}));
+ f('p','assault',{plan});
+ const before=['p','q'].map(id=>v(id).wallet);
+ const cmd={ship:carrier,unit:v('p').flight.drones.units[0].id,encounter:pilot('p').id,target:'escort'};
+ act('p','drone-strike',cmd);
+ assert.equal(pilot('q').escort,pilot('p').escort);assert.ok(pilot('q').escort<10);
+ const weapon=v('q').flight.weapons[0];
+ const fire={ship:ship('q'),slot:weapon.slot,position:weapon.position,weapon:weapon.asset,asset:weapon.ammo,encounter:pilot('q').id,requestId:'assault-wave-1-end'};
+ db.exec('UPDATE world_npc_patrols SET hp=1');
+ const result=act('q','fire-patrol',fire).combatResult;
+ assert.equal(result.wave,2);assert.equal(result.bounty,0);
+ assert(act('q','fire-patrol',fire).replayed);
+ assert.deepEqual(['p','q'].map(id=>v(id).wallet),before);
+ const damage=pilot('p').contributed;
+ db.close();start();reopen();
+ assert.equal(pilot('p').wave,2);assert.equal(pilot('p').hp,240);
+ assert.equal(pilot('q').escort,10);assert.equal(pilot('p').contributed,damage);
+ assert.throws(()=>act('p','drone-strike',cmd),/changed/);
+ db.exec('UPDATE world_npc_patrols SET hp=1; UPDATE world_weapon_magazines SET ready_at=0');
+ const final={...fire,encounter:pilot('q').id,requestId:'assault-wave-2-end'};
+ assert(act('q','fire-patrol',final).combatResult.victory);
+ assert(act('q','fire-patrol',final).replayed);
+ for(const [i,id] of ['p','q'].entries()){
+  assert.equal(v(id).wallet,before[i]+720);act(id,'dock');
+ }
+ act('p','select-ship',{ship:original});
+ db.exec("UPDATE world_ledger_balances SET amount=100000 WHERE asset='ISK'");
+});
 check('docked and invalid gate denied',()=>{assert.throws(()=>f('p','plan',{system:'Perimeter'}));act('p','undock');act('q','undock');assert.throws(()=>f('p','plan',{system:'invalid'}));makePlan();assert.throws(()=>f('q','ready',{plan,ship:ship('p')}));assert.throws(()=>f('r','ready',{plan,ship:ship('r')}));});
 check('cooperative mining binds consent, command skill, cargo and atomic starts',()=>{
  db.exec("INSERT INTO world_pilot_skills VALUES('p','Fleet Command',3)");

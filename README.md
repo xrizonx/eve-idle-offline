@@ -1,8 +1,14 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev227
+# EvE-Offline-IDLEL3S — v0.3G-dev230
 
 ## Shared drone and capacitor operations
 
-Mining and combat drones share the ship bay, bandwidth and pilot limit. Active combat drones assist a nonlethal patrol shot once per five seconds. Recall or deploy individual drones in the bay. They stay assigned between patrols and cannot attack while you are away.
+Mining and combat drones share the ship bay, bandwidth and pilot limit. Each deployed combat drone can attack the primary or escort independently every five seconds. Ready drones can also assist a nonlethal ship shot. Each attack takes a turn. Destroying the escort cuts return fire by 30% for the rest of the wave. Defeating the primary ends the wave even if the escort survives.
+
+Return fire can damage a deployed combat drone. Standard patrols recall it at 1 HP. In loss-enabled patrols it can be destroyed. Dock and use the patrol repair action to restore ship and drone HP. Repair damaged drones before unloading them.
+
+For a two-wave assault, the leader proposes a plan and every member consents to both waves. A stronger frigate and a fresh escort follow the first victory. Ship and drone damage, charge, cooldowns and support contributions carry over. Only active contributors at final victory receive the final bounty and mission credit. Standard loss rules apply.
+
+Recall or deploy individual drones in the bay. They stay assigned between patrols and cannot attack while you are away.
 
 Ship capacitor regenerates with elapsed time. Firing charges the module cost shown in GJ. Fleet transmitters can recharge another pilot or add a defensive buffer. Both draw one GJ per unit from the sender and share the patrol reserve and five-second cooldown. Remote repair costs one GJ per two HP, rounded up.
 

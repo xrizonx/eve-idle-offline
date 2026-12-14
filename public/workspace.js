@@ -147,3 +147,13 @@ document.addEventListener('click',e=>{const d=e.target.closest?.('button')?.data
 
 // Local browser theme preference; no server requests or gameplay save writes.
 (()=>{const themes=['default','midnight','contrast'];let t='default';try{const saved=localStorage.getItem('eve-theme');if(themes.includes(saved))t=saved;}catch{}function apply(){document.documentElement.dataset.eveTheme=t;try{localStorage.setItem('eve-theme',t);}catch{}}apply();document.getElementById('game-theme')?.addEventListener('click',()=>{t=themes[(themes.indexOf(t)+1)%themes.length];apply();});})();
+
+if(typeof window!=='undefined'&&window.matchMedia){
+ const wrap=document.querySelector('.deck-wrap'),small=window.matchMedia('(max-width:700px)');
+ if(wrap){
+  let mobileOpen=false;
+  const layout=()=>{wrap.open=!small.matches||mobileOpen;};
+  wrap.addEventListener('toggle',()=>{if(small.matches)mobileOpen=wrap.open;});
+  small.addEventListener('change',layout);layout();
+ }
+}

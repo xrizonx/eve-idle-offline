@@ -1,3 +1,6 @@
+## v0.3G-dev206
+Compact the offline cockpit header and workspace controls so pilot details remain visible on mobile and desktop.
+
 ## v0.3G-dev205
 Preserve station recipe selection and run count, clarify stock and blueprint requirements and use one quantity for planning and installation.
 

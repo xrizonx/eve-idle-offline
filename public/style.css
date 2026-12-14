@@ -433,3 +433,15 @@ header{background:#111d2a}.card,#status,.kpi{border-color:var(--border)}.card>h3
  .deck-wrap[open]>summary{margin-bottom:6px}
  body>header .quickbar{padding-top:6px}
 }
+
+.ship-cards article{content-visibility:auto;contain-intrinsic-block-size:auto 326px}
+.ship-cards article>span{margin:0;font-variant-numeric:tabular-nums}
+.ship-cards .slot-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid #344f65;padding:7px 0;margin:3px 0}
+.slot-strip>div{text-align:center;color:#a4bfd1;font-size:12px}
+.slot-strip>div+div{border-left:1px solid #344f65}
+.ship-cards .slot-strip b{display:block;color:#f0f8fd;font-size:15px}
+.ship-cards .hull-mastery{margin-bottom:5px}
+#economy-state .skill-library .library-list article{padding-block:14px}
+#economy-state .skill-library .library-list article>div{flex:1 1 185px;min-width:0}
+#economy-state .skill-library .library-list article>div small{display:block;line-height:1.5}
+.ship-cards,.skill-library .library-list{scrollbar-width:thin;scrollbar-color:#52758c #0c1928}

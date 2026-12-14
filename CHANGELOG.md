@@ -1,3 +1,6 @@
+## v0.3G-dev208
+Label slot layouts and trained travel bonuses clearly, preserve catalog position and focus the selected training plan.
+
 ## v0.3G-dev207
 Update readiness in place for training, jumps, manufacturing, mining, exploration and drones without polling or automatic claims.
 

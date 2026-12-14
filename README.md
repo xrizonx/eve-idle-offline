@@ -1,4 +1,15 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev203
+# EvE-Offline-IDLEL3S — v0.3G-dev208
+
+## dev204–208
+
+- On smaller offline screens, open **Workspace controls** for pinned workspaces and section navigation.
+- The shared pilot panel keeps the last loaded view during refresh. Shipyard and skill filters retain position. Ship cards label each fitting slot and show the trained travel bonus.
+- Industry remembers the selected recipe and run count for the current pilot and station. Both planning and job quotes use that number. Confirm the server quote to reserve supplies.
+- Travel, drone returns, extraction, training and manufacturing controls update from the server time snapshot. Refresh after sleep or another session changes the pilot. Completion and delivery still require a server action.
+
+## dev202–203
+
+Choose **Plan production** to check shortages and intermediate jobs against station stock. No materials are reserved during a preview. In Regional prices → Trade history, **Export history CSV** follows the selected period and NPC filter.
 
 ## dev201
 

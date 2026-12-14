@@ -726,7 +726,8 @@ function skillLibrary(skills,now){
  reset.onclick=()=>{input.value=select.value='';toggle.checked=false;draft.goal=null;draw();input.focus();};
  function showPlan(title,requires){
   draft.goal={title,requires};input.value=select.value='';toggle.checked=false;
-  box.open=true;draw();reset.focus();
+  box.open=true;draft.scroll=0;draw();plan.tabIndex=-1;
+  plan.focus({preventScroll:true});box.scrollIntoView({block:'start'});
  }
  box.showPlan=showPlan;
  const count=el('p'),list=el('div');list.className='library-list';count.setAttribute('role','status');box.append(toolbar,count,list);
@@ -734,6 +735,7 @@ function skillLibrary(skills,now){
  for(const item of [active,...queue])if(item)projected[item.skill]=item.target;
  const full=active&&queue.length>=skills.queueLimit;
  function draw(){
+  if(draft.query!==input.value||draft.category!==select.value||draft.available!==toggle.checked)draft.scroll=0;
   draft.query=input.value;draft.category=select.value;draft.available=toggle.checked;
   const term=input.value.trim().toLowerCase(),fragment=document.createDocumentFragment();
   let matches=0,offers=skills.offers;
@@ -776,9 +778,10 @@ function skillLibrary(skills,now){
    button.onclick=()=>run(async()=>{await economyAction(active?'queue-skill':'train-skill',{skill});await refreshEconomy();});
    row.append(copy,button);fragment.append(row);
   }
-  count.textContent=draft.goal&&!targets.size?'':matches?matches+' matching skills':'No matches. Change your filters.';
-  list.replaceChildren(fragment);
+  count.textContent=draft.goal&&!targets.size?'':matches?matches+(matches===1?' matching skill':' matching skills'):'No matches. Change your filters.';
+  list.replaceChildren(fragment);list.scrollTop=draft.scroll||0;
  }
+ list.onscroll=()=>{if(box.open&&list.isConnected)draft.scroll=list.scrollTop;};
  input.oninput=select.onchange=toggle.onchange=draw;
  box.ontoggle=()=>{draft.open=box.open;if(box.open)draw();};box.open=draft.open;
  return box;
@@ -803,26 +806,38 @@ function shipBrowser(v,state,hangar){
  label.append(ready,el('span','Qualified'));tools.append(search,sort,label);
  const count=el('p'),cards=el('div');cards.className='ship-cards';count.setAttribute('role','status');
  hangar.append(el('h3','Shipyard'),tools,count,cards);
- const qualified=new Set(f.shipOffers.map(s=>s.hull));
+ const qualified=new Set(f.shipOffers.map(s=>s.hull)),cache=new Map();
+ const index=new Map(f.shipCatalog.map(s=>[s.hull,[s.hull,s.role,s.shipClass,s.faction,s.idleBonus?.skill].join(' ').toLowerCase()]));
+ cards.onscroll=()=>{if(hangar.open&&cards.isConnected)draft.scroll=cards.scrollTop;};
  function draw(){
+  if(draft.query!==search.value||draft.sort!==sort.value||draft.ready!==ready.checked)draft.scroll=0;
   draft.query=search.value;draft.sort=sort.value;draft.ready=ready.checked;
+  const term=search.value.trim().toLowerCase();
   const rows=f.shipCatalog.filter(s=>(!ready.checked||qualified.has(s.hull))&&
-   [s.hull,s.role,s.shipClass,s.faction,s.idleBonus?.skill].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()));
+   index.get(s.hull).includes(term));
   rows.sort((a,b)=>sort.value==='price'?a.price-b.price:b[sort.value]-a[sort.value]||a.price-b.price);
-  count.textContent=rows.length+' hulls · Base capacities before bonuses';
-  cards.replaceChildren();cards.scrollTop=0;
+  count.textContent=rows.length?rows.length+(rows.length===1?' hull':' hulls')+' · Base capacities before bonuses':ready.checked?'No qualified hulls match. Clear Qualified to see training paths.':'No matching hulls. Try a ship class or skill.';
+  const fragment=document.createDocumentFragment();
   for(const s of rows){
+   if(cache.has(s.hull)){fragment.append(cache.get(s.hull));continue;}
    const card=el('article'),action=el('button'),missing=s.price-v.wallet;
    action.type='button';
    card.dataset.role=s.role;card.append(idleSymbol('ships',s.hull));
-   card.append(el('small',[s.faction,s.shipClass||s.role].filter(Boolean).join(' · ')),el('strong',s.hull),el('b',s.price.toLocaleString()+' ISK'),
+   card.append(el('small',[s.role,s.faction,s.shipClass].filter(Boolean).join(' · ')),el('strong',s.hull),el('b',s.price.toLocaleString()+' ISK'),
     el('span','Cargo '+s.cargo.toLocaleString()+' m³ · Ore '+s.oreHold.toLocaleString()+' m³'));
-   if(s.slots)card.append(el('span',s.hp.toLocaleString()+' HP · '+s.droneBay+' m³ drones'),el('span','Slots H / M / L / R   '+[s.slots.high,s.slots.medium,s.slots.low,s.slots.rig].join(' / ')));
+   if(s.slots){
+    card.append(el('span',s.hp.toLocaleString()+' HP · '+s.droneBay+' m³ drones'));
+    const slots=el('div');slots.className='slot-strip';
+    for(const [k,label] of [['high','High'],['medium','Mid'],['low','Low'],['rig','Rig']]){
+     const cell=el('div',label);cell.append(el('b',String(s.slots[k])));slots.append(cell);
+    }
+    card.append(slots);
+   }
    if(s.idleBonus){
     const {skill,percent}=s.idleBonus,level=f.skills.levels[skill]||0;
     const detail=el('div',skill+' · '+level+'/5');
     detail.className='hull-mastery';
-    detail.append(el('div','Travel time −'+level*percent+'% · '+percent+'% per level'));
+    detail.append(el('div',(level?'Travel time −'+level*percent+'%':'No travel bonus')+' · '+percent+'% per level'));
     const meter=el('meter');meter.max=5;meter.value=level;meter.setAttribute('aria-label',skill);detail.append(meter);card.append(detail);
    }
    if(!qualified.has(s.hull)){
@@ -836,8 +851,9 @@ function shipBrowser(v,state,hangar){
       run(async()=>{await economyAction('buy-ship',{hull:s.hull});await refreshEconomy();});
     };
    }
-   action.setAttribute('aria-label',s.hull+' · '+action.textContent);card.append(action);cards.append(card);
+   action.setAttribute('aria-label',s.hull+' · '+action.textContent);card.append(action);cache.set(s.hull,card);fragment.append(card);
   }
+  cards.replaceChildren(fragment);cards.scrollTop=draft.scroll||0;
  }
  search.oninput=ready.onchange=sort.onchange=draw;
  hangar.ontoggle=()=>{draft.open=hangar.open;if(hangar.open)draw();};hangar.open=draft.open;

@@ -27,9 +27,22 @@ try{start();db.exec(`CREATE TABLE accounts(id TEXT PRIMARY KEY,suspended INTEGER
   db.prepare('DELETE FROM world_ship_damage WHERE ship=?').run(ship);
   for(const k of Object.keys(levels))db.prepare('DELETE FROM world_pilot_skills WHERE pilot=? AND skill=?').run('p',k);
  });
+ check('patrol retaliation matches offline resistance and respects hull loss rules',()=>{
+  const g=require('./game'),D=require('./defense'),s=g.fresh();
+  s.ship='Corvette';s.modules=['Shield Hardener'];s.skills['Resistance Training']=4;
+  const profile=[0,.2,.8,0],initial={shield:40,armor:30,hull:30};
+  const hit=(d,amount,risk=false)=>D.patrolHit(d,s.ship,g.SHIPS[s.ship],s.skills,s.modules,g.MODULES,amount,profile,risk);
+  const d={...initial},expected={...initial},limits=g.limits(s);
+  profile.forEach((part,i)=>D.damage(expected,limits,part*86,D.TYPES[i]));
+  const loss=hit(d,86);
+  for(const k of D.LAYERS)assert.equal(d[k],Math.round(expected[k]),k);
+  assert.equal(loss,D.sum(initial)-D.sum(d));
+  assert.ok(loss<D.patrolHit({...initial},s.ship,g.SHIPS[s.ship],{},[],g.MODULES,86,profile,false));
+  assert.equal(hit({...initial},500),99);assert.equal(hit({...initial},500,true),100);
+ });
  check('start requires undocked loaded weapon',()=>{assert.throws(()=>act('start-patrol',{ship}));act('undock');assert.throws(()=>act('start-patrol',{ship}));act('dock');load('EMP S',16);ready();act('undock');act('start-patrol',{ship});assert.equal(patrol().status,'active');assert.equal(patrol().hp,30);});
  check('foreign pilot, stale encounter, practice and travel blocked',()=>{assert.throws(()=>act('fire-patrol',{...args(),asset:'EMP S',encounter:patrol().id},'p','b'));assert.throws(()=>fire({encounter:'wrong'}));assert.throws(()=>act('practice-fire',{...args(),asset:'EMP S'}));assert.throws(()=>act('dock'));assert.throws(()=>act('jump',{system:'Perimeter'}));assert.throws(()=>act('start-mining'));assert.equal(w().quantity,16);});
- check('first shot damage and retaliation atomically consume ammo',()=>{const r=fire().combatResult;assert.ok(r.dealt>0&&r.incoming>0);assert.equal(w().quantity,15);assert.ok(patrol().hp<30);assert.ok(combat().health.shield<combat().maxHealth.shield);assert.throws(()=>fire());});
+ check('first shot damage and retaliation atomically consume ammo',()=>{const initial=combat().health.shield,r=fire().combatResult;assert.ok(r.dealt>0&&r.incoming>0);assert.equal(initial-combat().health.shield,r.incoming);assert.equal(w().quantity,15);assert.ok(patrol().hp<30);assert.ok(combat().health.shield<combat().maxHealth.shield);assert.throws(()=>fire());});
  check('restart preserves health patrol and cooldown',()=>{const c=combat();db.close();start();e=open(db);assert.deepEqual(combat(),c);assert.throws(()=>fire());});
  check('injected health write failure rolls back shot',()=>{ready();const before=patrol().hp,q=w().quantity;db.exec("CREATE TRIGGER fail_damage BEFORE UPDATE ON world_ship_damage BEGIN SELECT RAISE(ABORT,'injected'); END"); // force nonlethal target HP for this shot
  db.prepare('UPDATE world_npc_patrols SET hp=30 WHERE pilot=?').run('p');assert.throws(()=>fire(),/injected/);assert.equal(w().quantity,q);assert.equal(patrol().hp,30);db.exec('DROP TRIGGER fail_damage');db.prepare('UPDATE world_npc_patrols SET hp=? WHERE pilot=?').run(before,'p');});

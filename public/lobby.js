@@ -40,6 +40,12 @@ function patrolVitals({health,maxHealth,patrol}){
  for(const key of ['shield','armor','hull'])gauge(key,key[0].toUpperCase()+key.slice(1),health[key],maxHealth[key]);
  if(patrol?.status==='active'){
   gauge('target',patrol.name,patrol.hp,patrol.maxHp);
+  if(patrol.damageProfile){
+   const names=['EM','Thermal','Kinetic','Explosive'];
+   const mix=patrol.damageProfile.flatMap((n,i)=>n?[names[i]+' '+Math.round(100*n)+'%']:[]);
+   const profile=el('span','Incoming damage · '+mix.join(' · '));
+   profile.style.gridColumn='1 / -1';panel.append(profile);
+  }
   const label=el('strong',(patrol.risk?'Hull at risk':'Standard patrol')+' · '+patrol.bounty.toLocaleString()+' ISK bounty');
   label.className=patrol.risk?'patrol-risk':'patrol-reward';panel.append(label);
  }

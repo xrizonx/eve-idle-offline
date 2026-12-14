@@ -69,7 +69,7 @@ function open(db,weapons,onVictory=()=>{},wrecks){
   f.hull,SHIPS[f.hull],skills,fitted.all(f.ship).map(x=>x.asset),MODULES);
  const hp=(f,m=max(f))=>{const d=damage.get(f.ship);return d?Object.fromEntries(Object.keys(m).map(k=>[k,Math.min(m[k],d[k])])):m;};
  const spec=faction=>factions.patrolSpec(faction,1,false);
- function state(f){const r=get.get(f.pilot),group=r&&membership.get(f.pilot,r.id),m=max(f),d=hp(f,m),faction=factions.patrolFaction[f.system];return {health:d,maxHealth:m,repairCost:Object.keys(m).reduce((n,k)=>n+m[k]-d[k],0),available:!!faction,patrol:r?{...r,name:spec(r.faction).name,sent:group?.sent,buffer:group?.buffer,repaired:group?.repaired,support:group&&r.status==='active'?support(f,group):null,groupSize:group?.size,contributed:group?.contributed,maxHp:spec(r.faction).maxHp*(group?.size||1),bounty:spec(r.faction).bounty}:null};}
+ function state(f){const r=get.get(f.pilot),group=r&&membership.get(f.pilot,r.id),m=max(f),d=hp(f,m),faction=factions.patrolFaction[f.system];return {health:d,maxHealth:m,repairCost:Object.keys(m).reduce((n,k)=>n+m[k]-d[k],0),available:!!faction,patrol:r?{...r,name:spec(r.faction).name,damageProfile:spec(r.faction).damageProfile,sent:group?.sent,buffer:group?.buffer,repaired:group?.repaired,support:group&&r.status==='active'?support(f,group):null,groupSize:group?.size,contributed:group?.contributed,maxHp:spec(r.faction).maxHp*(group?.size||1),bounty:spec(r.faction).bounty}:null};}
  function active(f){return get.get(f.pilot)?.status==='active';}
  function guard(f){if(active(f))throw Error('Finish or retreat from the active NPC patrol first');}
  function finish(f,r,status,hpLeft){db.prepare('UPDATE world_npc_patrols SET hp=?,status=?,ready_at=? WHERE pilot=?').run(hpLeft,status,Date.now()+COOLDOWN,f.pilot);}
@@ -111,7 +111,10 @@ function open(db,weapons,onVictory=()=>{},wrecks){
   if(!left){const n=balance.get(f.pilot)?.amount||0;if(n+target.bounty>MAX)throw Error('Wallet limit reached');setBalance.run(n+target.bounty,f.pilot);finish(f,r,'victory',0);onVictory(f);return {dealt,bounty:target.bounty,victory:true,shot,...(r.risk?{wreck:wrecks.npc(f,r)}:{})};}
   const boost=Math.min(10,group?.buffer||0);
   if(boost)db.prepare('UPDATE world_group_patrols SET buffer=buffer-? WHERE pilot=?').run(boost,f.pilot);
-  let incoming=Math.max(1,Math.ceil(target.dps*5*(1-skillBonus(skills,'defense'))*(1-boost*.03))),d=hp(f,max(f,skills)),remaining=incoming;for(const k of ['shield','armor','hull']){const n=Math.min(d[k]-(k==='hull'&&!r.risk?1:0),remaining);d[k]-=n;remaining-=n;}
+  const d=hp(f,max(f,skills));
+  const impact=target.dps*5*(1-skillBonus(skills,'defense'))*(1-boost*.03);
+  const incoming=require('./defense').patrolHit(d,f.hull,SHIPS[f.hull],skills,
+   fitted.all(f.ship).map(x=>x.asset),MODULES,impact,target.damageProfile,r.risk);
   if(r.risk&&d.hull===0){finish(f,r,'defeated',left);return {dealt,incoming,defeated:true,shot,...wrecks.destroy(f,r)};}
   put.run(f.ship,d.shield,d.armor,d.hull);if(d.hull===1){finish(f,r,'defeated',left);return {dealt,incoming,defeated:true,shot};}
   db.prepare('UPDATE world_npc_patrols SET hp=? WHERE pilot=?').run(left,f.pilot);return {dealt,incoming,shot};

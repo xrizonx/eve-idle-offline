@@ -1,7 +1,7 @@
 'use strict';
 // Detect accidental damage or local modification of the published package. Not a signature.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-const MANIFEST='RELEASE-MANIFEST.json',BUILD='0.3G-dev223';
+const MANIFEST='RELEASE-MANIFEST.json',BUILD='0.3G-dev224';
 function verify(root=__dirname){
  const issues=[];let checked=0,expected=0;
  try{

@@ -1,3 +1,6 @@
+## v0.3G-dev224
+Apply NPC damage profiles through trained and fitted layer resistances and report actual shared HP loss.
+
 ## v0.3G-dev223
 Use the same trained and fitted defense capacities for offline ships, shared patrol health, fleet support and shared fit previews.
 

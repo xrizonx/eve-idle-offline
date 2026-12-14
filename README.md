@@ -1,8 +1,8 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev223
+# EvE-Offline-IDLEL3S — v0.3G-dev224
 
 ## Combat and Operations
 
-Operations shows estimated damage, drone deployment and capacitor stability. Shared patrols show health and ammunition cooldowns alongside firing controls. Shared fitting previews and patrols use the offline layer capacity calculations for skills and modules. Shared patrols remain turn-based.
+Operations shows estimated damage, drone deployment and capacitor stability. Shared patrols show health and ammunition cooldowns alongside firing controls. Shared fitting previews and patrols use the offline layer capacity calculations for skills and modules. Turn-based patrols show the incoming damage mix and apply resistance by layer. Shared HP rounds to whole units after each turn.
 
 ## Hull mastery
 

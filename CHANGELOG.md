@@ -1,3 +1,6 @@
+## v0.3G-dev228
+Track individual combat drone health, apply durability and return fire, recover damaged units at stations and enforce drone losses in risk patrols.
+
 ## v0.3G-dev227
 Power fleet repairs and transmitter support from ship capacitors, offer direct ally recharge alongside defensive buffering, and show combat contributions.
 

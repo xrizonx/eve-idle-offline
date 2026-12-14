@@ -139,6 +139,45 @@ function open(db,fitting){
  db.exec('CREATE TABLE IF NOT EXISTS world_drone_cycles(ship TEXT PRIMARY KEY REFERENCES world_owned_ships(id) ON DELETE CASCADE,ready_at INTEGER NOT NULL)');
  const cycle=db.prepare('SELECT ready_at FROM world_drone_cycles WHERE ship=?');
  const setCycle=db.prepare('INSERT INTO world_drone_cycles VALUES(?,?) ON CONFLICT(ship) DO UPDATE SET ready_at=excluded.ready_at');
+ // The bay remains the inventory authority. Individual combat records cascade on hull loss.
+ db.exec(`CREATE TABLE IF NOT EXISTS world_combat_drones(
+  id TEXT PRIMARY KEY,ship TEXT NOT NULL,asset TEXT NOT NULL,hp INTEGER NOT NULL CHECK(hp>0),
+  deployed INTEGER NOT NULL CHECK(deployed IN (0,1)),
+  FOREIGN KEY(ship,asset) REFERENCES world_ship_mining_drones(ship,asset) ON DELETE CASCADE);
+  CREATE INDEX IF NOT EXISTS world_combat_bay ON world_combat_drones(ship,asset);`);
+ const roster=db.prepare('SELECT id,asset,hp,deployed FROM world_combat_drones WHERE ship=? ORDER BY rowid');
+ const addUnit=db.prepare('INSERT INTO world_combat_drones(id,ship,asset,hp,deployed) VALUES(?,?,?,?,?)');
+ function assign(ship,asset,deployed=true){
+  addUnit.run(require('node:crypto').randomUUID(),ship,asset,DRONES[asset].hp,Number(deployed));
+ }
+ for(const row of db.prepare(`SELECT w.ship,w.asset,w.amount,coalesce(r.amount,0) resting,
+  (SELECT count(*) FROM world_combat_drones d WHERE d.ship=w.ship AND d.asset=w.asset) assigned
+  FROM world_ship_mining_drones w LEFT JOIN world_drone_standby r USING(ship,asset)`).all()){
+  if(DRONES[row.asset]?.dps)for(let i=row.assigned;i<row.amount;i++)assign(row.ship,row.asset,i>=row.amount-row.resting);
+ }
+ function units(ship){
+  return roster.all(ship).map(d=>({...d,maxHp:DRONES[d.asset].hp}));
+ }
+ function repairCost(ship){return units(ship).reduce((n,d)=>n+d.maxHp-d.hp,0);}
+ function repair(ship){
+  for(const d of units(ship))db.prepare('UPDATE world_combat_drones SET hp=? WHERE id=?').run(d.maxHp,d.id);
+ }
+ function expose(f,skills,impact,risk){
+  const unit=units(f.ship).find(d=>d.deployed);
+  if(!unit)return null;
+  const damage=Math.max(1,Math.round(impact*(1-.08*(skills['Drone Durability']||0))));
+  const hp=Math.max(risk?0:1,unit.hp-damage);
+  const row=list.all(f.ship).find(d=>d.asset===unit.asset);
+  if(!hp){
+   db.prepare('DELETE FROM world_combat_drones WHERE id=?').run(unit.id);
+   if(row.amount===1)db.prepare('DELETE FROM world_ship_mining_drones WHERE ship=? AND asset=?').run(f.ship,unit.asset);
+   else db.prepare('UPDATE world_ship_mining_drones SET amount=amount-1 WHERE ship=? AND asset=?').run(f.ship,unit.asset);
+  }else{
+   db.prepare('UPDATE world_combat_drones SET hp=?,deployed=? WHERE id=?').run(hp,Number(hp>1),unit.id);
+   if(hp===1)standby(f.ship,unit.asset,row.standby+1);
+  }
+  return {id:unit.id,asset:unit.asset,damage:unit.hp-hp,hp,destroyed:!hp};
+ }
  function volley(f,skills,modules,resist){
   const now=Date.now();
   if(cycle.get(f.ship)?.ready_at>now)return 0;
@@ -171,19 +210,31 @@ function open(db,fitting){
   return n+(spec[4]==='droneYield'?spec[5]:0);
  },0);
  const factor=require('./expansion-v03g81').factor({ship:f.hull,skills:l});
- return {combatReadyAt:cycle.get(f.ship)?.ready_at||0,flight:flight(f.ship),wing,count,volume,bandwidth,limit:Math.min(5,l.Drones||0),bay:h.droneBay||0,bandwidthLimit:h.bandwidth||0,yield:Math.floor(base*miningDroneFactor(l)*(1+.1*(l.Drones||0)+.1*(l['Mining Drone Operation']||0)+bonus)*factor+1e-9),offers:includeCatalog?Object.entries(DRONES).filter(([k,d])=>(d.yield>0||d.dps>0)&&ITEMS[k]&&Number.isSafeInteger(ITEMS[k].price)&&ITEMS[k].price>0).map(([asset,d])=>({asset,price:ITEMS[asset].price,volume:d.vol,bandwidth:d.bandwidth,yield:d.yield,dps:d.dps,requires:d.requires,eligible:fitting.reqMet(l,d.requires),stock:qty(f,asset)})):[]};}
+ return {units:units(f.ship),combatReadyAt:cycle.get(f.ship)?.ready_at||0,flight:flight(f.ship),wing,count,volume,bandwidth,limit:Math.min(5,l.Drones||0),bay:h.droneBay||0,bandwidthLimit:h.bandwidth||0,yield:Math.floor(base*miningDroneFactor(l)*(1+.1*(l.Drones||0)+.1*(l['Mining Drone Operation']||0)+bonus)*factor+1e-9),offers:includeCatalog?Object.entries(DRONES).filter(([k,d])=>(d.yield>0||d.dps>0)&&ITEMS[k]&&Number.isSafeInteger(ITEMS[k].price)&&ITEMS[k].price>0).map(([asset,d])=>({asset,price:ITEMS[asset].price,volume:d.vol,bandwidth:d.bandwidth,yield:d.yield,dps:d.dps,requires:d.requires,eligible:fitting.reqMet(l,d.requires),stock:qty(f,asset)})):[]};}
  function act(f,a){const command=['recall-drone','deploy-drone'].includes(a.action);
  if((!command&&!f.docked)||f.arrival_at||a.ship!==f.ship)throw Error('Dock with the selected ship to manage drones');const k=a.asset;if(typeof k!=='string'||!Object.hasOwn(DRONES,k)||!(DRONES[k].yield||DRONES[k].dps)||!Object.hasOwn(ITEMS,k))throw Error('Invalid drone');const d=DRONES[k],stock=qty(f,k),wing=drones(f,false),owned=wing.wing.find(x=>x.asset===k)?.amount||0;
  const resting=wing.wing.find(x=>x.asset===k)?.standby||0;
  if(command){
   const next=resting+(a.action==='recall-drone'?1:-1);
   if(!owned||next<0||next>owned)throw Error('No matching drone available');
+  if(d.dps){
+   const deploy=a.action==='deploy-drone';
+   const unit=wing.units.find(x=>x.asset===k&&!!x.deployed!==deploy&&(a.unit==null||a.unit===x.id));
+   if(!unit)throw Error('Drone assignment changed');
+   if(deploy&&unit.hp===1)throw Error('Repair drone at station first');
+   db.prepare('UPDATE world_combat_drones SET deployed=? WHERE id=?').run(Number(deploy),unit.id);
+  }
   standby(f.ship,k,next);return;
  }
  if(a.action==='buy-drone'){const q=a.quantity,price=ITEMS[k].price,isk=balance.get(f.pilot,'ISK','global')?.amount||0;if(!Number.isSafeInteger(q)||q<1||q>100||price!==a.price||!Number.isSafeInteger(price*q)||price*q>isk||stock+q>MAX)throw Error('Invalid drone purchase or insufficient ISK');put.run(f.pilot,'ISK','global',isk-price*q);put.run(f.pilot,k,f.system,stock+q);return;}
- if(a.action==='load-drone'){if(!fitting.reqMet(fitting.levels(f.pilot),d.requires)||stock<1||wing.count>=wing.limit||wing.volume+d.vol>wing.bay||wing.bandwidth+d.bandwidth>wing.bandwidthLimit)throw Error('Drone skills, stock, bay or bandwidth insufficient');put.run(f.pilot,k,f.system,stock-1);db.prepare('INSERT INTO world_ship_mining_drones VALUES(?,?,1) ON CONFLICT(ship,asset) DO UPDATE SET amount=amount+1').run(f.ship,k);return;}
- if(a.action==='unload-drone'){if(!owned||stock>=MAX)throw Error('No drone in bay or station full');if(resting)standby(f.ship,k,resting-1);if(owned===1)db.prepare('DELETE FROM world_ship_mining_drones WHERE ship=? AND asset=?').run(f.ship,k);else db.prepare('UPDATE world_ship_mining_drones SET amount=amount-1 WHERE ship=? AND asset=?').run(f.ship,k);put.run(f.pilot,k,f.system,stock+1);return;}
+ if(a.action==='load-drone'){if(!fitting.reqMet(fitting.levels(f.pilot),d.requires)||stock<1||wing.count>=wing.limit||wing.volume+d.vol>wing.bay||wing.bandwidth+d.bandwidth>wing.bandwidthLimit)throw Error('Drone skills, stock, bay or bandwidth insufficient');put.run(f.pilot,k,f.system,stock-1);db.prepare('INSERT INTO world_ship_mining_drones VALUES(?,?,1) ON CONFLICT(ship,asset) DO UPDATE SET amount=amount+1').run(f.ship,k);if(d.dps)assign(f.ship,k);return;}
+ if(a.action==='unload-drone'){if(!owned||stock>=MAX)throw Error('No drone in bay or station full');if(d.dps){
+   const unit=wing.units.find(x=>x.asset===k&&!!x.deployed===!resting&&x.hp===x.maxHp);
+   if(!unit)throw Error('Repair drones before unloading');
+   db.prepare('DELETE FROM world_combat_drones WHERE id=?').run(unit.id);
+  }
+  if(resting)standby(f.ship,k,resting-1);if(owned===1)db.prepare('DELETE FROM world_ship_mining_drones WHERE ship=? AND asset=?').run(f.ship,k);else db.prepare('UPDATE world_ship_mining_drones SET amount=amount-1 WHERE ship=? AND asset=?').run(f.ship,k);put.run(f.pilot,k,f.system,stock+1);return;}
  throw Error('Unknown drone action');}
- return {volley,belt,extract,drones,act,flight,launch,finish,secure,unload};
+ return {expose,repairCost,repair,volley,belt,extract,drones,act,flight,launch,finish,secure,unload};
 }
 module.exports={open};

@@ -45,7 +45,7 @@ function open(db,fitting,add,room){
    rate,hold,duration:gas.CYCLE,maximum:Math.min(remaining,free,cycles*rate)};
  }
  function gasState(r,now){
-  return {...r,kind:r.system.startsWith('archive:')?'archive':r.system.startsWith('wh:')?'wormhole':'gas',ready_at:r.started+gas.CYCLE,expired:r.epoch!==epoch(now),
+  return {...r,kind:r.system.startsWith('archive:')?'archive':r.system.startsWith('wh:')?'wormhole':'gas',ready_at:r.started+gas.CYCLE,resetAt:(r.epoch+1)*gas.PERIOD,expired:r.epoch!==epoch(now),
    quantity:Math.min(r.maximum,Math.floor(Math.max(0,now-r.started)/gas.CYCLE)*r.rate)};
  }
  function harvest(f,a,now,r){

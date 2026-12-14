@@ -1,3 +1,6 @@
+## v0.3G-dev207
+Update readiness in place for training, jumps, manufacturing, mining, exploration and drones without polling or automatic claims.
+
 ## v0.3G-dev206
 Compact the offline cockpit header and workspace controls so pilot details remain visible on mobile and desktop.
 

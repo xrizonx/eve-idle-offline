@@ -1,3 +1,6 @@
+## v0.3G-dev254
+Scale fitted ECM with training and reward coordinated jams against fleet escorts.
+
 ## v0.3G-dev253
 Show regional NPC price tiers and estimate local procurement costs for production plans.
 

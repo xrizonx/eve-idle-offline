@@ -1,4 +1,4 @@
-# Shared economy — dev253
+# Shared economy — dev254
 
 ## Shared mission progression and industry
 
@@ -61,6 +61,10 @@ Sensor Booster I can boost your next primary hit by 40% or an active teammate’
 ## Regional depth and production costs
 
 Regional NPC depth includes the remaining volume in both daily price tiers. Production previews estimate the local NPC cost of missing raw supplies after component builds, using both tiers and marking any shortage beyond station capacity. Estimates exclude blueprint purchases and player orders and reserve nothing.
+
+## Coordinated electronic warfare
+
+When at least two active pilots contribute to a full jam, blocking a retaliation also removes up to 5 escort HP. A pilot counts once even when combining drones and fitted modules. Electronic Warfare levels III through V each add 10% of base signal strength to fitted ECM as well as drones.
 
 ## Siege and electronic warfare
 

@@ -259,9 +259,15 @@ if(inCombat){
   b.onclick=()=>run(async()=>{await economyAction('ewar-patrol',{ship:f.activeShip,encounter:patrol.id,asset:m.asset});await refreshEconomy();});
  }
  const ecmWing=(f.drones.units||[]).filter(d=>d.ecm&&d.deployed);
- if(ecmWing.length||patrol.dampen||patrol.signal){
+ const jammer=(patrol.electronic||[]).some(m=>m.signal);
+ if(ecmWing.length||jammer||patrol.dampen||patrol.signal){
   const full=patrol.signal>=patrol.signalMax;
   combat.append(el('p',patrol.dampen?'ECM · Next retaliation −'+patrol.dampen+'%':'ECM '+patrol.signal+'/'+patrol.signalMax+' · '+(full?'Next retaliation blocked':'Charge to block one retaliation')));
+  if(patrol.groupSize>1&&patrol.escort&&!patrol.dampen){
+   const crew=patrol.jamCrew||0;
+   combat.append(el('p',crew+' ECM contributors · '+(full?(crew>=2?'Next block also removes '+Math.min(5,patrol.escort)+' escort HP':'Single-pilot jam'):'Combine signals from two active pilots to remove up to 5 escort HP on a full block.')));
+  }
+  if(jammer&&!ecmWing.length)combat.append(el('p','Electronic Warfare levels III–V each add 10% ECM strength.'));
   if(ecmWing.length)combat.append(el('p','Dampen reduces one hit by 20% per strength (max 50%). Electronic Warfare above II adds 10% strength per level. Choose one mode per charge.'));
   for(const d of ecmWing){
    const damp=el('button');damp.type='button';combat.append(damp);

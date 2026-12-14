@@ -1,4 +1,4 @@
-# EvE-Offline-IDLEL3S v0.3G-dev247 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev248 — release roadmap
 
 ## Shared mission progression and industry
 
@@ -35,6 +35,12 @@ On the first nonlethal hit that takes the final siege target to half HP or below
 ## Scheduled invention and regional order depth
 
 Invention can reserve the next free industry slot. Copies, materials and fees are reserved immediately. Cancelling before completion returns them. NPC depth now stops at each local price threshold so a single bulk fill cannot bypass a price change.
+
+## Escort interference and electronics
+
+On turns 1, 4, 7 and so on in wave two, a live escort cuts direct fire by 30%. Drones are unaffected. A Backup Sensor Array halves the penalty. A sensor boost, full jam or suppressed escort prevents it. Energy Neutralizer I costs eight capacitor before hull bonuses, suppresses escort abilities for one turn and reduces the incoming hit by 12% before bonuses.
+
+Tracking Enhancer I and Missile Guidance Enhancer I add 15% to matching turret and missile damage respectively. Warp Core Stabilizer I reduces the siege siphon from eight capacitor to four. Duplicate passive modules do not stack.
 
 ## Siege and electronic warfare
 

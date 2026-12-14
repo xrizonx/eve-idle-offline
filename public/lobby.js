@@ -217,16 +217,19 @@ if(combatState.capacitor){
 }
 if(inCombat){
  combat.append(patrolRack);
- if(patrol.wave===3&&patrol.escort&&!patrol.regrouped)combat.append(el('p','At half HP the escort restores 10% of maximum HP once. Tackle, jam or destroy the escort to prevent regrouping.'));
+ const neutralized=patrol.disruption==='neutralize';
+ if(patrol.turretBonus||patrol.missileBonus)combat.append(el('p',[patrol.turretBonus?'Turrets +'+patrol.turretBonus+'%':'',patrol.missileBonus?'Missiles +'+patrol.missileBonus+'%':''].filter(Boolean).join(' · ')));
+ if(patrol.interference)combat.append(el('p','Escort interference · Direct fire −'+patrol.interference+'% this turn. Use drones, boost sensors or suppress the escort.'));
+ if(!neutralized&&patrol.wave===3&&patrol.escort&&!patrol.regrouped)combat.append(el('p','At half HP the escort restores 10% of maximum HP once. Tackle, jam or destroy the escort to prevent regrouping.'));
  if(patrol.tackle)combat.append(el('p','Escort suppressed · '+patrol.tackle+' turns remaining'));
  if(patrol.paint||patrol.web)combat.append(el('p','Fleet bonus +'+(patrol.paint||patrol.web)+'% on the next '+(patrol.paint?'primary hit':'hit')));
- if(!patrol.tackle&&patrol.wave>=2&&patrol.escort>0){
+ if(!neutralized&&!patrol.tackle&&patrol.wave>=2&&patrol.escort>0){
   const interval=patrol.wave===3?2:3;
   combat.append(el('p',patrol.surge?(patrol.disruption==='tracking'||patrol.signal>=patrol.signalMax?'Surge countered':'Surge next · +50% return fire. Jam, disrupt tracking or destroy the escort.'):'Escort surge in '+(interval-patrol.turns%interval)+' turns · +50% return fire'));
  }
- if(!patrol.tackle&&patrol.escortRepair&&patrol.disruption!=='guidance'&&patrol.signal<patrol.signalMax)combat.append(el('p','Escort repair next · Up to '+patrol.escortRepair+' HP, capped at half the primary hit. Jam, disrupt guidance or destroy the escort.'));
- if(patrol.disruption)combat.append(el('p',patrol.disruption==='tracking'?'Tracking disrupted · Surge blocked':'Guidance disrupted · Repair and siphon blocked'));
- if(!patrol.tackle&&patrol.siphon&&(!patrol.dampen||patrol.disruption==='tracking')&&patrol.signal<patrol.signalMax)combat.append(el('p','Escort siphon next · Up to 8 capacitor. Jam, dampen, disrupt guidance or destroy the escort to block it.'));
+ if(!neutralized&&!patrol.tackle&&patrol.escortRepair&&patrol.disruption!=='guidance'&&patrol.signal<patrol.signalMax)combat.append(el('p','Escort repair next · Up to '+patrol.escortRepair+' HP, capped at half the primary hit. Jam, disrupt guidance or destroy the escort.'));
+ if(patrol.disruption)combat.append(el('p',neutralized?'Neutralized · Escort abilities blocked this turn':patrol.disruption==='tracking'?'Tracking disrupted · Surge blocked':'Guidance disrupted · Repair and siphon blocked'));
+ if(!neutralized&&!patrol.tackle&&patrol.siphon&&(!patrol.dampen||patrol.disruption==='tracking')&&patrol.signal<patrol.signalMax)combat.append(el('p','Escort siphon next · Up to '+(patrol.siphonLimit||8)+' capacitor. Jam, dampen, disrupt guidance or destroy the escort to block it.'));
  if(patrol.sensor)combat.append(el('p','Sensor boost · +'+patrol.sensor+'% on your next primary hit'));
  for(const m of patrol.electronic||[]){
   const b=el('button');b.type='button';combat.append(b);
@@ -235,7 +238,7 @@ if(inCombat){
    const short=Math.min(cap.cap,cap.charge+Math.max(0,now-v.now)*cap.recharge/1000)<m.cost;
    const wait=patrol.ewar_ready-now;
    if(m.tackle||m.paint||m.web){
-    b.disabled=!!(wait>0||short||patrol.paint||patrol.web||patrol.tackle||(m.tackle&&!patrol.escort));
+    b.disabled=!!(wait>0||short||patrol.paint||patrol.web||patrol.tackle||(m.tackle&&(!patrol.escort||neutralized)));
     const effect=m.tackle?'Suppress escort × '+m.tackle:'+'+(m.paint||m.web)+'% next '+(m.paint?'primary hit':'hit');
     b.textContent=m.asset+' · '+effect+' · '+m.cost+' cap'+(wait>0?' · '+remainingTime(wait):short?' · Recharging':'');
     return wait>0||short;
@@ -247,9 +250,9 @@ if(inCombat){
     b.textContent=m.asset+' · '+(m.sensor?'+'+m.sensor+'% primary · '+m.cost+' cap':'Up to +'+m.recover+' cap · '+(m.nos?(used?'Drained':'Once per wave'):m.charges+' Cap Booster 50'))+(wait>0?' · '+remainingTime(wait):full?' · Full':'');
     return wait>0||short||!!(m.recover&&!full);
    }
-   const locked=!!patrol.dampen||patrol.signal>=patrol.signalMax||!!(m.dampen&&patrol.signal);
+   const locked=!!(m.disruption==='neutralize'&&patrol.tackle)||!!patrol.dampen||patrol.signal>=patrol.signalMax||!!(m.dampen&&patrol.signal);
    b.disabled=locked||wait>0||short;
-   b.textContent=m.asset+' · '+(m.disruption==='tracking'?'Block surge · ':m.disruption==='guidance'?'Block repair/siphon · ':'')+(m.dampen?'−'+m.dampen+'% incoming':'+'+m.signal+' jam')+' · '+m.cost+' cap'+(wait>0?' · '+remainingTime(wait):short?' · Recharging':'');
+   b.textContent=m.asset+' · '+(m.disruption==='neutralize'?'Block escort abilities · ':m.disruption==='tracking'?'Block surge · ':m.disruption==='guidance'?'Block repair/siphon · ':'')+(m.dampen?'−'+m.dampen+'% incoming':'+'+m.signal+' jam')+' · '+m.cost+' cap'+(wait>0?' · '+remainingTime(wait):short?' · Recharging':'');
    return wait>0||short;
   });
   b.onclick=()=>run(async()=>{await economyAction('ewar-patrol',{ship:f.activeShip,encounter:patrol.id,asset:m.asset});await refreshEconomy();});

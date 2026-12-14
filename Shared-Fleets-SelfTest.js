@@ -173,7 +173,12 @@ check('two-wave assault requires separate consent, shares escort and carries pil
  act('p','select-ship',{ship:carrier});
  const disruptors=['Guidance Disruptor I','Tracking Disruptor I'];
  db.exec("INSERT OR REPLACE INTO world_pilot_skills VALUES('p','Electronic Warfare',2)");
- for(const asset of disruptors){
+ db.exec("INSERT OR REPLACE INTO world_pilot_skills VALUES('q','Electronic Warfare',2),('q','Weapon Upgrades',1)");
+ for(const asset of ['Backup Sensor Array I','Tracking Enhancer I']){
+  db.prepare("INSERT OR REPLACE INTO world_ledger_balances VALUES('q',?,'Jita',1)").run(asset);
+  act('q','fit-module',{ship:ship('q'),asset});
+ }
+ for(const asset of [...disruptors,'Energy Neutralizer I']){
   db.prepare("INSERT OR REPLACE INTO world_ledger_balances VALUES('p',?,'Jita',1)").run(asset);
   act('p','fit-module',{ship:carrier,asset});
  }
@@ -224,6 +229,19 @@ check('two-wave assault requires separate consent, shares escort and carries pil
   assert.equal(pilot('p').hp,pilot('q').hp);
  }
  assert.equal(pilot('p').jams,2);
+ assert.equal(pilot('p').interference,30);
+ assert.equal(pilot('q').interference,15);
+ db.exec('UPDATE world_ship_damage SET shield=300,armor=300,hull=300; UPDATE world_weapon_magazines SET ready_at=0,quantity=16');
+ const impaired=act('q','fire-patrol',{...fire,encounter:pilot('q').id,requestId:'wave-two-interference'}).combatResult.shot;
+ assert.equal(impaired.interference,15);assert.equal(impaired.enhancement,15);
+ db.exec('UPDATE world_npc_patrols SET ewar_ready=0; UPDATE world_weapon_magazines SET ready_at=0; UPDATE world_group_patrols SET turns=3');
+ const use={ship:carrier,asset:'Energy Neutralizer I',encounter:pilot('p').id};
+ assert.equal(act('p','ewar-patrol',use).combatResult.cost,8);
+ db.close();start();reopen();
+ assert.equal(pilot('q').interference,0);
+ const clear=act('q','fire-patrol',{...fire,encounter:pilot('q').id,requestId:'wave-two-cleared'}).combatResult.shot;
+ assert.equal(clear.interference,0);assert.equal(clear.dampened,12);
+ assert.equal(pilot('p').jams,3);
  db.exec('UPDATE world_npc_patrols SET hp=1; UPDATE world_weapon_magazines SET ready_at=0');
  const final={...fire,encounter:pilot('q').id,requestId:'assault-wave-2-end'};
  assert(act('q','fire-patrol',final).combatResult.victory);
@@ -234,6 +252,14 @@ check('two-wave assault requires separate consent, shares escort and carries pil
  for(const m of db.prepare('SELECT asset,slot,position FROM world_ship_modules WHERE ship=?').all(carrier))act('p','unfit-module',{ship:carrier,...m});
  act('p','select-ship',{ship:original});
  db.exec("UPDATE world_ledger_balances SET amount=100000 WHERE asset='ISK'");
+});
+check('passive electronics can be refitted for siege defense',()=>{
+ for(const m of db.prepare("SELECT asset,slot,position FROM world_ship_modules WHERE ship=? AND slot='low'").all(ship('q')))act('q','unfit-module',{ship:ship('q'),...m});
+ db.exec("INSERT OR REPLACE INTO world_pilot_skills VALUES('q','Missiles',2)");
+ for(const asset of ['Warp Core Stabilizer I','Missile Guidance Enhancer I']){
+  db.prepare("INSERT OR REPLACE INTO world_ledger_balances VALUES('q',?,'Jita',1)").run(asset);
+  act('q','fit-module',{ship:ship('q'),asset});
+ }
 });
 check('support-only pilot repairs two layers independently and earns one fleet reward',()=>{
  const original=ship('p'),carrier=v('p').flight.ships.find(x=>x.hull==='Venture').id;
@@ -350,7 +376,9 @@ check('siege binds three-wave consent, persists each wave and pays contributors 
    const hit=act('q','fire-patrol',{...fire,encounter:target.id}).combatResult;
    assert.equal(hit.shot.regroup,Math.ceil(target.maxHp*.1));
    assert.equal(pilot('p').regrouped,1);
-   assert.equal(hit.shot.drained,8);
+   assert.equal(pilot('p').siphonLimit,8);
+   assert.equal(pilot('q').missileBonus,15);assert.equal(hit.shot.enhancement,0);
+   assert.equal(hit.shot.drained,4);
    db.exec('UPDATE world_npc_patrols SET ewar_ready=0');
    assert.equal(act('p','ewar-patrol',{...pulse,asset:damp}).combatResult.dampen,45);
    assert.equal(pilot('q').dampen,45);

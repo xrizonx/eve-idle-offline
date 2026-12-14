@@ -39,6 +39,7 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
  }
  const charges=db.prepare("SELECT amount FROM world_ship_cargo WHERE ship=? AND hold='cargo' AND asset='Cap Booster 50'");
  const ewarDefs={...require('./advanced-ewar').modules,
+  'Energy Neutralizer I':{type:'neutralize',strength:.12,cost:8},
   'Target Painter I':{type:'paint',strength:.30,cost:4},
   'Stasis Webifier I':{type:'web',strength:.20,cost:4}};
  function field(r,g,paint,web,tackle,regrouped=r.regrouped){
@@ -60,9 +61,21 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    if(def.type==='nos')return [{asset,cost,recover:Math.round(strength),nos:true}];
    if(def.type==='sensor')return [{asset,cost,sensor:Math.round(strength*100)}];
    return [{asset,cost,signal:def.type==='ecm'?Math.round(strength*100)/100:0,
-    disruption:['tracking','guidance'].includes(def.type)?def.type:'',
+    disruption:['tracking','guidance','neutralize'].includes(def.type)?def.type:'',
     dampen:def.type!=='ecm'?Math.min(50,Math.round(100*strength)):0}];
   });
+ }
+ const suppressed=r=>r.tackle>0||r.disruption==='neutralize';
+ function defenses(r,g,mods){
+  const pulse=g?.wave===2&&g.turns%3===0&&r.escort&&!suppressed(r)&&r.signal<jamCap(g)&&!r.sensor;
+  // One matching passive per effect, regardless of duplicate fittings.
+  const passive=name=>mods.includes(name)?MODULES[name][5]:0;
+  return {
+   interference:pulse?30*(1-passive('Backup Sensor Array I')):0,
+   siphonLimit:passive('Warp Core Stabilizer I')?4:8,
+   turretBonus:100*passive('Tracking Enhancer I'),
+   missileBonus:100*passive('Missile Guidance Enhancer I')
+  };
  }
  const repairTurn=(g,r)=>g?.wave===2&&r.escort>0&&g.turns%3===1;
  const siphon=(g,r)=>g?.wave===3&&r.escort>0&&!surge(g,r);
@@ -135,7 +148,7 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
   f.hull,SHIPS[f.hull],skills,fitted.all(f.ship).map(x=>x.asset),MODULES);
  const hp=(f,m=max(f))=>{const d=damage.get(f.ship);return d?Object.fromEntries(Object.keys(m).map(k=>[k,Math.min(m[k],d[k])])):m;};
  const spec=(faction,wave=1)=>factions.patrolSpec(faction,wave,false);
- function state(f){const r=get.get(f.pilot),group=r&&membership.get(f.pilot,r.id),m=max(f),d=hp(f,m),faction=factions.patrolFaction[f.system],enemy=r&&spec(r.faction,group?.wave);return {capacitor:weapons.capacitor(f),health:d,maxHealth:m,droneRepairCost:resources.repairCost(f.ship),repairCost:resources.repairCost(f.ship)+Object.keys(m).reduce((n,k)=>n+m[k]-d[k],0),available:!!faction,patrol:r?{...r,electronic:electronic(f,levels(f.pilot)),siphon:siphon(group,r),escortRepair:repairTurn(group,r)?2*group.size:0,signalMax:jamCap(group),jams:group?.jams||0,surge:surge(group,r),turns:group?.turns||0,wave:group?.wave||1,waves:group?.waves||1,name:enemy.name,damageProfile:enemy.damageProfile,sent:group?.sent,buffer:group?.buffer,repaired:group?.repaired,support:group&&r.status==='active'?support(f,group):null,groupSize:group?.size,contributed:group?.contributed,maxHp:enemy.maxHp*(group?.size||1),bounty:spec(r.faction,group?.waves).bounty}:null};}
+ function state(f){const r=get.get(f.pilot),group=r&&membership.get(f.pilot,r.id),m=max(f),d=hp(f,m),faction=factions.patrolFaction[f.system],enemy=r&&spec(r.faction,group?.wave);return {capacitor:weapons.capacitor(f),health:d,maxHealth:m,droneRepairCost:resources.repairCost(f.ship),repairCost:resources.repairCost(f.ship)+Object.keys(m).reduce((n,k)=>n+m[k]-d[k],0),available:!!faction,patrol:r?{...r,...defenses(r,group,fitted.all(f.ship).map(m=>m.asset)),electronic:electronic(f,levels(f.pilot)),siphon:siphon(group,r),escortRepair:repairTurn(group,r)?2*group.size:0,signalMax:jamCap(group),jams:group?.jams||0,surge:surge(group,r),turns:group?.turns||0,wave:group?.wave||1,waves:group?.waves||1,name:enemy.name,damageProfile:enemy.damageProfile,sent:group?.sent,buffer:group?.buffer,repaired:group?.repaired,support:group&&r.status==='active'?support(f,group):null,groupSize:group?.size,contributed:group?.contributed,maxHp:enemy.maxHp*(group?.size||1),bounty:spec(r.faction,group?.waves).bounty}:null};}
  function active(f){return get.get(f.pilot)?.status==='active';}
  function guard(f){if(active(f))throw Error('Finish or retreat from the active NPC patrol first');}
  function finish(f,r,status,hpLeft){db.prepare('UPDATE world_npc_patrols SET hp=?,status=?,ready_at=? WHERE pilot=?').run(hpLeft,status,Date.now()+COOLDOWN,f.pilot);}
@@ -183,6 +196,7 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    if(!mod||r.ewar_ready>now)throw Error('Electronic module missing or cycling');
    if(mod.paint||mod.web||mod.tackle){
     if(r.paint||r.web||r.tackle)throw Error('Fleet effect already active');
+    if(mod.tackle&&r.disruption==='neutralize')throw Error('Escort already neutralized');
     if(mod.tackle&&!r.escort)throw Error('Escort already destroyed');
     weapons.spend(f,mod.cost);
     field(r,group,mod.paint||0,mod.web||0,mod.tackle||0);
@@ -204,6 +218,7 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
     db.prepare('UPDATE world_npc_patrols SET nos_used=MAX(nos_used,?),ewar_ready=? WHERE id=?').run(Number(!!mod.nos),now+10000,r.id);
     return {recovered};
    }
+   if(mod.disruption==='neutralize'&&r.tackle)throw Error('Escort already suppressed');
    if(r.dampen||r.signal>=jamCap(group)||(mod.dampen&&r.signal))throw Error('Electronic effect already committed');
    weapons.spend(f,mod.cost);
    const signal=Math.min(jamCap(group),r.signal+mod.signal);
@@ -247,7 +262,11 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    const charge=ammo[shot.ammo],mult=1-charge.profile.reduce((n,x,i)=>n+x*res[i],0);
    const factor=require('./expansion-v03d3').weaponFactor({skills,ship:f.hull},shot.weapon);
    const raw=SHIPS[f.hull].dps*(1+damageTraining(skills)+Math.max(0,Number(MODULES[shot.weapon]?.[5])||0)*factor)*charge.damage;
-   const direct=Math.min(r.hp,Math.max(1,Math.round(raw*mult)));
+   const effects=defenses(r,group,mods);
+   const missile=require('./expansion-v03d3').family(shot.weapon)==='missile';
+   shot.enhancement=missile?effects.missileBonus:effects.turretBonus;
+   shot.interference=effects.interference;
+   const direct=Math.min(r.hp,Math.max(1,Math.round(raw*mult*(1+shot.enhancement/100)*(1-shot.interference/100))));
    shot.droneDamage=direct===r.hp?0:Math.min(r.hp-direct,resources.volley(f,skills,mods,res));
    dealt=direct+shot.droneDamage;left-=dealt;
   }
@@ -262,7 +281,7 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    db.prepare('UPDATE world_npc_patrols SET sensor=0 WHERE id=?').run(r.id);
   }
   const regroup=group?.wave===3&&!r.regrouped&&left>0&&left<=target.maxHp*group.size/2;
-  if(regroup&&r.escort&&!r.tackle&&r.signal<jamCap(group)){
+  if(regroup&&r.escort&&!suppressed(r)&&r.signal<jamCap(group)){
    shot.regroup=Math.ceil(target.maxHp*group.size*.1);
    left+=shot.regroup;
   }
@@ -276,7 +295,7 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    }
   }
   if(group){
-   if(left&&left<r.hp&&!r.tackle&&repairTurn(group,r)&&r.signal<jamCap(group)&&r.disruption!=='guidance'){
+   if(left&&left<r.hp&&!suppressed(r)&&repairTurn(group,r)&&r.signal<jamCap(group)&&r.disruption!=='guidance'){
     shot.escortRepair=Math.min(2*group.size,Math.floor(dealt/2));
     left+=shot.escortRepair;
    }
@@ -294,11 +313,11 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    }
    shot.dampened=r.dampen;
   }
-  if(!r.tackle&&siphon(group,r)&&(!r.dampen||r.disruption==='tracking')){
-   shot.drained=Math.min(8,weapons.capacitor(f).charge);
+  if(!suppressed(r)&&siphon(group,r)&&(!r.dampen||r.disruption==='tracking')){
+   shot.drained=Math.min(defenses(r,group,mods).siphonLimit,weapons.capacitor(f).charge);
    weapons.spend(f,shot.drained);
   }
-  shot.surge=!r.tackle&&surge(group,r)&&r.disruption!=='tracking';
+  shot.surge=!suppressed(r)&&surge(group,r)&&r.disruption!=='tracking';
   const boost=Math.min(10,group?.buffer||0);
   if(boost)db.prepare('UPDATE world_group_patrols SET buffer=buffer-? WHERE pilot=?').run(boost,f.pilot);
   const d=hp(f,max(f,skills));

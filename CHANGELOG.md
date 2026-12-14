@@ -1,3 +1,6 @@
+## v0.3G-dev248
+Add second-wave interference, Energy Neutralizer I, passive electronic defenses and matching damage bonuses.
+
 ## v0.3G-dev247
 Schedule invention in the shared industry queue and enforce regional NPC price tiers on bulk orders.
 

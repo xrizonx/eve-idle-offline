@@ -131,6 +131,14 @@ pass('regional depth combines public station levels and preserves physical custo
  assert.equal(act('regional-book',{item:'Scordite'},'q').rows.find(r=>r.station==='Perimeter').bid.price,full.sellPrice);
  db.exec("UPDATE world_npc_vendor_usage SET day=day-1 WHERE station='Perimeter' AND asset='Scordite'");
  assert.deepEqual(quote('q','Scordite'),local);
+ db.prepare("UPDATE world_npc_vendor_usage SET day=?,sold=?,bought=0 WHERE station='Perimeter' AND asset='Scordite'").run(local.day,local.limit);
+ const standing=act('place',{item:'Scordite',side:'buy',quantity:3,price:scarce.buyPrice,standingNpc:true},'q');
+ db.prepare("UPDATE world_npc_vendor_usage SET sold=? WHERE station='Perimeter' AND asset='Scordite'").run(local.availableToBuy-1);
+ reopen();
+ const wallet=balance('q','ISK');
+ assert.equal(e.sweepNpc(),2);assert.equal(e.sweepNpc(),0);
+ assert.equal(balance('q','ISK'),wallet+scarce.buyPrice-local.buyPrice);
+ assert.equal(view('q').npcFills.filter(x=>x.player_order===standing.orderId).length,2);
  fund('q',item,50,'Perimeter');
  const place=(quantity,price)=>act('place',{item,quantity,price,side:'sell'},'q');
  const o=place(5,103);place(7,103);place(3,105);

@@ -51,25 +51,29 @@ function open(db,{eligible=()=>true,saleTax=()=>null}={}){
   try{
    for(const o of standing.all()){
     if(!eligible(o.owner))continue;
-    const p={id:o.owner,station:o.location},q=vendor.npc(p,o.asset);
-    if(!q)continue;
-    const buying=o.side==='buy',price=buying?q.buyPrice:q.sellPrice;
-    if(buying?price>o.price:price<o.price)continue;
-    const quantity=Math.min(o.remaining,buying?q.availableToBuy:q.availableToSell);
-    if(!quantity)continue;
-    const receipt=require('node:crypto').createHash('sha256').update('standing:'+o.id+':'+o.remaining).digest('hex');
-    db.exec('SAVEPOINT npc_fill');
-    try{
-     const release=buying?move(o.escrow,o.owner,'ISK','global',cost(quantity,o.price)):move(o.escrow,o.owner,o.asset,o.location,quantity);
-     if(ledger.transfer(receipt,[release]).replayed)throw Error('Duplicate NPC settlement');
-     const sale=vendor.act(p,{action:'npc-'+o.side,asset:o.asset,quantity,quote:q.quote},receipt,true);
-     db.prepare('INSERT INTO world_npc_fills VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(receipt,o.owner,o.id,o.vendor,o.asset,o.location,o.side,quantity,price,sale.tax,Date.now());
-     const left=o.remaining-quantity;
-     db.prepare('UPDATE world_market_orders SET remaining=?,status=? WHERE id=?').run(left,left?'open':'filled',o.id);
-     db.exec('RELEASE npc_fill');count++;
-    }catch(error){
-     db.exec('ROLLBACK TO npc_fill; RELEASE npc_fill');
-     if(!/balance overflow|balance or stock limit/.test(error.message))throw error;
+    // Requote the same order before advancing to a lower-priority maker.
+    while(o.remaining>0){
+     const p={id:o.owner,station:o.location},q=vendor.npc(p,o.asset);
+     if(!q)break;
+     const buying=o.side==='buy',price=buying?q.buyPrice:q.sellPrice;
+     if(buying?price>o.price:price<o.price)break;
+     const quantity=Math.min(o.remaining,buying?q.availableToBuy:q.availableToSell);
+     if(!quantity)break;
+     const receipt=require('node:crypto').createHash('sha256').update('standing:'+o.id+':'+o.remaining).digest('hex');
+     db.exec('SAVEPOINT npc_fill');
+     try{
+      const release=buying?move(o.escrow,o.owner,'ISK','global',cost(quantity,o.price)):move(o.escrow,o.owner,o.asset,o.location,quantity);
+      if(ledger.transfer(receipt,[release]).replayed)throw Error('Duplicate NPC settlement');
+      const sale=vendor.act(p,{action:'npc-'+o.side,asset:o.asset,quantity,quote:q.quote},receipt,true);
+      db.prepare('INSERT INTO world_npc_fills VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(receipt,o.owner,o.id,o.vendor,o.asset,o.location,o.side,quantity,price,sale.tax,Date.now());
+      const left=o.remaining-quantity;
+      db.prepare('UPDATE world_market_orders SET remaining=?,status=? WHERE id=?').run(left,left?'open':'filled',o.id);
+      db.exec('RELEASE npc_fill');count++;o.remaining=left;
+     }catch(error){
+      db.exec('ROLLBACK TO npc_fill; RELEASE npc_fill');
+      if(!/balance overflow|balance or stock limit/.test(error.message))throw error;
+      break;
+     }
     }
    }
    db.exec('COMMIT');return count;

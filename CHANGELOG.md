@@ -1,3 +1,6 @@
+## v0.3G-dev249
+Schedule research and copying and preserve standing NPC order priority across price tiers.
+
 ## v0.3G-dev248
 Add second-wave interference, Energy Neutralizer I, passive electronic defenses and matching damage bonuses.
 

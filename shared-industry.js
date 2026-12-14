@@ -94,7 +94,10 @@ function open(db,fitting){
   }
   return null;
  }
- const free=(f,k,active)=>active.filter(j=>j.readyAt>Date.now()).length<slots(f)&&active.length<slots(f)+queueLimit&&!active.some(j=>!j.copy&&j.station===f.system&&j.asset===k);
+ function originalStart(f,k,active,duration){
+  if(active.some(j=>!j.copy&&j.station===f.system&&j.asset===k))return null;
+  return schedule(f,k,active,duration,null);
+ }
  function state(f){const local=new Map(owned.all(f.pilot,f.system).map(x=>[x.asset,x]));return {paths,copies:copies.all(f.pilot,f.system),queueLimit,limit:slots(f),researchMax:RESEARCH_MAX,jobs:jobs.all(f.pilot),offers:PRODUCTS.map(asset=>({asset,invented:exclusive.has(asset),price:price(asset),owned:local.has(asset),me:local.get(asset)?.me||0,te:local.get(asset)?.te||0,materials:recipes[asset]}))};}
  function inventQuote(f,a){
   const source=copies.all(f.pilot,f.system).find(x=>x.id===a.copy);
@@ -121,8 +124,9 @@ function open(db,fitting){
   const fee=Math.ceil(baseFee*(100-2*r.me)/100);
   const terms={asset:k,station:f.system,runs,me:r.me,te:r.te,fee,duration:Math.round(120000*runs*(1-.05*skill)*(1-.02*r.te))};
   const count=db.prepare('SELECT COUNT(*) n FROM world_blueprint_copies WHERE pilot=?').get(f.pilot).n;
+  terms.starts=originalStart(f,k,active,terms.duration);
   const reason=!skill?'Train Research I':!bp.get(f.pilot,f.system,k)?'Original required':
-   !free(f,k,active)?'Original or job slot busy':count+active.filter(j=>['copy','invent'].includes(j.kind)).length>=2000?'Copy library full':
+   terms.starts===null?'Original busy or queue full':count+active.filter(j=>['copy','invent'].includes(j.kind)).length>=2000?'Copy library full':
    amt(f,'ISK','global')<fee?'Insufficient ISK':'';
   return {...terms,reason,quote:digest(terms)};
  }
@@ -139,9 +143,9 @@ function open(db,fitting){
  function researchQuote(f,k,kind){if(!f.docked||f.arrival_at||!supported.has(k)||!['me','te'].includes(kind))throw Error('Dock and choose a research type and recipe');const r=levels(f,k),target=r[kind]+1,l=fitting.levels(f.pilot),metallurgy=kind==='me'?l.Metallurgy||0:0;
   const duration=6*target*(100-5*(l.Research||0))*(100-5*metallurgy);
   const fee=Math.ceil(Math.max(100,ITEMS[k].price*.05)*target);
-  const terms={station:f.system,asset:k,kind,target,duration,metallurgy,fee};
+  const terms={station:f.system,asset:k,kind,target,duration,metallurgy,fee,starts:originalStart(f,k,jobs.all(f.pilot),duration)};
   const funded=amt(f,'ISK','global')>=fee;
-  return {...terms,funded,available:funded&&!!bp.get(f.pilot,f.system,k)&&target<=RESEARCH_MAX&&free(f,k,jobs.all(f.pilot)),quote:digest(terms)};}
+  return {...terms,funded,available:funded&&!!bp.get(f.pilot,f.system,k)&&target<=RESEARCH_MAX&&terms.starts!==null,quote:digest(terms)};}
  function act(f,a){if(!f.docked||f.arrival_at)throw Error('Dock to manage manufacturing');const k=a.asset;
  if(a.action==='buy-blueprint'){if(exclusive.has(k)||!supported.has(k)||a.price!==price(k)||bp.get(f.pilot,f.system,k))throw Error('Invalid or already owned blueprint');const isk=amt(f,'ISK','global');if(isk<a.price)throw Error('Insufficient ISK');put.run(f.pilot,'ISK','global',isk-a.price);db.prepare('INSERT INTO world_industry_blueprints VALUES(?,?,?)').run(f.pilot,f.system,k);return {asset:k,price:a.price};}
  if(a.action==='install-invention'){
@@ -182,14 +186,15 @@ function open(db,fitting){
  if(a.action==='install-copy'){
   const q=copyQuote(f,k,a.quantity);
   if(q.reason||a.quote!==q.quote)throw Error(q.reason||'Copy quote changed');
-  const id=crypto.randomUUID(),readyAt=Date.now()+q.duration;
+  const id=crypto.randomUUID(),readyAt=(q.starts||Date.now())+q.duration;
   put.run(f.pilot,'ISK','global',amt(f,'ISK','global')-q.fee);
   db.prepare('INSERT INTO world_industry_jobs VALUES(?,?,?,?,?,?)').run(id,f.pilot,f.system,k,q.runs,readyAt);
+  if(q.starts)db.prepare('INSERT INTO world_industry_schedule VALUES(?,?)').run(id,q.starts);
   db.prepare('INSERT INTO world_copy_jobs VALUES(?,NULL,?,?,?)').run(id,q.me,q.te,q.fee);
   return {id,readyAt};
  }
  if(a.action==='install-job'){const q=quote(f,k,a.quantity,a.copy);if(a.quote!==q.quote||!q.available)throw Error('Job quote changed or requirements unmet');const id=crypto.randomUUID(),readyAt=(q.starts||Date.now())+q.duration;db.prepare('INSERT INTO world_industry_jobs VALUES(?,?,?,?,?,?)').run(id,f.pilot,f.system,k,q.runs,readyAt);if(q.copy)db.prepare('INSERT INTO world_copy_jobs VALUES(?,?,?,?,0)').run(id,q.copy,q.me,q.te);if(q.starts)db.prepare('INSERT INTO world_industry_schedule VALUES(?,?)').run(id,q.starts);for(const [asset,n] of Object.entries(q.reserved)){put.run(f.pilot,asset,f.system,amt(f,asset)-n);db.prepare('INSERT INTO world_industry_reserved VALUES(?,?,?)').run(id,asset,n);}return {id,asset:k,runs:q.runs,readyAt};}
- if(a.action==='install-research'){const q=researchQuote(f,k,a.kind);if(a.quote!==q.quote||!q.available)throw Error('Research quote changed or requirements unmet');const id=crypto.randomUUID(),readyAt=Date.now()+q.duration;db.prepare('INSERT INTO world_industry_jobs VALUES(?,?,?,?,?,?)').run(id,f.pilot,f.system,k,1,readyAt);put.run(f.pilot,'ISK','global',amt(f,'ISK','global')-q.fee);db.prepare('INSERT INTO world_industry_research_jobs(job,kind,target,fee) VALUES(?,?,?,?)').run(id,q.kind,q.target,q.fee);return {id,asset:k,kind:q.kind,target:q.target,readyAt};}
+ if(a.action==='install-research'){const q=researchQuote(f,k,a.kind);if(a.quote!==q.quote||!q.available)throw Error('Research quote changed or requirements unmet');const id=crypto.randomUUID(),readyAt=(q.starts||Date.now())+q.duration;db.prepare('INSERT INTO world_industry_jobs VALUES(?,?,?,?,?,?)').run(id,f.pilot,f.system,k,1,readyAt);if(q.starts)db.prepare('INSERT INTO world_industry_schedule VALUES(?,?)').run(id,q.starts);put.run(f.pilot,'ISK','global',amt(f,'ISK','global')-q.fee);db.prepare('INSERT INTO world_industry_research_jobs(job,kind,target,fee) VALUES(?,?,?,?)').run(id,q.kind,q.target,q.fee);return {id,asset:k,kind:q.kind,target:q.target,readyAt};}
  if(a.action==='deliver-ready-jobs'){
   if(!Array.isArray(a.jobs)||!a.jobs.length||a.jobs.length>13+queueLimit||new Set(a.jobs).size!==a.jobs.length||
    a.jobs.some(id=>typeof id!=='string'))throw Error('Select distinct ready jobs');

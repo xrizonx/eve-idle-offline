@@ -1,5 +1,5 @@
 {
-  "build": "0.3G-dev210",
+  "build": "0.3G-dev211",
   "files": [
     {
       "path": "ARTWORK-v03g23.md",
@@ -13,8 +13,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 105485,
-      "sha256": "80f7caea1f712de93f2970b62e09d0f6f047a3ccf17d4ca29e7fd64144e8999b"
+      "bytes": 105662,
+      "sha256": "07dd7b3231aed0fb35cbe800c2f75e80b7c24c6cf1aaff38ed3cdfb5b3c16d14"
     },
     {
       "path": "Diagnose-Artwork.cmd",
@@ -94,17 +94,17 @@
     {
       "path": "Release-Health.js",
       "bytes": 4522,
-      "sha256": "ad76c2c9f0517c90d47e04977226e5fa0fa24f32412f1ea39833c045f227b24c"
+      "sha256": "7d8fac61672e80290dcd685b835e518d5c8a26c02dff44d24373cb6995f762c8"
     },
     {
       "path": "Release-Integrity.js",
       "bytes": 3098,
-      "sha256": "8e2b103586c39aa7b51086a8bc414bb18e433dbe99814f4ecbbb8a088447bab8"
+      "sha256": "c438194119a592d3c8944af9b1e7f951acb049e74815cd4e3442e78438d74cf6"
     },
     {
       "path": "Release-Preflight.js",
       "bytes": 2554,
-      "sha256": "5a6afbcf3abb692587d34a036587d6b93d6d3581e03b841c6133d5217c387b61"
+      "sha256": "2cb8edeb69ee5efcd1c8359646364f4a9d02bc533948ed917ac5ce3b71b28628"
     },
     {
       "path": "Release-Qualify.js",
@@ -114,12 +114,12 @@
     {
       "path": "Release-Recovery.js",
       "bytes": 2942,
-      "sha256": "71eb17f2b1b9218dc100b77d9e64aeaa0929dd29f5bc759a2aa1a2def599d957"
+      "sha256": "45031f9fc642f907da2e62d7ecdfbb1c8d73b4f10162b7693d9b53d55b5e79d5"
     },
     {
       "path": "Release-Report.js",
       "bytes": 8335,
-      "sha256": "bc6306fc8a0e63e742a686106280e140ca375b0619425010ea8b39249a30e5fe"
+      "sha256": "1760bb4cf94c9077baf10715e811135ba5759fec5a5d16de09f4e5b17c9b54d9"
     },
     {
       "path": "SHARED-ECONOMY.md",
@@ -738,8 +738,8 @@
     },
     {
       "path": "public/app.js",
-      "bytes": 364885,
-      "sha256": "c7cd73d595133d02cd59d916f9934b440a7759f6acee96591bdca511fd709a48"
+      "bytes": 366854,
+      "sha256": "3675b81b1d8ba9c667a850694a76d8600dcfedddf7ff654ece41dd496126b2a2"
     },
     {
       "path": "public/favicon.ico",
@@ -873,8 +873,8 @@
     },
     {
       "path": "public/style.css",
-      "bytes": 101956,
-      "sha256": "ca0e2add8e89b162e1037a5784d175724ce8444361b7446fa3126fadbf72e0d9"
+      "bytes": 105814,
+      "sha256": "ba28b21137d0172b11caa437d77d37106e82647a33b8082f26aeefc5c8b0ac90"
     },
     {
       "path": "public/workspace.js",
@@ -919,7 +919,7 @@
     {
       "path": "server.js",
       "bytes": 26896,
-      "sha256": "4ccaea8bc34f67ae3734e5dae7c1ee43c79ba7348450e627e8c22046372590f4"
+      "sha256": "fbf867186dbfe7bb1188fa790d016ea2be4d120f20b604c8d02da83c8fe967aa"
     },
     {
       "path": "shared-combat.js",

@@ -1,3 +1,6 @@
+## v0.3G-dev211
+Modernize Operations and Skills with grouped defenses, active combat status, compact queues and a bounded skill library. Refresh fitting and market navigation.
+
 ## v0.3G-dev210
 Complete the game rename in the account lobby startup message, reference manager and artwork diagnostics while retaining launcher and save compatibility.
 

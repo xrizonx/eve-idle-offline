@@ -445,3 +445,43 @@ header{background:#111d2a}.card,#status,.kpi{border-color:var(--border)}.card>h3
 #economy-state .skill-library .library-list article>div{flex:1 1 185px;min-width:0}
 #economy-state .skill-library .library-list article>div small{display:block;line-height:1.5}
 .ship-cards,.skill-library .library-list{scrollbar-width:thin;scrollbar-color:#52758c #0c1928}
+
+/* Operations */
+#content .ops-primary,#content .ops-secondary{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;margin-bottom:12px}
+#content .ops-primary>.card,#content .ops-secondary>.card,#content .ops-actions>.card{min-width:0;margin:0}
+.ops-primary>.card{background:linear-gradient(130deg,#162d40,#0c1927);border-color:#41627c}
+.ops-vessel,.ops-activity,.ops-contact{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.ops-vessel span,.ops-contact span{font-size:.88em;color:#b8cfdf}
+.ops-primary .combat-hud{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.ops-primary .hud-gauge{border:0;padding:5px 0;gap:2px;line-height:1.3}
+.ops-primary .hud-gauge svg{width:min(100%,64px)}
+.ops-primary .hud-gauge small{font-size:.78em}
+.ops-state{display:flex;align-items:center;gap:8px;font-weight:700;font-size:1.12em}
+.ops-state:before{content:'';width:8px;height:8px;border-radius:50%;background:#95acc2}
+.ops-activity[data-live=true] .ops-state:before{background:#66e2bd;box-shadow:0 0 9px #66e2bd80}
+.ops-contact{border-left:3px solid #ff987f;background:#341e295c;padding:10px 12px;margin-top:10px}
+#content .ops-actions{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px;gap:10px}
+.ops-actions [data-operation]{display:flex;flex-direction:column;border-top:3px solid #7bcdee}
+.ops-actions [data-operation=combat]{border-top-color:#ef947f}
+.ops-actions [data-operation=mine]{border-top-color:#edbf76}
+.ops-actions [data-operation=salvage]{border-top-color:#79d6bc}
+.ops-actions p{font-size:.91em;color:var(--muted);margin:0 0 14px}
+.ops-actions button{margin-top:auto;width:100%;min-height:40px}
+@media(max-width:1080px){#content .ops-primary,#content .ops-secondary{grid-template-columns:1fr}#content .ops-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:580px){.ops-primary .hud-gauge strong{font-size:clamp(10px,3vw,13px)}.ops-primary .hud-gauge small{font-size:10px}.ops-primary .combat-hud{gap:3px}.ops-actions .card{padding:10px}.ops-actions button{min-height:44px}}
+
+/* Training, fitting and market workspace hierarchy */
+#content[data-workspace]>.card>h3:first-child,.training-workspace>.card>h3:first-child,.fit-layout>.card>h3:first-child,.ops-primary h3,.ops-secondary h3{display:flex;align-items:center;gap:9px;letter-spacing:.01em}
+#content[data-workspace]>.card>h3:first-child:before,.training-workspace>.card>h3:first-child:before,.fit-layout>.card>h3:first-child:before,.ops-primary h3:before,.ops-secondary h3:before{content:'';width:4px;height:1em;flex:none;background:var(--accent);border-radius:3px}
+#content .training-workspace{gap:14px;margin-bottom:14px}
+.training-workspace>.card{margin:0}
+.skill-results{max-height:clamp(300px,52vh,630px);overflow:auto;scrollbar-color:#547a94 #0d1b29;scrollbar-width:thin;padding-inline-end:5px}
+.skill-results .skill-category>h3{position:sticky;top:0;z-index:1;background:#182d40;color:#b8e8f5;padding:7px 10px;border:0;border-radius:5px}
+.skill-category>h3 small{font-weight:400;float:right}
+.training-workspace .skill-legend{gap:9px;font-size:.85em;align-items:center}
+.training-workspace .skill-filters input,.training-workspace .skill-filters select{min-height:40px;border-radius:6px}
+#content[data-workspace=Skills]>.card{scroll-margin-top:12px}
+#content[data-workspace=Market] .actions,#content[data-workspace=Fitting] .actions{gap:8px;align-items:center}
+#content[data-workspace] button:focus-visible,.skill-results:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(min-width:1050px){#content .training-workspace{grid-template-columns:minmax(0,1fr) minmax(0,1.28fr)}.training-workspace .skill-list.client-skill-list{grid-template-columns:1fr}}
+@media(max-width:700px){.skill-results{max-height:58vh}.training-workspace .skill-filters label:first-child{flex-basis:100%}}

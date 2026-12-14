@@ -643,7 +643,7 @@ if(f.docked){const search=el('input'),select=el('select'),desc=el('p'),buy=el('b
     run(async()=>{
      const args={copy:c.id,decryptor:mod.selectedIndex===0?false:mod.selectedIndex===1?true:mod.value};
      const q=await economyAction('invention-quote',args);
-     const terms=q.product+' · '+(100*q.chance).toFixed(1)+'% chance · '+q.outRuns+' runs · ME '+q.me+' / TE '+q.te+' · '+q.duration/1000+' s · '+q.fee.toLocaleString()+' ISK · '+Object.entries(q.reserved).map(([k,n])=>n+' '+k).join(', ');
+     const terms=q.product+' · '+(100*q.chance).toFixed(1)+'% chance · Copy bonus +'+q.chanceBonus+' percentage points, −'+q.timeDiscount+'% time · '+q.outRuns+' runs · ME '+q.me+' / TE '+q.te+' · '+q.duration/1000+' s · '+q.fee.toLocaleString()+' ISK · '+Object.entries(q.reserved).map(([k,n])=>n+' '+k).join(', ');
      if(q.reason)return alert(terms+' · '+q.reason);
      if(confirm(terms+'. Spend one source run even on failure?')){
       await economyAction('install-invention',{...args,quote:q.quote});await refreshEconomy();
@@ -811,7 +811,7 @@ function vendorBoard(v){
   for(const q of rows){
    const row=el('article'),copy=el('div'),select=el('button','View market');
    copy.append(el('strong',q.asset+' · '+(inventory.get(q.asset)||0).toLocaleString()+' owned'),
-    el('small',(q.discount?(q.scarce?'Low supply · ':'')+'Ask −'+q.askDiscount+'% · Bid −'+q.discount+'% · Daily quota +'+q.quotaBonus+'% · ':'')+'Bid '+q.sellPrice.toLocaleString()+' ISK × '+q.availableToSell.toLocaleString()+
+    el('small',(q.discount?(q.scarce?'Low supply · ':'')+'Ask −'+q.askDiscount+'% · '+(q.saturated?'Low demand · ':'')+'Bid −'+q.bidDiscount+'% · Daily quota +'+q.quotaBonus+'% · ':'')+'Bid '+q.sellPrice.toLocaleString()+' ISK × '+q.availableToSell.toLocaleString()+
     ' · Ask '+q.buyPrice.toLocaleString()+' ISK × '+q.availableToBuy.toLocaleString()));
    select.type='button';select.setAttribute('aria-label','View market for '+q.asset);
    select.onclick=()=>run(async()=>{

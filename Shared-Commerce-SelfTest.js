@@ -116,6 +116,11 @@ pass('regional depth combines public station levels and preserves physical custo
  assert(scarce.buyPrice>local.buyPrice);
  assert.throws(()=>act('npc-buy',{asset:'Scordite',quantity:1,quote:local.quote},'q'));
  assert.equal(act('regional-book',{item:'Scordite'},'q').rows.find(r=>r.station==='Perimeter').ask.price,scarce.buyPrice);
+ db.prepare("UPDATE world_npc_vendor_usage SET bought=? WHERE station='Perimeter' AND asset='Scordite'").run(Math.ceil(local.limit*.75));
+ const full=quote('q','Scordite');
+ assert.equal(full.bidDiscount,15);assert.equal(full.buyPrice,scarce.buyPrice);
+ assert(full.sellPrice<scarce.sellPrice);
+ assert.equal(act('regional-book',{item:'Scordite'},'q').rows.find(r=>r.station==='Perimeter').bid.price,full.sellPrice);
  db.exec("UPDATE world_npc_vendor_usage SET day=day-1 WHERE station='Perimeter' AND asset='Scordite'");
  assert.deepEqual(quote('q','Scordite'),local);
  fund('q',item,50,'Perimeter');

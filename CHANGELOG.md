@@ -1,3 +1,6 @@
+## v0.3G-dev244
+Reward researched invention inputs and reduce local NPC bids at high daily intake.
+
 ## v0.3G-dev243
 Add tracking and guidance disruption, hull bonuses and second-wave escort repairs.
 

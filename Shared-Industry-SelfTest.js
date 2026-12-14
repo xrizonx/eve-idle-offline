@@ -136,6 +136,11 @@ pass('invention locks a copy, refunds cancellation and settles one private roll 
  for(const skill of ['Mechanical Engineering','Laser Physics','Gallente Encryption Methods','Industry'])
   db.prepare("INSERT OR REPLACE INTO world_pilot_skills VALUES('p',?,5)").run(skill);
  const terms=quote();assert.equal(terms.outRuns,11);
+ db.exec("UPDATE world_blueprint_copies SET me=0,te=0 WHERE id='test-invention'");
+ const base=quote();
+ assert.equal(terms.chance,Math.min(1,base.chance+.02));
+ assert.equal(terms.duration,Math.ceil(base.duration*.94));
+ db.exec("UPDATE world_blueprint_copies SET me=2,te=3 WHERE id='test-invention'");
  for(const key of Object.keys(terms.reserved))fund(key,10);
  const attempt=()=>act('install-invention',{...spec,quote:quote().quote}).industryResult.id;
  const before=view().wallet,job=attempt();assert.throws(quote);

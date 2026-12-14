@@ -102,7 +102,10 @@ function open(db,fitting){
   const k=source.asset,skills=fitting.levels(f.pilot),active=jobs.all(f.pilot);
   const engine=k===classic.source?classic:extended;
   const t=engine.inventionTerms({skills,settings:{industryRate:1}},{recipe:k,runs:source.runs},a.decryptor??false,paths);
-  const terms={...t,station:f.system,copy:a.copy,asset:k,product:paths[k].product,duration:Math.ceil(t.duration*1000)};
+  const chanceBonus=Math.min(5,source.me),timeDiscount=2*Math.min(5,source.te);
+  const terms={...t,station:f.system,copy:a.copy,asset:k,product:paths[k].product,
+   chance:Math.min(1,t.chance+chanceBonus/100),chanceBonus,timeDiscount,
+   duration:Math.ceil(t.duration*10*(100-timeDiscount))};
   const missing=Object.entries(t.reserved).filter(([key,n])=>amt(f,key)<n).map(([key])=>key);
   const count=db.prepare('SELECT COUNT(*) n FROM world_blueprint_copies WHERE pilot=?').get(f.pilot).n;
   const reason=active.length>=slots(f)+queueLimit||active.filter(j=>j.readyAt>Date.now()).length>=slots(f)?'No free slot':

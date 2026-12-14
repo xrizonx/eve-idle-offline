@@ -1,4 +1,4 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev243
+# EvE-Offline-IDLEL3S — v0.3G-dev244
 
 ## Shared mission progression and industry
 
@@ -17,6 +17,10 @@ New material and time research jobs cost 5% of the catalog price per target leve
 ## Fleet countermeasures
 
 On the second turn of each three-turn cycle in wave two, a surviving escort restores up to 2 HP per participating ship, capped at half the damage to the primary. A full jam or guidance disruption prevents this repair. Tracking disruption cancels the surge on the following turn. Both disruptors reduce one incoming hit by 25% before hull bonuses and cost five capacitor before bonuses. Guidance disruption also blocks the siege siphon.
+
+## Invention and local demand
+
+Each source copy ME level adds one percentage point to invention chance and each TE level cuts invention time by 2%, up to five levels each. At 75% of the daily NPC buying quota, local ore and mineral bids drop another five percentage points from the base price until UTC reset. This is independent of NPC stock for sale.
 
 ## Siege and electronic warfare
 

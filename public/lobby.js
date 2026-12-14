@@ -807,7 +807,7 @@ function shipBrowser(v,state,hangar){
  const count=el('p'),cards=el('div');cards.className='ship-cards';count.setAttribute('role','status');
  hangar.append(el('h3','Shipyard'),tools,count,cards);
  const qualified=new Set(f.shipOffers.map(s=>s.hull)),cache=new Map();
- const index=new Map(f.shipCatalog.map(s=>[s.hull,[s.hull,s.role,s.shipClass,s.faction,s.idleBonus?.skill].join(' ').toLowerCase()]));
+ const index=new Map(f.shipCatalog.map(s=>[s.hull,[s.hull,s.role,s.shipClass,s.faction,s.idleBonus?.skill,s.combatBonus?.family,s.weaponSize].join(' ').toLowerCase()]));
  cards.onscroll=()=>{if(hangar.open&&cards.isConnected)draft.scroll=cards.scrollTop;};
  function draw(){
   if(draft.query!==search.value||draft.sort!==sort.value||draft.ready!==ready.checked)draft.scroll=0;
@@ -832,6 +832,11 @@ function shipBrowser(v,state,hangar){
      const cell=el('div',label);cell.append(el('b',String(s.slots[k])));slots.append(cell);
     }
     card.append(slots);
+    const hp=s.hardpoints,trait=s.combatBonus;
+    const mounts=!s.slots.high||hp&&!(hp.turrets||hp.launchers)?'No weapon mounts':
+     'Up to '+s.weaponSize+' · '+(hp?hp.turrets+' turret / '+hp.launchers+' launcher':'shared high slots');
+    card.append(el('span',mounts));
+    if(trait)card.append(el('span',trait.family+' · +'+Number((100*trait.perLevel).toFixed(2))+'% per '+trait.skill+' level'));
    }
    if(s.idleBonus){
     const {skill,percent}=s.idleBonus,level=f.skills.levels[skill]||0;

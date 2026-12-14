@@ -1,3 +1,6 @@
+## v0.3G-dev212
+Align hull size and fitting checks across ship views and combat, apply pilot training and hull bonuses in shared patrols, and test the skill graph and weapon families.
+
 ## v0.3G-dev211
 Modernize Operations and Skills with grouped defenses, active combat status, compact queues and a bounded skill library. Refresh fitting and market navigation.
 

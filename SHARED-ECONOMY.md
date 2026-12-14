@@ -1,4 +1,6 @@
-# Shared economy — dev210
+# Shared economy — dev212
+
+Operations now groups combat status and controls. Skills puts training and search first. Shared patrols use pilot damage training and hull weapon bonuses. Ship equipment sizes follow local hull classes.
 
 ## dev209–210
 

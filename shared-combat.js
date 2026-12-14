@@ -1,7 +1,7 @@
 'use strict';
 // Initial opt-in, per-pilot NPC patrols. All writes use the caller's flight transaction.
 const {randomUUID}=require('node:crypto');
-const {SHIPS,SYSTEMS,MODULES}=require('./game');
+const {SHIPS,SYSTEMS,MODULES,damageTraining}=require('./game');
 const factions=require('./npc-factions');
 const {ammo}=require('./weapon-runtime');
 const COOLDOWN=120000, MAX=1000000000000000;
@@ -37,6 +37,7 @@ function open(db,weapons,onVictory=()=>{},wrecks){
   if(power.capacitor)power.capacitor=Math.min(power.capacitor,reserve);
   return {power,reserve,ready:g.support_ready,allies:allies.map(x=>({...x,hp:{...hp(x),capacitor:x.buffer},max:{...max(x),capacitor:20}}))};
  }
+ const trained=db.prepare('SELECT skill,level FROM world_pilot_skills WHERE pilot=?');
  const membership=db.prepare('SELECT * FROM world_group_patrols WHERE pilot=? AND encounter=?');
  function strike(f,r,target,dealt,left,shot,group){
   db.prepare('UPDATE world_group_patrols SET contributed=contributed+? WHERE pilot=?').run(dealt,f.pilot);
@@ -94,7 +95,9 @@ function open(db,weapons,onVictory=()=>{},wrecks){
   const shot={...weapons.act(f,{...a,action:'practice-fire'}),practice:false},target=spec(r.faction),charge=ammo[shot.ammo];
   // Initial turn-based balance, not full tactical simulation. Canonical faction resistance and ammo damage profile.
   const res=factions.resist(target),mult=1-charge.profile.reduce((n,x,i)=>n+x*res[i],0);
-  const raw=SHIPS[f.hull].dps*(1+Math.max(0,Number(MODULES[shot.weapon]?.[5])||0))*charge.damage;
+  const skills=Object.fromEntries(trained.all(f.pilot).map(x=>[x.skill,x.level]));
+  const factor=require('./expansion-v03d3').weaponFactor({skills,ship:f.hull},shot.weapon);
+  const raw=SHIPS[f.hull].dps*(1+damageTraining(skills)+Math.max(0,Number(MODULES[shot.weapon]?.[5])||0)*factor)*charge.damage;
   const dealt=Math.max(1,Math.min(r.hp,Math.round(raw*mult))),left=r.hp-dealt;
   const group=membership.get(f.pilot,r.id);
   if(group){

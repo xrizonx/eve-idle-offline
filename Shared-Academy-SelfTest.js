@@ -23,6 +23,41 @@ pass('local symbols cover every catalog entry with safe, distinct routes',()=>{
  assert(!serve('/idle-art/ships/../../server.js',res));
  assert(A.localReason({group:'ships',key:'Boobook'}));
 });
+pass('skill descriptions and all training and fitting prerequisites resolve without cycles',()=>{
+ const {SKILL_DATA,SKILLS,SHIPS,MODULES}=require('./game'),seen=new Set(),path=new Set();
+ function check(req){
+  for(const [name,level] of Object.entries(req||{})){
+   assert.ok(SKILL_DATA[name]&&Number.isInteger(level)&&level>=1&&level<=5,name+' '+level);
+   assert.ok(!path.has(name),'cycle at '+name);
+   if(seen.has(name))continue;
+   path.add(name);check(SKILL_DATA[name].requires);path.delete(name);seen.add(name);
+  }
+ }
+ for(const [name,s] of Object.entries(SKILL_DATA)){
+  assert.equal(SKILLS[name],s.description,name);assert.ok(s.rank>0&&s.description,name);check(s.requires);
+ }
+ for(const h of Object.values(SHIPS))check(h.requires);
+ for(const m of Object.values(MODULES))check(m[3]);
+});
+pass('combat hulls can fit weapons and train their advertised damage family',()=>{
+ const g=require('./game'),{specs}=require('./weapon-runtime'),{weaponFactor}=require('./expansion-v03d3');
+ const levels=Object.fromEntries(Object.keys(g.SKILLS).map(k=>[k,5]));
+ for(const [name,h] of Object.entries(g.SHIPS)){
+  const b=h.combatBonus;
+  if(b)assert.ok(levels[b.skill]&&b.perLevel>0,name);
+  const fits=Object.keys(specs).filter(k=>{
+   try{g.validateSharedFit(name,[k],levels);return true}
+   catch(err){assert.match(err.message,/^(Medium weapon requires|Large weapon requires|Weapon hardpoint capacity exceeded|Fitting capacity exceeded)/);return false}
+  });
+  if(h.role==='combat')assert.ok(fits.length,name);
+  if(!b||b.family==='drone')continue;
+  const k=fits.find(k=>specs[k].family===b.family&&specs[k].size===(b.size||h.weaponSize));
+  assert.ok(k,name);
+  const factor=n=>weaponFactor({ship:name,skills:{[b.skill]:n}},k);
+  assert.ok(Math.abs(factor(5)/factor(0)-(1+5*b.perLevel))<1e-8,name);
+ }
+ assert.equal(g.damageTraining({Gunnery:3}),.24);
+});
 pass('published ship catalog supports training, travel and physical hull packages',()=>{
  const {SHIPS,ITEMS,RECIPES,travelFactor,SKILL_DATA}=require('./game'),data=require('./ship-roadmap.json');
  const names=Object.values(data.groups).flat(),offers=new Set(v().flight.shipCatalog.map(x=>x.hull));

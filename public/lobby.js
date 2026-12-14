@@ -40,6 +40,7 @@ function patrolVitals({health,maxHealth,patrol}){
  for(const key of ['shield','armor','hull'])gauge(key,key[0].toUpperCase()+key.slice(1),health[key],maxHealth[key]);
  if(patrol?.status==='active'){
   gauge('target',patrol.name,patrol.hp,patrol.maxHp);
+  if(patrol.escort!=null)gauge('target',patrol.escort?'Escort · destroy to reduce return fire 30%':'Escort down · return fire −30%',patrol.escort,10);
   if(patrol.damageProfile){
    const names=['EM','Thermal','Kinetic','Explosive'];
    const mix=patrol.damageProfile.flatMap((n,i)=>n?[names[i]+' '+Math.round(100*n)+'%']:[]);
@@ -218,15 +219,33 @@ if(inCombat){
  combat.append(patrolRack);
  const wing=f.drones.wing.filter(d=>d.combat);
  if(wing.length){
+  combat.append(el('p','Each drone attack takes a turn. Destroy the escort to reduce return fire, or defeat the primary to finish the patrol.'));
   const count=wing.reduce((n,d)=>n+d.amount-d.standby,0);
   const status=el('p'),manageWing=el('button','Manage combat drones');
   watch(status,now=>{
-   const wait=f.drones.combatReadyAt-now;
+   const active=(f.drones.units||[]).filter(d=>d.deployed);
+   const wait=Math.max(f.drones.combatReadyAt||0,active.length?Math.min(...active.map(d=>d.readyAt)):0)-now;
    status.textContent=count+' combat drones deployed · '+(!count?'Recalled':wait>0?'Ready in '+remainingTime(wait):'Assist on next shot');
    return !!count&&wait>0;
   });
   manageWing.type='button';manageWing.onclick=()=>{drones.open=true;drones.scrollIntoView({block:'center'});};
   combat.append(status,manageWing);
+  for(const [i,d] of (f.drones.units||[]).entries()){
+   if(!d.deployed)continue;
+   const tile=el('div');tile.className='patrol-slot';
+   tile.append(el('strong',d.asset+' #'+(i+1)+' · '+d.hp+'/'+d.maxHp+' HP'));
+   for(const target of ['primary','escort']){
+    if(target==='escort'&&!patrol.escort)continue;
+    const b=el('button');b.type='button';tile.append(b);
+    watch(b,now=>{
+     b.disabled=d.readyAt>now;
+     b.textContent='Attack '+target+(b.disabled?' · '+remainingTime(d.readyAt-now):'');
+     return b.disabled;
+    });
+    b.onclick=()=>run(async()=>{await economyAction('drone-strike',{ship:f.activeShip,encounter:patrol.id,unit:d.id,target});await refreshEconomy();});
+   }
+   patrolRack.append(tile);
+  }
  }
  const manage=el('button','Manage ammunition');manage.type='button';
  manage.onclick=()=>{weapons.open=true;weapons.scrollIntoView({block:'center'});};
@@ -261,9 +280,9 @@ if(patrol?.support){
 }if(patrol&&!inCombat)combat.append(el('p',patrol.name+' · '+patrol.hp+'/'+patrol.maxHp+' HP · '+patrol.status+' · Bounty '+patrol.bounty+' ISK'+(patrol.ready_at>v.now?' · Next patrol '+new Date(patrol.ready_at).toLocaleTimeString():'')));function combatButton(label,action,args,disabled){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=()=>run(async()=>{await economyAction(action,{ship:f.activeShip,...args});await refreshEconomy();});combat.append(b);return b;}if(inCombat){combatButton('Retreat','retreat-patrol',{encounter:patrol.id},false);}else{const start=combatButton('Engage NPC patrol','start-patrol',{},true);
  const risk=combatButton('Engage loss-enabled patrol (hull at risk)','start-risk-patrol',{},true);
  const hint=el('p');combat.append(hint);
- const ready=Math.max(patrol?.ready_at||0,Math.min(...f.weapons.filter(w=>w.quantity).map(w=>Math.max(w.readyAt,w.reloadAt,w.energyAt===null?Infinity:w.energyAt||0))));
+ const ready=Math.max(patrol?.ready_at||0,Math.min(...(f.drones.units||[]).filter(d=>d.deployed).map(d=>d.readyAt),...f.weapons.filter(w=>w.quantity).map(w=>Math.max(w.readyAt,w.reloadAt,w.energyAt===null?Infinity:w.energyAt||0))));
  watch(start,now=>{
-  const reason=f.docked?'Undock to patrol.':f.travel||v.readyAt?'Finish your current operation.':!combatState.available?'No local patrols.':!Number.isFinite(ready)?'Fit and load a compatible module.':'';
+  const reason=f.docked?'Undock to patrol.':f.travel||v.readyAt?'Finish your current operation.':!combatState.available?'No local patrols.':!Number.isFinite(ready)?'Load a compatible module or deploy a combat drone.':'';
   start.disabled=risk.disabled=!!reason||now<ready;
   hint.textContent=reason||(now<ready?'Patrol ready in '+remainingTime(ready-now):'');
   return !reason&&now<ready;

@@ -145,7 +145,9 @@ function open(db,fitting){
   deployed INTEGER NOT NULL CHECK(deployed IN (0,1)),
   FOREIGN KEY(ship,asset) REFERENCES world_ship_mining_drones(ship,asset) ON DELETE CASCADE);
   CREATE INDEX IF NOT EXISTS world_combat_bay ON world_combat_drones(ship,asset);`);
- const roster=db.prepare('SELECT id,asset,hp,deployed FROM world_combat_drones WHERE ship=? ORDER BY rowid');
+ if(!db.prepare('PRAGMA table_info(world_combat_drones)').all().some(c=>c.name==='ready_at'))
+  db.exec('ALTER TABLE world_combat_drones ADD COLUMN ready_at INTEGER NOT NULL DEFAULT 0');
+ const roster=db.prepare('SELECT id,asset,hp,deployed,ready_at AS readyAt FROM world_combat_drones WHERE ship=? ORDER BY rowid');
  const addUnit=db.prepare('INSERT INTO world_combat_drones(id,ship,asset,hp,deployed) VALUES(?,?,?,?,?)');
  function assign(ship,asset,deployed=true){
   addUnit.run(require('node:crypto').randomUUID(),ship,asset,DRONES[asset].hp,Number(deployed));
@@ -162,8 +164,8 @@ function open(db,fitting){
  function repair(ship){
   for(const d of units(ship))db.prepare('UPDATE world_combat_drones SET hp=? WHERE id=?').run(d.maxHp,d.id);
  }
- function expose(f,skills,impact,risk){
-  const unit=units(f.ship).find(d=>d.deployed);
+ function expose(f,skills,impact,risk,attacker){
+  const unit=units(f.ship).find(d=>d.deployed&&(!attacker||d.id===attacker));
   if(!unit)return null;
   const damage=Math.max(1,Math.round(impact*(1-.08*(skills['Drone Durability']||0))));
   const hp=Math.max(risk?0:1,unit.hp-damage);
@@ -178,9 +180,9 @@ function open(db,fitting){
   }
   return {id:unit.id,asset:unit.asset,damage:unit.hp-hp,hp,destroyed:!hp};
  }
- function volley(f,skills,modules,resist){
+ function volley(f,skills,modules,resist,unitId=null){
   const now=Date.now();
-  if(cycle.get(f.ship)?.ready_at>now)return 0;
+  if(!unitId&&cycle.get(f.ship)?.ready_at>now)return 0;
   const profile=require('./combat-profile'),effects=require('./skill-effects');
   const bonus=modules.reduce((n,k)=>{
    const m=require('./game').MODULES[k];
@@ -189,13 +191,15 @@ function open(db,fitting){
   const factor=(1+.1*(skills.Drones||0)+.1*(skills['Drone Interfacing']||0)+bonus)*
    require('./expansion-v03d3').droneFactor({ship:f.hull,skills});
   let damage=0;
-  for(const {asset,amount,standby} of list.all(f.ship)){
+  const wing=units(f.ship).filter(d=>d.deployed&&d.readyAt<=now&&(!unitId||unitId===d.id));
+  if(unitId&&!wing.length)throw Error('Drone missing, recalled or still cycling');
+  for(const {id,asset} of wing){
    const d=DRONES[asset];
-   if(!d.dps||amount===standby)continue;
    const index=profile.TYPES.indexOf(profile.DRONE_TYPES[asset]);
-   damage+=(amount-standby)*d.dps*factor*effects.droneFactor(skills,asset,d)*(1-resist[index]);
+   damage+=d.dps*factor*effects.droneFactor(skills,asset,d)*(1-resist[index]);
+   db.prepare('UPDATE world_combat_drones SET ready_at=? WHERE id=?').run(now+5000,id);
   }
-  if(damage)setCycle.run(f.ship,now+5000);
+  if(damage&&!unitId)setCycle.run(f.ship,now+5000);
   return Math.round(damage);
  }
  function standby(ship,asset,n){
@@ -235,6 +239,6 @@ function open(db,fitting){
   }
   if(resting)standby(f.ship,k,resting-1);if(owned===1)db.prepare('DELETE FROM world_ship_mining_drones WHERE ship=? AND asset=?').run(f.ship,k);else db.prepare('UPDATE world_ship_mining_drones SET amount=amount-1 WHERE ship=? AND asset=?').run(f.ship,k);put.run(f.pilot,k,f.system,stock+1);return;}
  throw Error('Unknown drone action');}
- return {expose,repairCost,repair,volley,belt,extract,drones,act,flight,launch,finish,secure,unload};
+ return {units,expose,repairCost,repair,volley,belt,extract,drones,act,flight,launch,finish,secure,unload};
 }
 module.exports={open};

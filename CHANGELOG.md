@@ -1,3 +1,6 @@
+## v0.3G-dev229
+Give each deployed combat drone its own five-second cycle and independent choice of primary or escort, including drone-only patrols and shared escort health.
+
 ## v0.3G-dev228
 Track individual combat drone health, apply durability and return fire, recover damaged units at stations and enforce drone losses in risk patrols.
 

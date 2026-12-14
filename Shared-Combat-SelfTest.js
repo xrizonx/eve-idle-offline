@@ -125,6 +125,36 @@ try{start();db.exec(`CREATE TABLE accounts(id TEXT PRIMARY KEY,suspended INTEGER
   act('retreat-patrol',{ship,encounter:patrol().id});
   act('dock');
  });
+ check('two drones target independently with no ammunition, no duplicate turn and a persistent escort',()=>{
+  const ship=v().flight.activeShip;
+  act('repair-ship',{ship,price:combat().repairCost});
+  const drone={ship,asset:'Light Combat Drone I'};
+  act('deploy-drone',drone);
+  act('buy-drone',{...drone,quantity:1,price:6000});act('load-drone',drone);
+  const [first,second]=v().flight.drones.units;
+  db.exec('UPDATE world_npc_patrols SET ready_at=0; UPDATE world_weapon_magazines SET ready_at=0');
+  const w=v().flight.weapons[0];
+  act('unload-ammo',{ship,slot:w.slot,position:w.position,weapon:w.asset,asset:w.ammo});
+  act('undock');act('start-patrol',{ship});
+  const encounter=patrol().id,req={ship,encounter,unit:first.id,target:'escort',requestId:'drone-target-229-001'};
+  const hp=patrol().hp;
+  assert.throws(()=>act('drone-strike',{...req,unit:'foreign'}));
+  const hit=act('drone-strike',req).combatResult;
+  assert.ok(hit.dealt>0);assert.equal(patrol().hp,hp);assert.equal(patrol().escort,10-hit.dealt);
+  assert(act('drone-strike',req).replayed);
+  assert.throws(()=>act('drone-strike',{...req,target:'primary'}));
+  assert.throws(()=>act('drone-strike',{...req,requestId:'drone-target-229-002'}),/cycling/);
+  act('drone-strike',{ship,encounter,unit:second.id,target:'primary'});
+  assert.ok(patrol().hp<hp);
+  const before=patrol().hp;
+  db.close();start();e=open(db);assert.equal(patrol().escort,10-hit.dealt);
+  db.exec('UPDATE world_combat_drones SET ready_at=0');
+  act('drone-strike',{ship,encounter,unit:first.id,target:'escort'});
+  assert.equal(patrol().escort,0);assert.equal(patrol().hp,before);
+  assert.throws(()=>act('drone-strike',{ship,encounter,unit:second.id,target:'escort'}),/destroyed/);
+  db.exec("UPDATE world_npc_patrols SET hp=1 WHERE pilot='p'");
+  assert(act('drone-strike',{ship,encounter,unit:second.id,target:'primary'}).combatResult.victory);
+ });
  check('other pilot has independent patrol and integrity',()=>{assert.equal(act('view',{},'q','b').flight.combat.patrol,null);assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');});
  console.log('TOTAL '+n);
 }finally{db?.close();fs.rmSync(dir,{recursive:true,force:true});}

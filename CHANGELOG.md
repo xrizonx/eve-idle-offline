@@ -1,3 +1,6 @@
+## v0.3G-dev204
+Keep pilot panels intact during refresh, retain position after actions and improve spacing, mobile shortcuts and keyboard focus.
+
 ## v0.3G-dev203
 Export filtered regional trade history as chronological CSV with volume, value and weighted prices.
 

@@ -1,7 +1,13 @@
 'use strict';
 const $=id=>document.getElementById(id),status=$('message');let working=false;
 async function api(path,body){const r=await fetch('/account/'+path,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');return data;}
-async function run(fn){if(working)return;working=true;status.textContent='';try{await fn();}catch(e){status.textContent=e.message;}finally{working=false;}}
+async function run(fn){if(working)return;working=true;status.textContent='';
+ const pilot=$('economy-pilot'),panel=$('economy-panel');
+ pilot.disabled=true;panel.setAttribute('aria-busy','true');
+ try{await fn();}catch(e){
+  status.textContent=e.message;
+  if(panel.open&&panel.contains(document.activeElement))status.scrollIntoView({block:'nearest'});
+ }finally{working=false;pilot.disabled=false;panel.removeAttribute('aria-busy');}}
 function el(tag,text){const e=document.createElement(tag);if(text)e.textContent=text;return e;}
 async function refresh(){const s=await api('session');$('auth').hidden=!!s.username;$('account').hidden=!s.username;$('world-list').replaceChildren();$('world-slot').replaceChildren();$('world-corp').replaceChildren();$('world-details').replaceChildren();$('world-target').replaceChildren();$('world-invitations').replaceChildren();$('recruit-results').replaceChildren();worldData=null;if(!s.username){$('world-panel').open=false;$('notice-panel').open=false;$('notice-list').replaceChildren();noticeData=null;noticePage=0;$('notice-filter').value='';$('economy-panel').open=false;$('economy-state').replaceChildren();$('economy-book').replaceChildren();$('economy-pilot').replaceChildren();return;}$('welcome').textContent='Welcome, '+s.username;$('slots').replaceChildren();for(let slot=1;slot<=3;slot++){const p=s.pilots.find(p=>p.slot===slot),card=el('article');card.className='lobby-card';card.append(el('span','PILOT SLOT '+slot),el('h3',p?.name||'Empty slot'));if(p){const b=el('button',s.selected===slot?'Resume pilot':'Play pilot');if(p.mode==='shared'){b.textContent='Open shared economy';b.onclick=()=>run(async()=>{$('economy-panel').open=true;await refreshEconomy(slot);$('economy-panel').scrollIntoView({block:'start'});});}else b.onclick=()=>run(async()=>{await api('select',{slot});location.assign('/');});card.append(b);const archive=el('button','Archive pilot…');archive.type='button';archive.className='lobby-archive';archive.onclick=()=>{const name=prompt('Archive this pilot? Type its exact name: '+p.name);if(name===null)return;run(async()=>{await api('archive',{slot,name});await refresh();});};card.append(archive);}else{const f=el('form'),label=el('label','Pilot name'),input=el('input'),b=el('button','Create pilot');input.required=true;input.maxLength=40;input.autocomplete='off';label.append(input);const mode=el('select');for(const [value,text] of [['isolated','Isolated full gameplay'],['shared','Shared economy (experimental)']]){const opt=el('option',text);opt.value=value;mode.append(opt);}const ml=el('label','Pilot mode (permanent)');ml.append(mode);f.append(label,ml,b);f.onsubmit=e=>{e.preventDefault();run(async()=>{await api('create',{slot,name:input.value.trim(),mode:mode.value});await refresh();});};card.append(f);}$('slots').append(card);}const list=$('archives');list.replaceChildren();if(!s.archives?.length)list.append(el('p','No archived pilots.'));for(const p of s.archives||[]){const row=el('div');row.className='lobby-archive-row';row.append(el('strong',p.name));const sel=el('select');for(let slot=1;slot<=3;slot++){if(s.pilots.some(x=>x.slot===slot))continue;const opt=el('option','Slot '+slot);opt.value=String(slot);sel.append(opt);}const b=el('button','Restore');b.disabled=!sel.options.length;b.onclick=()=>run(async()=>{await api('restore',{id:p.id,slot:Number(sel.value)});await refresh();});row.append(sel,b);list.append(row);}if($('world-panel').open)await refreshWorld();if($('notice-panel').open)await refreshNotices();if($('economy-panel').open)await refreshEconomy();}
 for(const type of ['login','register','admin','password'])$(type).onsubmit=e=>{e.preventDefault();const f=e.currentTarget,data=Object.fromEntries(new FormData(f));run(async()=>{try{if(type==='admin'&&data.action!=='status'&&!confirm('Apply '+data.action+' to '+data.username+'?'))return;const r=await api(type,data);if(type==='admin')$('admin-result').textContent=JSON.stringify(r,null,2);else await refresh();}finally{f.reset();}});};
@@ -22,7 +28,30 @@ $('notice-panel').ontoggle=()=>{if($('notice-panel').open)run(()=>refreshNotices
 function economyId(){const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);return Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');}
 async function economyAction(action,extra={}){return api('economy',{pilot:$('economy-pilot').value,item:$('economy-item').value.trim(),action,requestId:economyId(),...extra});}
 let economyDronesOpen=false,economyCatalogLoaded=false,economyFittingOpen=false,economyTrainingOpen=false,economyIndustryOpen=false,economyCommerceOpen=false,economyTreasuryOpen=false,economyWeaponsOpen=false,economyCombatOpen=false;
-async function refreshEconomy(slot){if(!economyCatalogLoaded){const c=await api('notice-catalog');for(const item of c.items){const o=el('option');o.value=item;$('economy-items').append(o);}economyCatalogLoaded=true;}const sel=$('economy-pilot'),previous=sel.value,r=await api('economy');sel.replaceChildren();for(const p of r.pilots){const o=el('option',p.name+' · '+p.station);o.value=p.id;sel.append(o);}if(slot){sel.value=r.pilots.find(p=>p.slot===slot)?.id||sel.value;}else if(r.pilots.some(p=>p.id===previous))sel.value=previous;const state=$('economy-state'),book=$('economy-book');state.replaceChildren();book.replaceChildren();$('economy-order').querySelector('button').disabled=!sel.value;if(!sel.value){state.append(el('p','Create a shared-economy pilot in an empty slot.'));return;}const v=await economyAction('view');state.append(pilotBridge(v,state),el('p','Station stock: '+(v.inventory.map(i=>i.asset+' × '+i.amount.toLocaleString()).join(', ')||'Empty')));const f=v.flight;state.append(el('p','Ship stock: '+(f.cargo.map(i=>i.asset+' × '+i.amount+' ('+i.hold+')').join(', ')||'Empty')));
+async function refreshEconomy(slot){if(!economyCatalogLoaded){const c=await api('notice-catalog');for(const item of c.items){const o=el('option');o.value=item;$('economy-items').append(o);}economyCatalogLoaded=true;}const sel=$('economy-pilot'),previous=sel.value,state=$('economy-state'),book=$('economy-book');
+ const showing=state.dataset.pilot;
+ let r,v;
+ try{
+  r=await api('economy');
+  const selected=(slot?r.pilots.find(p=>p.slot===slot):r.pilots.find(p=>p.id===previous))||r.pilots[0];
+  if(selected)v=await economyAction('view',{pilot:selected.id});
+ }catch(error){
+  if(showing)sel.value=showing;
+  throw error;
+ }
+ const focus=document.activeElement,anchor=state.contains(focus)?focus.closest('#economy-state > details'):null;
+ const offset=anchor?.getBoundingClientRect().top;
+ sel.replaceChildren();for(const p of r.pilots){const o=el('option',p.name+' · '+p.station);o.value=p.id;sel.append(o);}if(slot){sel.value=r.pilots.find(p=>p.slot===slot)?.id||sel.value;}else if(r.pilots.some(p=>p.id===previous))sel.value=previous;state.dataset.pilot=sel.value;state.replaceChildren();book.replaceChildren();$('economy-order').querySelector('button').disabled=!sel.value;if(!sel.value){state.append(el('p','Create a shared-economy pilot in an empty slot.'));return;}if(anchor&&showing===sel.value){
+  const index=[...anchor.classList].find(k=>k.startsWith('pilot-')||k==='skill-library');
+  requestAnimationFrame(()=>{
+   const next=index&&state.querySelector('.'+index);
+   if(!next||!state.isConnected||state.dataset.pilot!==showing)return;
+   next.open=true;
+   if(document.activeElement===document.body)next.querySelector('summary')?.focus({preventScroll:true});
+   window.scrollBy(0,next.getBoundingClientRect().top-offset);
+  });
+ }
+ state.append(pilotBridge(v,state),el('p','Station stock: '+(v.inventory.map(i=>i.asset+' × '+i.amount.toLocaleString()).join(', ')||'Empty')));const f=v.flight;state.append(el('p','Ship stock: '+(f.cargo.map(i=>i.asset+' × '+i.amount+' ('+i.hold+')').join(', ')||'Empty')));
 const inCombat=f.combat?.patrol?.status==='active';const controls=el('div');controls.className='lobby-archive-row';function button(label,action,extra={},disabled=false){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=()=>run(async()=>{await economyAction(action,extra);await refreshEconomy();});controls.append(b);}
 if(f.travel){state.append(el('p','Travelling to '+f.travel.destination+' · Arrival: '+new Date(f.travel.readyAt).toLocaleTimeString()));if(v.now>=f.travel.readyAt)button('Complete arrival','arrive');else{const b=el('button','Refresh travel status');b.type='button';b.onclick=()=>run(()=>refreshEconomy());controls.append(b);}}else{button(f.docked?'Undock':'Dock',f.docked?'undock':'dock',{},!!v.readyAt||inCombat||!!f.exploration.pending);if(!f.docked){
  for(const path of f.passages||[]){
@@ -767,6 +796,8 @@ function pilotBridge(v,state){
   button.onclick=()=>{
    const target=state.querySelector(selector);if(!target)return;
    if(target.tagName==='DETAILS')target.open=true;
+   for(const sibling of nav.children)sibling.removeAttribute('aria-current');
+   button.setAttribute('aria-current','location');
    const focus=target.querySelector('summary,h3')||target;
    if(focus.tagName!=='SUMMARY')focus.tabIndex=-1;
    focus.focus({preventScroll:true});target.scrollIntoView({block:'start'});

@@ -1,5 +1,5 @@
 'use strict';
-const {bonus:skillBonus}=require('./skill-effects');
+const {manufacturing}=require('./skill-effects');
 // Catalog-backed manufacturing. Hull recipes produce packaged inventory, never a second owned ship.
 const crypto=require('node:crypto'),{RECIPES,ITEMS,MARKET_DIRECTORY}=require('./game');
 const recipes=Object.create(null),packages=new Map(Object.entries(ITEMS).filter(([k,v])=>v.packagedHull).map(([k,v])=>[v.packagedHull,k]));
@@ -110,7 +110,9 @@ function open(db,fitting){
  if(copy!==null&&(!source||source.job||source.runs<runs))throw Error('Copy unavailable or insufficient runs');
  const l=fitting.levels(f.pilot),hull=ITEMS[k].packagedHull;
  const construction=require('./skill-effects').construction(l,hull,require('./game').SHIPS[hull]);
- const r=source||levels(f,k),reserved=Object.fromEntries(Object.entries(recipes[k]).map(([a,n])=>[a,Math.max(1,Math.ceil(n*(1-.03*(l['Material Efficiency']||0))*(1-.02*r.me)))*runs])),duration=Math.ceil(60000*runs*Math.max(.2,1-.05*(l.Industry||0)-.03*(l['Production Management']||0)-.02*(l.Research||0))*(1-(construction?.percent||0)/100)*(1-skillBonus(l,'production'))*(1-.03*(l['Advanced Industry']||0))*(1-.04*r.te));const terms={station:f.system,asset:k,runs,reserved,duration,...(construction?{construction}:{}),me:r.me,te:r.te},missing=Object.fromEntries(Object.entries(reserved).filter(([a,n])=>amt(f,a)<n).map(([a,n])=>[a,n-amt(f,a)])),has=!!bp.get(f.pilot,f.system,k),active=jobs.all(f.pilot);if(source)terms.copy=source.id;terms.starts=schedule(f,k,active,duration,copy);const path=(exclusive.has(k)||source?.invented)&&advanced.get(k);
+ const r=source||levels(f,k);
+ const {reserved,duration}=manufacturing(l,recipes[k],runs,2*r.me,2*r.te,construction);
+ const terms={station:f.system,asset:k,runs,reserved,duration,...(construction?{construction}:{}),me:r.me,te:r.te},missing=Object.fromEntries(Object.entries(reserved).filter(([a,n])=>amt(f,a)<n).map(([a,n])=>[a,n-amt(f,a)])),has=!!bp.get(f.pilot,f.system,k),active=jobs.all(f.pilot);if(source)terms.copy=source.id;terms.starts=schedule(f,k,active,duration,copy);const path=(exclusive.has(k)||source?.invented)&&advanced.get(k);
  const trained=!path||(l.Industry>=5&&path.science.every(x=>l[x]>=1));
  return {...terms,missing,trained,owned:has,available:trained&&(has||!!source)&&terms.starts!==null&&Object.keys(missing).length===0,quote:digest(terms)};}
  function researchQuote(f,k,kind){if(!f.docked||f.arrival_at||!supported.has(k)||!['me','te'].includes(kind))throw Error('Dock and choose a research type and recipe');const r=levels(f,k),target=r[kind]+1,l=fitting.levels(f.pilot),duration=Math.ceil(60000*target*(1-.05*(l.Research||0)));const terms={station:f.system,asset:k,kind,target,duration};return {...terms,available:!!bp.get(f.pilot,f.system,k)&&target<=RESEARCH_MAX&&free(f,k,jobs.all(f.pilot)),quote:digest(terms)};}

@@ -36,6 +36,16 @@ function refinedUnits(base,quantity,level,percent){
  return Math.floor(base*quantity*(10+level)*(100+percent)/1000);
 }
 const {raceIDs}=require('./ship-roadmap.json');
+// ME and TE use the ten-step offline scale. Shared research advances two steps per level.
+function manufacturing(levels,recipe,runs,me,te,construction){
+ const material=100-3*(levels['Material Efficiency']||0);
+ const reserved=Object.fromEntries(Object.entries(recipe).map(([asset,n])=>
+  [asset,Math.max(1,Math.ceil(n*material*(100-me)/10000))*runs]));
+ const work=Math.max(20,100-5*(levels.Industry||0)-3*(levels['Production Management']||0)-2*(levels.Research||0));
+ const duration=Math.ceil(600*runs*work*(1-(construction?.percent||0)/100)*
+  (1-bonus(levels,'production'))*(1-.03*(levels['Advanced Industry']||0))*(1-.02*te));
+ return {reserved,duration};
+}
 function construction(levels,name,h){
  if(!h)return null;
  const group=h.shipClass||name;
@@ -119,4 +129,4 @@ function preview(levels,skill,key){
  const percent=n=>(100*bonus(levels,skill.effect,n)).toFixed(3)+'%';
  return 'Total '+labels[skill.effect]+' '+percent(0)+((levels[key]||0)<5?' → '+percent(1):' · Max level');
 }
-module.exports={construction,processingBonus,refinedUnits,miningDroneFactor,droneFactor,install,bonus,labels,preview};
+module.exports={manufacturing,construction,processingBonus,refinedUnits,miningDroneFactor,droneFactor,install,bonus,labels,preview};

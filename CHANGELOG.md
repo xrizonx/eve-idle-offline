@@ -1,3 +1,6 @@
+## v0.3G-dev231
+Calculate new manufacturing reservations and durations consistently for equivalent research, training and batch sizes in both modes.
+
 ## v0.3G-dev230
 Add separately consented two-wave fleet assaults with shared escorts, fresh target IDs, persistent pilot state and one final reward for active contributors.
 

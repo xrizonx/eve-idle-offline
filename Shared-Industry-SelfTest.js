@@ -22,6 +22,23 @@ pass('research restart and foreign job protection',()=>{reopen();assert.equal(vi
 pass('ME delivery replay, lower inputs, no inventory output',()=>{ready(job);const r={job,requestId:'research-deliver-replay-1'};act('deliver-job',r);assert(act('deliver-job',r).replayed);assert.equal(offer(asset).me,1);assert.equal(stock(asset),0);const q=act('industry-quote',{asset,quantity:2});assert(q.reserved.Tritanium<base.reserved.Tritanium);assert.notEqual(q.quote,base.quote);});
 pass('TE cancel and stale quote',()=>{const q=act('research-quote',{asset,kind:'te'});job=installResearch(asset,'te');act('cancel-job',{job});assert.equal(offer(asset).te,0);job=installResearch(asset,'te');ready(job);act('deliver-job',{job});assert.equal(offer(asset).te,1);assert.throws(()=>act('install-research',{asset,kind:'te',quote:q.quote}));assert(act('industry-quote',{asset,quantity:2}).duration<base.duration);});
 pass('research max five and cannot reuse completed job',()=>{for(let i=2;i<=5;i++){job=installResearch(asset,'me');ready(job);act('deliver-job',{job});}assert.equal(offer(asset).me,5);assert(!act('research-quote',{asset,kind:'me'}).available);assert.throws(()=>act('deliver-job',{job}));});
+pass('researched originals quote equivalent batches across offline and shared modes',()=>{
+ const g=require('./game'),s=g.fresh(),bp=s.blueprints[asset];
+ db.exec('SAVEPOINT batch_parity');
+ try{
+  for(const [k,n] of Object.entries({'Material Efficiency':4,'Advanced Industry':2,Industry:3,Research:4})){
+   db.prepare('INSERT OR REPLACE INTO world_pilot_skills VALUES(?,?,?)').run('p',k,n);
+  }
+  Object.assign(s.skills,view().flight.skills.levels);
+  for(const n of [1,3,5]){
+   db.prepare('UPDATE world_industry_research SET me=?,te=? WHERE pilot=? AND asset=?').run(n,n,'p',asset);
+   bp.me=bp.te=2*n;
+   const local=g.quoteJob(s,{key:asset,qty:7},false),shared=act('industry-quote',{asset,quantity:7});
+   assert.deepEqual(local.reserved,shared.reserved);
+   assert.equal(Math.round(local.duration*1000),shared.duration);
+  }
+ }finally{db.exec('ROLLBACK TO batch_parity; RELEASE batch_parity');}
+});
 pass('module manufacturing applies researched inputs and delivery',()=>{const q=act('industry-quote',{asset,quantity:2});for(const [a,k] of Object.entries(q.reserved))fund(a,k);job=install(asset,2);for(const a of Object.keys(q.reserved))assert.equal(stock(a),0);ready(job);act('deliver-job',{job});assert.equal(stock(asset),2);});
 pass('manufacturing hull yields package, not owned ship',()=>{buy(pack);const q=act('industry-quote',{asset:pack,quantity:1});for(const [a,k] of Object.entries(q.reserved))fund(a,k);job=install(pack,1);ready(job);act('deliver-job',{job});assert.equal(stock(pack),1);assert.equal(view().flight.ships.length,1);});
 pass('packaged hull trades through normal escrow',()=>{act('place',{side:'sell',item:pack,quantity:1,price:30000});assert.equal(stock(pack),0);const r=act('place',{side:'buy',item:pack,quantity:1,price:31000},'q');assert.equal(r.status,'filled');assert.equal(stock(pack,'q'),1);assert.equal(view('q').flight.ships.length,1);assert.equal(view('q').wallet,70000);});

@@ -485,3 +485,5 @@ header{background:#111d2a}.card,#status,.kpi{border-color:var(--border)}.card>h3
 #content[data-workspace] button:focus-visible,.skill-results:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(min-width:1050px){#content .training-workspace{grid-template-columns:minmax(0,1fr) minmax(0,1.28fr)}.training-workspace .skill-list.client-skill-list{grid-template-columns:1fr}}
 @media(max-width:700px){.skill-results{max-height:58vh}.training-workspace .skill-filters label:first-child{flex-basis:100%}}
+
+.ship-cards .hull-mastery button{width:100%;white-space:normal;margin:5px 0;min-height:34px;overflow-wrap:anywhere}

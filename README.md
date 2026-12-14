@@ -1,4 +1,8 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev219
+# EvE-Offline-IDLEL3S — v0.3G-dev220
+
+## Hull mastery
+
+Qualified pilots can open the next travel or combat skill from hull details. Shared ship cards open a training plan. Both views count active and queued levels and stop recommending training at level V.
 
 ## Ship production
 

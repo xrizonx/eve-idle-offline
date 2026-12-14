@@ -1,3 +1,6 @@
+## v0.3G-dev220
+Show the next unqueued hull mastery level and its travel and combat effects, with direct access to skill details and shared training plans.
+
 ## v0.3G-dev219
 Apply class and lineage training to ship manufacturing, display matching skills and verify cross-mode quote timing.
 

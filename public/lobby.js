@@ -813,7 +813,24 @@ function shipBrowser(v,state,hangar){
  const count=el('p'),cards=el('div');cards.className='ship-cards';count.setAttribute('role','status');
  hangar.append(el('h3','Shipyard'),tools,count,cards);
  const qualified=new Set(f.shipOffers.map(s=>s.hull)),cache=new Map();
- const index=new Map(f.shipCatalog.map(s=>[s.hull,[s.hull,s.role,s.shipClass,s.faction,s.idleBonus?.skill,s.combatBonus?.family,s.weaponSize].join(' ').toLowerCase()]));
+ const projected={...f.skills.levels};
+ for(const item of [f.skills.training,...(f.skills.queue||[])])if(item)projected[item.skill]=item.target;
+ function masteryStep(ship,detail,skill){
+  const current=f.skills.levels[skill]||0,planned=projected[skill]||0;
+  const next=Math.min(5,planned+1);
+  const effects=[];
+  if(ship.idleBonus?.skill===skill)effects.push('Travel −'+ship.idleBonus.percent*next+'%');
+  const trait=ship.combatBonus;
+  if(trait?.skill===skill)effects.push(trait.family+' +'+Number((100*trait.perLevel*next).toFixed(2))+'%');
+  if(current===5){detail.append(el('div',skill+' V · Mastered'));return;}
+  if(planned>current)detail.append(el('div',skill+' · queued through '+planned));
+  if(planned>=5)return;
+  const button=el('button','Plan '+skill+' '+next);
+  button.type='button';
+  button.onclick=()=>state.querySelector('.skill-library').showPlan(ship.hull+' · '+skill,{[skill]:next});
+  detail.append(el('div','At '+next+' · '+effects.join(' · ')),button);
+ }
+ const index=new Map(f.shipCatalog.map(s=>[s.hull,[s.hull,s.role,s.shipClass,s.faction,s.idleBonus?.skill,s.combatBonus?.family,s.combatBonus?.skill,...Object.keys(s.requires||{}),s.weaponSize].join(' ').toLowerCase()]));
  cards.onscroll=()=>{if(hangar.open&&cards.isConnected)draft.scroll=cards.scrollTop;};
  function draw(){
   if(draft.query!==search.value||draft.sort!==sort.value||draft.ready!==ready.checked)draft.scroll=0;
@@ -849,7 +866,12 @@ function shipBrowser(v,state,hangar){
     const detail=el('div',skill+' · '+level+'/5');
     detail.className='hull-mastery';
     detail.append(el('div',(level?'Travel time −'+level*percent+'%':'No travel bonus')+' · '+percent+'% per level'));
-    const meter=el('meter');meter.max=5;meter.value=level;meter.setAttribute('aria-label',skill);detail.append(meter);card.append(detail);
+    const meter=el('meter');meter.max=5;meter.value=level;meter.setAttribute('aria-label',skill);detail.append(meter);
+    if(qualified.has(s.hull)){
+     masteryStep(s,detail,skill);
+     if(s.combatBonus&&s.combatBonus.skill!==skill)masteryStep(s,detail,s.combatBonus.skill);
+    }
+    card.append(detail);
    }
    if(!qualified.has(s.hull)){
     action.textContent='View training path';

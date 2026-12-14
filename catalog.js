@@ -90,4 +90,5 @@ for(const [name,base,category,rank,description] of [
   if(Object.hasOwn(skills,name)||!Object.hasOwn(skills,base)) throw Error('Invalid academy skill '+name);
   skills[name]={category,rank,description,requires:{[base]:2}};
 }
+require('./skill-effects').install(skills);
 module.exports={skills,extraShips,modules,defaults};

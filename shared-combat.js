@@ -1,4 +1,5 @@
 'use strict';
+const {bonus:skillBonus}=require('./skill-effects');
 // Initial opt-in, per-pilot NPC patrols. All writes use the caller's flight transaction.
 const {randomUUID}=require('node:crypto');
 const {SHIPS,SYSTEMS,MODULES,damageTraining}=require('./game');
@@ -107,7 +108,7 @@ function open(db,weapons,onVictory=()=>{},wrecks){
   if(!left){const n=balance.get(f.pilot)?.amount||0;if(n+target.bounty>MAX)throw Error('Wallet limit reached');setBalance.run(n+target.bounty,f.pilot);finish(f,r,'victory',0);onVictory(f);return {dealt,bounty:target.bounty,victory:true,shot,...(r.risk?{wreck:wrecks.npc(f,r)}:{})};}
   const boost=Math.min(10,group?.buffer||0);
   if(boost)db.prepare('UPDATE world_group_patrols SET buffer=buffer-? WHERE pilot=?').run(boost,f.pilot);
-  let incoming=Math.max(1,Math.ceil(target.dps*5*(1-boost*.03))),d=hp(f),remaining=incoming;for(const k of ['shield','armor','hull']){const n=Math.min(d[k]-(k==='hull'&&!r.risk?1:0),remaining);d[k]-=n;remaining-=n;}
+  let incoming=Math.max(1,Math.ceil(target.dps*5*(1-skillBonus(skills,'defense'))*(1-boost*.03))),d=hp(f),remaining=incoming;for(const k of ['shield','armor','hull']){const n=Math.min(d[k]-(k==='hull'&&!r.risk?1:0),remaining);d[k]-=n;remaining-=n;}
   if(r.risk&&d.hull===0){finish(f,r,'defeated',left);return {dealt,incoming,defeated:true,shot,...wrecks.destroy(f,r)};}
   put.run(f.ship,d.shield,d.armor,d.hull);if(d.hull===1){finish(f,r,'defeated',left);return {dealt,incoming,defeated:true,shot};}
   db.prepare('UPDATE world_npc_patrols SET hp=? WHERE pilot=?').run(left,f.pilot);return {dealt,incoming,shot};

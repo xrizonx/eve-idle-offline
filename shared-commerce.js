@@ -1,4 +1,5 @@
 'use strict';
+const {bonus:skillBonus}=require('./skill-effects');
 // NPC vendor is an explicit bounded source/sink, NOT a player market maker.
 // Direct offers are immutable, non-reserving until recipient acceptance.
 const crypto=require('node:crypto');
@@ -22,9 +23,10 @@ function open(db,{saleTax=()=>null}={}){
  const trade=db.prepare('SELECT * FROM world_direct_trades WHERE id=?');
  const loc=(asset,station)=>asset==='ISK'?'global':station;
  function docked(id,station){const p=active.get(id);if(!p||!p.docked||p.arrival_at||p.system!==station)throw Error('Both pilots must be active and docked at this station');return p;}
- const trading=db.prepare("SELECT skill,level FROM world_pilot_skills WHERE pilot=? AND skill IN ('Trade','Broker Relations')");
+ const trading=db.prepare("SELECT skill,level FROM world_pilot_skills WHERE pilot=?");
  function spread(id){
-  return 50-trading.all(id).reduce((n,r)=>n+r.level*(r.skill==='Trade'?2:1),0);
+  const levels=Object.fromEntries(trading.all(id).map(r=>[r.skill,r.level]));
+  return (50-2*(levels.Trade||0)-(levels['Broker Relations']||0))*(1-skillBonus(levels,'market'));
  }
  const stations=Object.keys(SYSTEMS).filter(k=>SYSTEMS[k].station);
  const regionOf=k=>SYSTEMS[k]?.reference?.region||'Frontier';

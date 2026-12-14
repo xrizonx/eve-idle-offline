@@ -58,6 +58,36 @@ pass('combat hulls can fit weapons and train their advertised damage family',()=
  }
  assert.equal(g.damageTraining({Gunnery:3}),.24);
 });
+pass('all published skills resolve and each new level grants a bounded gameplay bonus',()=>{
+ const g=require('./game'),effects=require('./skill-effects'),state=g.fresh(),ids=new Set(),all={};
+ for(const [group,rows] of Object.entries(require('./published-skills.json'))){
+  for(const [id,key] of rows){
+   assert.ok(!ids.has(id));ids.add(id);
+   const d=g.SKILL_DATA[key];
+   assert.equal(d.typeID,id);assert.equal(d.publishedGroup,group);
+   if(!d.effect)continue;
+   Object.assign(state.skills,d.requires);
+   state.skills[key]=0;
+   g.act(state,{type:'train',key});
+   assert.equal(state.training.pop(),key);
+   for(let n=1;n<=5;n++){
+    const before=effects.bonus(all,d.effect);all[key]=n;
+    const after=effects.bonus(all,d.effect);
+    assert.ok(after>before&&after<.25,key);
+   }
+  }
+ }
+ const art=require('./skill-art');
+ for(const a of Object.values(art.mapping(g.SKILL_DATA))){
+  assert.ok(fs.existsSync(path.join(__dirname,'public','skill-art','category-'+art.slug(a.category)+'.svg')),a.category);
+ }
+ assert.equal(ids.size,513);assert.equal(Object.keys(all).length,417);
+ const base=g.fresh(),trained=g.fresh();Object.assign(trained.skills,all);
+ const a=g.view(base),b=g.view(trained);
+ assert.ok(b.derived.dps>a.derived.dps&&b.derived.travel<a.derived.travel);
+ assert.ok(b.derived.cargo>a.derived.cargo);
+ assert.ok(b.trainingDetails.skills.Mining.rate>a.trainingDetails.skills.Mining.rate);
+});
 pass('published ship catalog supports training, travel and physical hull packages',()=>{
  const {SHIPS,ITEMS,RECIPES,travelFactor,SKILL_DATA}=require('./game'),data=require('./ship-roadmap.json');
  const names=Object.values(data.groups).flat(),offers=new Set(v().flight.shipCatalog.map(x=>x.hull));

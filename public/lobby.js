@@ -764,6 +764,7 @@ function skillLibrary(skills,now){
    const row=el('article'),copy=el('div'),target=(projected[skill]||0)+1;
    const unmet=Object.entries(requires).filter(([key,n])=>(projected[key]||0)<n).map(([key,n])=>key+' '+n);
    copy.append(idleSymbol('skills',skill),el('strong',skill+' · '+level+'/5'),el('small',category+' · '+description));
+   if(offer.effectPreview)copy.append(el('b',offer.effectPreview));
    if(targets.has(skill))copy.append(el('b','Planned '+(projected[skill]||0)+' / '+targets.get(skill)));
    if(unmet.length){
     copy.append(el('small','Needs '+unmet.join(', ')));

@@ -1,3 +1,6 @@
+## v0.3G-dev213
+Complete the published skill catalog with 417 trainable additions, eight gameplay bonus pools and live previews for offline and shared pilots.
+
 ## v0.3G-dev212
 Align hull size and fitting checks across ship views and combat, apply pilot training and hull bonuses in shared patrols, and test the skill graph and weapon families.
 

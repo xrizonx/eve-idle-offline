@@ -1,4 +1,5 @@
 'use strict';
+const {bonus:skillBonus,preview:skillPreview}=require('./skill-effects');
 // All mutations run inside the shared economy's receipt/transaction boundary.
 const {travelFactor,holdCapacity,SHIPS,MODULES,ITEMS,SKILL_DATA,validateSharedFit}=require('./game');
 const {laserFactor}=require('./mining-v03e3'),ice=require('./ice-mining');
@@ -14,13 +15,13 @@ function open(db){
  const training=db.prepare('SELECT skill,target,ready_at AS readyAt FROM world_pilot_training WHERE pilot=?');
  const queue=db.prepare('SELECT position,skill,target,ready_at AS readyAt FROM world_pilot_training_queue WHERE pilot=? ORDER BY position');
  const clearQueue=db.prepare('DELETE FROM world_pilot_training_queue WHERE pilot=?');
- const seconds=(skill,target,levels)=>Math.ceil(300*SKILL_DATA[skill].rank*Math.pow(5.6,target-1)/(1+.02*(levels['Neural Calibration']||0)));
+ const seconds=(skill,target,levels)=>Math.ceil(300*SKILL_DATA[skill].rank*Math.pow(5.6,target-1)/(1+.02*(levels['Neural Calibration']||0)+skillBonus(levels,'training')));
  function projected(id){const l=levels(id);for(const t of [training.get(id),...queue.all(id)])if(t)l[t.skill]=t.target;return l;}
  const balance=db.prepare('SELECT amount FROM world_ledger_balances WHERE owner=? AND asset=? AND location=?');
  const put=db.prepare('INSERT INTO world_ledger_balances VALUES(?,?,?,?) ON CONFLICT(owner,asset,location) DO UPDATE SET amount=excluded.amount');
  const levels=id=>Object.fromEntries(getLevel.all(id).map(r=>[r.skill,r.level]));
  function fitState(f,includeCatalog=true){const l=levels(f.pilot),mods=fitted.all(f.ship),h=SHIPS[f.hull],used=validateSharedFit(f.hull,mods.map(m=>m.asset),l),stock=includeCatalog?Object.fromEntries(db.prepare("SELECT asset,amount FROM world_ledger_balances WHERE owner=? AND location=? AND amount>0").all(f.pilot,f.system).map(r=>[r.asset,r.amount])):{};return {modules:mods,used,capacity:{...h.slots,cpu:h.cpu*(1+.05*(l['CPU Management']||0)),grid:h.grid*(1+.05*(l['Power Grid Management']||0)+.03*(l['Capacitor Systems']||0))},offers:includeCatalog?Object.entries(MODULES).filter(([asset,m])=>ITEMS[asset]&&Number.isSafeInteger(ITEMS[asset].price)&&ITEMS[asset].price>0).map(([asset,m])=>({asset,slot:m[0],cpu:m[1],grid:m[2],requires:m[3],eligible:reqMet(l,m[3]),price:ITEMS[asset].price,stock:Object.hasOwn(stock,asset)?stock[asset]:0})):[]};}
- function skillState(id,includeCatalog=true){const l=levels(id),q=queue.all(id),future=projected(id);return {levels:l,training:training.get(id)||null,queue:q,queueLimit:10,offers:includeCatalog?Object.entries(SKILL_DATA).map(([skill,d])=>({skill,category:d.category,description:d.description,level:l[skill]||0,requires:d.requires||{},eligible:(l[skill]||0)<5&&reqMet(l,d.requires),seconds:(l[skill]||0)<5?seconds(skill,(l[skill]||0)+1,l):0,queueEligible:(future[skill]||0)<5&&reqMet(future,d.requires),queueTarget:(future[skill]||0)+1,queueSeconds:(future[skill]||0)<5?seconds(skill,(future[skill]||0)+1,future):0})):[]};}
+ function skillState(id,includeCatalog=true){const l=levels(id),q=queue.all(id),future=projected(id);return {levels:l,training:training.get(id)||null,queue:q,queueLimit:10,offers:includeCatalog?Object.entries(SKILL_DATA).map(([skill,d])=>({skill,category:d.category,description:d.description,effectPreview:skillPreview(l,d,skill),level:l[skill]||0,requires:d.requires||{},eligible:(l[skill]||0)<5&&reqMet(l,d.requires),seconds:(l[skill]||0)<5?seconds(skill,(l[skill]||0)+1,l):0,queueEligible:(future[skill]||0)<5&&reqMet(future,d.requires),queueTarget:(future[skill]||0)+1,queueSeconds:(future[skill]||0)<5?seconds(skill,(future[skill]||0)+1,future):0})):[]};}
  function moduleBonus(f,effect,mods=fitted.all(f.ship)){
   return mods.reduce((sum,{asset})=>{
    const m=MODULES[asset];
@@ -46,7 +47,7 @@ function open(db){
  function miningBonus(f){
   const l=levels(f.pilot),h=SHIPS[f.hull],list=fitted.all(f.ship).map(m=>m.asset);
   const equipment=list.reduce((n,k)=>n+(MODULES[k][4]==='yield'?MODULES[k][5]:0),0);
-  const skills=.05*(l.Mining||0)+.03*(l['Mining Upgrades']||0)+.04*(l['Deep Core Mining']||0);
+  const skills=skillBonus(l,'mining')+.05*(l.Mining||0)+.03*(l['Mining Upgrades']||0)+.04*(l['Deep Core Mining']||0);
   const factor=ice.fitted(list)||h.iceSpecialist||h.droneMiningOnly?0:laserFactor({skills:l},h,f.hull,list);
   const reason=factor?'':h.droneMiningOnly?'Load mining drones':
    h.iceSpecialist?'Ore lasers unavailable on this ice hull':ice.fitted(list)?'Remove ice equipment to mine ore':

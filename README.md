@@ -1,4 +1,8 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev212
+# EvE-Offline-IDLEL3S — v0.3G-dev213
+
+## Skill coverage
+
+The 544 skills include all 513 published skill types from CCP static data build 3820848 and 31 local skills. The 127 existing skills keep their progression. Each level of the other 417 adds one point to a shared bonus for damage, defense, cargo, travel, mining, production, NPC trading or training. Each pool grants 25% × points / (100 + points). For example, ten points grant 2.273% before rounding and activity limits. Ranks, prerequisites and effects use Idle rules.
 
 Operations now groups combat status and controls. Skills puts training and search first. Shared patrols use pilot damage training and hull weapon bonuses. Ship equipment sizes follow local hull classes.
 
@@ -112,13 +116,13 @@ Windows 11 with Node 26.13.1 and headless Chromium exercised account registratio
 
 
 ## dev148
-Shared pilots can filter 127 skills by effect, category and eligibility. Claim completed levels together in one SQLite transaction. Later levels retain their original dates. Search state stays with the current pilot and catalog rows are built on demand. No new timers.
+Shared pilots can filter 544 skills by effect, category and eligibility. Claim completed levels together in one SQLite transaction. Later levels retain their original dates. Search state stays with the current pilot and catalog rows are built on demand. No new timers.
 
 Windows Node 26 and headless Chromium passed registration, pilot creation, prerequisite scheduling and reload. The Academy fit 1366, 390 and 320 CSS pixels without horizontal overflow. DOM checks verified filtering and queueing. Forced failure during the second promotion rolled back the batch. The dated dev146 checkpoint and its remaining parity work are retained below.
 
 
 ## dev147
-Flight Academy brings the catalog to 127 skills. Engineering II unlocks Neural Calibration (+2% training speed per level). Salvaging II unlocks Wreck Sorting (+1 circuit per NPC wreck in shared play, +3 percentage points of base salvage in isolated play). Exploration II unlocks Relic Analysis (400 ms shorter shared scans or +4 percentage points of base relic yield). Each caps at V. Projected training dates include earlier levels in the queue. No background polling or save conversion.
+Flight Academy includes three local specializations. Engineering II unlocks Neural Calibration (+2% training speed per level). Salvaging II unlocks Wreck Sorting (+1 circuit per NPC wreck in shared play, +3 percentage points of base salvage in isolated play). Exploration II unlocks Relic Analysis (400 ms shorter shared scans or +4 percentage points of base relic yield). Each caps at V. Projected training dates include earlier levels in the queue. No background polling or save conversion.
 
 Windows Node 26 checks cover shared queues, failed promotion rollback, restart and replay. A DOM test against a live loopback gateway registered an account, created a shared pilot, scheduled both prerequisite levels and Calibration, then reloaded. Browser rendering and endurance remain unqualified. The dev146 notes below are historical. Insurance and active defensive modules remain open.
 

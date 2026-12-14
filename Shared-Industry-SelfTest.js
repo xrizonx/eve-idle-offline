@@ -14,6 +14,12 @@ const asset='Mining Laser II',pack='Packaged Venture';let job;
 try{db.exec("PRAGMA foreign_keys=ON; CREATE TABLE accounts(id TEXT PRIMARY KEY,suspended INTEGER); CREATE TABLE pilots(id TEXT PRIMARY KEY,account_id TEXT,name TEXT,slot INTEGER); INSERT INTO accounts VALUES('a',0),('b',0); INSERT INTO pilots VALUES('p','a','Pilot',1),('q','b','Other',1);");e=open(db);for(const p of ['p','q']){db.exec('BEGIN');e.init(p);db.exec('COMMIT');}fund('ISK',10000000);
 pass('all recipes and purchasable hulls map to unique station products',()=>{assert.equal(PRODUCTS.length,Object.keys(RECIPES).length);assert.equal(PRODUCTS.filter(x=>ITEMS[x].packagedHull).length,Object.keys(require('./game').SHIPS).length-1);assert.equal(new Set(PRODUCTS).size,PRODUCTS.length);assert(!PRODUCTS.includes('Venture'));assert.deepEqual(offer(pack).materials,RECIPES.Venture);});
 pass('reject forged blueprint and unsupported recipe',()=>{assert.throws(()=>act('buy-blueprint',{asset:'__proto__',price:1}));assert.throws(()=>act('industry-quote',{asset:'Venture',quantity:1}));});
+pass('Metallurgy reduces only material research and stacks with Research',()=>{
+ const duration=kind=>act('research-quote',{asset,kind}).duration;
+ db.exec("INSERT INTO world_pilot_skills VALUES('p','Metallurgy',5),('p','Research',2)");
+ assert.equal(duration('me'),40500);assert.equal(duration('te'),54000);
+ db.exec("DELETE FROM world_pilot_skills WHERE pilot='p' AND skill IN ('Metallurgy','Research')");
+});
 pass('ordinary module blueprint purchase and original custody',()=>{buy(asset);assert(offer(asset).owned);assert(!offer(asset,'q').owned);assert.equal(offer(asset).me,0);assert.equal(offer(asset).te,0);});
 pass('research quote rejects missing blueprint and bad kind',()=>{assert(!act('research-quote',{asset:pack,kind:'me'}).available);assert.throws(()=>act('research-quote',{asset,kind:'constructor'}));});
 const base=act('industry-quote',{asset,quantity:2});

@@ -101,6 +101,9 @@ pass('regional depth combines public station levels and preserves physical custo
  assert.throws(()=>act('regional-book',{item:'__proto__'}));
  db.exec("UPDATE world_flight_pilots SET system='Perimeter',docked=1 WHERE pilot='q';UPDATE world_owned_ships SET system='Perimeter' WHERE pilot='q';UPDATE world_economy_pilots SET station='Perimeter' WHERE id='q'");
  const local=quote('q','Scordite'),hub=quote('q','Arkonor');
+ assert.equal(local.limit,Math.floor(quote('p','Scordite').limit*1.25));
+ assert.equal(quote('q','Pyerite').limit,Math.floor(quote('p','Pyerite').limit*110/100));
+ assert.equal(hub.limit,quote('p','Arkonor').limit);
  assert.equal(local.discount,10);assert.equal(quote('q','Pyerite').discount,5);assert.equal(hub.discount,0);
  const prices=act('regional-book',{item:'Scordite'},'q').rows;
  const benchmark=prices.find(x=>x.station==='Jita'),mine=prices.find(x=>x.station==='Perimeter');

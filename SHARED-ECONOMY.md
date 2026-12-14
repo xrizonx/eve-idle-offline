@@ -1,6 +1,8 @@
-# Shared economy — dev239
+# Shared economy — dev240
 
 ## Shared mission progression and industry
+
+Metallurgy shortens new material research by 5% per level after Research training. Outside Jita, mining stations have 25% more daily NPC capacity for local ore and 10% more for its minerals. Daily usage remains shared across pilots.
 
 Each material efficiency level on an original reduces new copy fees by 2%. Each time efficiency level cuts copying time by 2%, applied after Research training. Existing jobs retain their quoted costs and durations.
 

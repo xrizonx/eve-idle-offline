@@ -1,3 +1,6 @@
+## v0.3G-dev240
+Scale mining station quotas for local resources and apply Metallurgy to material research.
+
 ## v0.3G-dev239
 Add opt-in three-wave fleet sieges, ECM dampening and Electronic Warfare training bonuses.
 

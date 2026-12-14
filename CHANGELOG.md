@@ -1,3 +1,6 @@
+## v0.3G-dev237
+Shared ECM support, jam credit and second-wave fleet escort surges.
+
 ## v0.3G-dev236
 Persist one courier delivery per agent level, reserve remaining cargo and show stop progress and the return route.
 

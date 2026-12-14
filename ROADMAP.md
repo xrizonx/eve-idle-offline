@@ -1,10 +1,16 @@
-# EvE-Offline-IDLEL3S v0.3G-dev233 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev237 — release roadmap
 
 ## Shared mission progression and industry
 
 Claim newly accepted missions within six hours for 20% extra LP. The base reward remains available until mission expiry. Declining another offer from the same agent within four hours reduces agent standing by 0.05, corporation standing by 0.025 and faction standing by 0.0125. The mission panel shows the penalty window.
 
 New manufacturing quotes apply the same training and research calculation in both modes. Each shared research level counts as two offline levels. Materials round up per run. Installed jobs keep their original reservations and finish times.
+
+## Shared patrols, couriers and production
+
+Deploy Hornet EC-300, Vespa EC-600 or Wasp EC-900 drones to charge a shared jam every five seconds per drone. Three points block one retaliation, rising to five in wave two. Charge resets between waves. A blocked hit earns fleet support credit for each contributing pilot. In wave two the escort boosts every third retaliation by 50% until destroyed.
+
+Courier contracts release 25 m³ per stop. Return to the issuer for payment. Invention covers 72 products across 73 paths. Outside Jita, NPC prices for local ore and its minerals are reduced by 10% and 5% respectively.
 
 ## Fleet repair drones
 

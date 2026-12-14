@@ -197,6 +197,11 @@ check('two-wave assault requires separate consent, shares escort and carries pil
  assert.equal(pilot('q').escort,10);assert.equal(pilot('p').contributed,damage);
  assert.throws(()=>act('p','drone-strike',cmd),/changed/);
  db.exec('UPDATE world_npc_patrols SET hp=1; UPDATE world_weapon_magazines SET ready_at=0');
+ db.exec('UPDATE world_npc_patrols SET hp=240; UPDATE world_group_patrols SET turns=2');
+ assert(pilot('p').surge);
+ assert(act('q','fire-patrol',{...fire,encounter:pilot('q').id,requestId:'assault-wave-surge'}).combatResult.shot.surge);
+ assert.equal(pilot('p').turns,3);assert(!pilot('q').surge);
+ db.exec('UPDATE world_npc_patrols SET hp=1; UPDATE world_weapon_magazines SET ready_at=0');
  const final={...fire,encounter:pilot('q').id,requestId:'assault-wave-2-end'};
  assert(act('q','fire-patrol',final).combatResult.victory);
  assert(act('q','fire-patrol',final).replayed);
@@ -239,6 +244,34 @@ check('support-only pilot repairs two layers independently and earns one fleet r
  db.exec("UPDATE world_npc_patrols SET hp=1");
  act('q','fire-patrol',{ship:ship('q'),weapon:w.asset,slot:w.slot,position:w.position,asset:w.ammo,encounter:ally.combat.patrol.id});
  assert.equal(v('p').wallet,before+180);assert.equal(patrol().contributed,0);
+ for(const id of ['p','q'])act(id,'dock');
+ act('p','select-ship',{ship:original});
+ db.exec("UPDATE world_ledger_balances SET amount=100000 WHERE asset='ISK'");
+});
+check('ECM wing shares one avoided retaliation and earns support credit',()=>{
+ const original=ship('p'),carrier=v('p').flight.ships.find(x=>x.hull==='Venture').id;
+ act('p','select-ship',{ship:carrier});
+ for(const d of v('p').flight.drones.wing)act('p','unload-drone',{ship:carrier,asset:d.asset});
+ db.exec("UPDATE world_pilot_skills SET level=3 WHERE pilot='p' AND skill='Drones'; INSERT OR REPLACE INTO world_pilot_skills VALUES('p','Electronic Warfare',2); UPDATE world_npc_patrols SET ready_at=0; UPDATE world_weapon_magazines SET ready_at=0");
+ const d={ship:carrier,asset:'Hornet EC-300'};
+ act('p','buy-drone',{...d,price:24000,quantity:1});act('p','load-drone',d);
+ const before=v('p').wallet;
+ act('p','undock');act('q','undock');
+ plan=f('p','patrol-plan').plan.id;consent('p');consent('q');f('p','patrol',{plan});
+ const pilot=id=>v(id).flight.combat.patrol;
+ const jam={ship:carrier,unit:v('p').flight.drones.units[0].id,target:'jam',encounter:pilot('p').id};
+ assert.throws(()=>act('p','drone-strike',{...jam,target:'primary'}));
+ for(let i=1;i<=3;i++){
+  db.exec('UPDATE world_combat_drones SET ready_at=0');
+  const cmd={...jam,requestId:'fleet-ecm-charge-'+i};
+  act('p','drone-strike',cmd);assert(act('p','drone-strike',cmd).replayed);
+  assert.equal(pilot('q').signal,i);assert.throws(()=>act('p','drone-strike',jam));
+ }
+ const w=v('q').flight.weapons[0],fire={ship:ship('q'),weapon:w.asset,slot:w.slot,position:w.position,asset:w.ammo,encounter:pilot('q').id};
+ assert(act('q','fire-patrol',fire).combatResult.jammed);
+ assert.equal(pilot('p').signal,0);assert.equal(pilot('p').jams,1);
+ db.exec('UPDATE world_npc_patrols SET hp=1; UPDATE world_weapon_magazines SET ready_at=0');
+ act('q','fire-patrol',fire);assert.equal(v('p').wallet,before+180);
  for(const id of ['p','q'])act(id,'dock');
  act('p','select-ship',{ship:original});
  db.exec("UPDATE world_ledger_balances SET amount=100000 WHERE asset='ISK'");

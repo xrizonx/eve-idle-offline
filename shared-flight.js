@@ -181,7 +181,7 @@ function open(db){
   }
   if(p.cycle_ready)throw Error('Claim or cancel mining before moving or changing cargo');
   if(f.arrival_at&&action!=='arrive')throw Error('Complete travel before other flight actions');
-  const wingCommand=['deploy-drone','recall-drone'].includes(action)&&Object.hasOwn(require('./game').DRONES,a.asset)&&!!(require('./game').DRONES[a.asset].dps||require('./game').DRONES[a.asset].supportLayer);
+  const wingCommand=['deploy-drone','recall-drone'].includes(action)&&Object.hasOwn(require('./game').DRONES,a.asset)&&!!(require('./game').DRONES[a.asset].dps||require('./game').DRONES[a.asset].supportLayer||require('./game').DRONES[a.asset].ecm);
   if(combat.active(f)&&!wingCommand&&!['support-patrol','fire-patrol','drone-strike','retreat-patrol','load-ammo'].includes(action))combat.guard(f);
   if(['hack-exploration','start-exploration','claim-exploration','cancel-exploration'].includes(action)){
    const explorationResult=exploration.act(f,a);

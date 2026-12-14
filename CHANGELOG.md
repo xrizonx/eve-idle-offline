@@ -1,3 +1,6 @@
+## v0.3G-dev243
+Add tracking and guidance disruption, hull bonuses and second-wave escort repairs.
+
 ## v0.3G-dev242
 Reserve and refund research fees and adjust regional NPC asks as local stock runs low.
 

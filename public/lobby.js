@@ -219,9 +219,11 @@ if(inCombat){
  combat.append(patrolRack);
  if(patrol.wave>=2&&patrol.escort>0){
   const interval=patrol.wave===3?2:3;
-  combat.append(el('p',patrol.surge?'Surge next · +50% return fire. Jam the patrol or destroy the escort.':'Escort surge in '+(interval-patrol.turns%interval)+' turns · +50% return fire'));
+  combat.append(el('p',patrol.surge?(patrol.disruption==='tracking'||patrol.signal>=patrol.signalMax?'Surge countered':'Surge next · +50% return fire. Jam, disrupt tracking or destroy the escort.'):'Escort surge in '+(interval-patrol.turns%interval)+' turns · +50% return fire'));
  }
- if(patrol.siphon)combat.append(el('p','Escort siphon next · Up to 8 capacitor. Jam, dampen or destroy the escort to block it.'));
+ if(patrol.escortRepair&&patrol.disruption!=='guidance'&&patrol.signal<patrol.signalMax)combat.append(el('p','Escort repair next · Up to '+patrol.escortRepair+' HP, capped at half the primary hit. Jam, disrupt guidance or destroy the escort.'));
+ if(patrol.disruption)combat.append(el('p',patrol.disruption==='tracking'?'Tracking disrupted · Surge blocked':'Guidance disrupted · Repair and siphon blocked'));
+ if(patrol.siphon&&(!patrol.dampen||patrol.disruption==='tracking')&&patrol.signal<patrol.signalMax)combat.append(el('p','Escort siphon next · Up to 8 capacitor. Jam, dampen, disrupt guidance or destroy the escort to block it.'));
  for(const m of patrol.electronic||[]){
   const b=el('button');b.type='button';combat.append(b);
   watch(b,now=>{
@@ -230,7 +232,7 @@ if(inCombat){
    const wait=patrol.ewar_ready-now;
    const locked=!!patrol.dampen||patrol.signal>=patrol.signalMax||!!(m.dampen&&patrol.signal);
    b.disabled=locked||wait>0||short;
-   b.textContent=m.asset+' · '+(m.dampen?'−'+m.dampen+'% incoming':'+'+m.signal+' jam')+' · '+m.cost+' cap'+(wait>0?' · '+remainingTime(wait):short?' · Recharging':'');
+   b.textContent=m.asset+' · '+(m.disruption==='tracking'?'Block surge · ':m.disruption==='guidance'?'Block repair/siphon · ':'')+(m.dampen?'−'+m.dampen+'% incoming':'+'+m.signal+' jam')+' · '+m.cost+' cap'+(wait>0?' · '+remainingTime(wait):short?' · Recharging':'');
    return wait>0||short;
   });
   b.onclick=()=>run(async()=>{await economyAction('ewar-patrol',{ship:f.activeShip,encounter:patrol.id,asset:m.asset});await refreshEconomy();});

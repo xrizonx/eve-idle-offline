@@ -171,6 +171,12 @@ check('two-wave assault requires separate consent, shares escort and carries pil
  act('p','buy-ship',{hull:'Venture'});
  const carrier=v('p').flight.ships.find(x=>x.hull==='Venture').id;
  act('p','select-ship',{ship:carrier});
+ const disruptors=['Guidance Disruptor I','Tracking Disruptor I'];
+ db.exec("INSERT OR REPLACE INTO world_pilot_skills VALUES('p','Electronic Warfare',2)");
+ for(const asset of disruptors){
+  db.prepare("INSERT OR REPLACE INTO world_ledger_balances VALUES('p',?,'Jita',1)").run(asset);
+  act('p','fit-module',{ship:carrier,asset});
+ }
  const drone={ship:carrier,asset:'Light Combat Drone I'};
  act('p','buy-drone',{...drone,quantity:1,price:6000});
  act('p','load-drone',drone);
@@ -201,6 +207,23 @@ check('two-wave assault requires separate consent, shares escort and carries pil
  assert(pilot('p').surge);
  assert(act('q','fire-patrol',{...fire,encounter:pilot('q').id,requestId:'assault-wave-surge'}).combatResult.shot.surge);
  assert.equal(pilot('p').turns,3);assert(!pilot('q').surge);
+ for(const [i,asset] of [null,...disruptors].entries()){
+  db.exec('UPDATE world_npc_patrols SET hp=240,ewar_ready=0; UPDATE world_weapon_magazines SET ready_at=0; UPDATE world_ship_damage SET shield=300,armor=300,hull=300');
+  db.prepare('UPDATE world_group_patrols SET turns=?').run(i===2?2:1);
+  if(asset){
+   const use={asset,ship:carrier,encounter:pilot('p').id};
+   assert.equal(act('p','ewar-patrol',use).combatResult.cost,5);
+   db.close();start();reopen();
+   assert.equal(pilot('q').disruption,i===1?'guidance':'tracking');
+  }
+  const {shot,dealt}=act('q','fire-patrol',{...fire,encounter:pilot('q').id,requestId:'wave-two-counter-'+i}).combatResult;
+  if(i===0)assert(shot.escortRepair>0);
+  else {assert.equal(shot.escortRepair,undefined);assert.equal(shot.dampened,25);}
+  assert(!shot.surge);assert.equal(pilot('p').disruption,'');
+  assert.equal(pilot('q').hp,240-dealt+(shot.escortRepair||0));
+  assert.equal(pilot('p').hp,pilot('q').hp);
+ }
+ assert.equal(pilot('p').jams,2);
  db.exec('UPDATE world_npc_patrols SET hp=1; UPDATE world_weapon_magazines SET ready_at=0');
  const final={...fire,encounter:pilot('q').id,requestId:'assault-wave-2-end'};
  assert(act('q','fire-patrol',final).combatResult.victory);
@@ -208,6 +231,7 @@ check('two-wave assault requires separate consent, shares escort and carries pil
  for(const [i,id] of ['p','q'].entries()){
   assert.equal(v(id).wallet,before[i]+720);act(id,'dock');
  }
+ for(const m of db.prepare('SELECT asset,slot,position FROM world_ship_modules WHERE ship=?').all(carrier))act('p','unfit-module',{ship:carrier,...m});
  act('p','select-ship',{ship:original});
  db.exec("UPDATE world_ledger_balances SET amount=100000 WHERE asset='ISK'");
 });
@@ -285,6 +309,7 @@ check('ECM wing shares one avoided retaliation and earns support credit',()=>{
 check('siege binds three-wave consent, persists each wave and pays contributors once',()=>{
  const original=ship('p'),carrier=v('p').flight.ships.find(x=>x.hull==='Venture').id;
  act('p','select-ship',{ship:carrier});
+ db.exec('UPDATE world_npc_patrols SET ewar_ready=0');
  const jammer='Multispectral ECM I',damp='Remote Sensor Dampener I';
  for(const asset of [jammer,damp]){
   db.prepare("INSERT OR REPLACE INTO world_ledger_balances VALUES('p',?,'Jita',1)").run(asset);

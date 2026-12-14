@@ -1,4 +1,4 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev242
+# EvE-Offline-IDLEL3S — v0.3G-dev243
 
 ## Shared mission progression and industry
 
@@ -13,6 +13,10 @@ New manufacturing quotes apply the same training and research calculation in bot
 ## Research fees and station supply
 
 New material and time research jobs cost 5% of the catalog price per target level (minimum 100 ISK per level). Cancelling before completion refunds the fee. Older jobs stay free. After 75% of local NPC stock sells, the discount on new purchases halves until the next UTC day. NPC bids and player orders stay unchanged.
+
+## Fleet countermeasures
+
+On the second turn of each three-turn cycle in wave two, a surviving escort restores up to 2 HP per participating ship, capped at half the damage to the primary. A full jam or guidance disruption prevents this repair. Tracking disruption cancels the surge on the following turn. Both disruptors reduce one incoming hit by 25% before hull bonuses and cost five capacitor before bonuses. Guidance disruption also blocks the siege siphon.
 
 ## Siege and electronic warfare
 

@@ -19,6 +19,11 @@ function open(db){
   const {charge,cap,recharge}=power(f);
   return {charge,cap,recharge};
  }
+ function restore(f,amount){
+  const p=power(f);
+  if(!Number.isSafeInteger(amount)||amount<1||p.charge+amount>p.cap+1e-9)throw Error('Invalid capacitor transfer');
+  saveEnergy.run(f.ship,Math.min(p.cap,p.charge+amount),p.now);
+ }
  function spend(f,cost,p=power(f)){
   if(!Number.isFinite(cost)||cost<0||cost>p.charge+1e-9)throw Error('Insufficient capacitor charge');
   if(cost)saveEnergy.run(f.ship,Math.max(0,p.charge-cost),p.now);
@@ -57,6 +62,6 @@ function open(db){
  if(a.action==='practice-fire'){if(f.docked)throw Error('Undock before firing at the practice target');if(!r.quantity||!supported(r.ammo)||!compatible(m.asset,r.ammo)||a.asset!==r.ammo)throw Error('Load ammunition or refresh magazine');const p=power(f,now),cost=require('./game').weaponCost(f.hull,p.skills,m.asset);spend(f,cost,p);const charge=ammo[r.ammo],remaining=r.quantity-(charge.reusable?0:1);put.run(f.ship,m.slot,m.position,r.ammo,remaining,0,now+PRACTICE_COOLDOWN);return {weapon:m.asset,cost,ammo:r.ammo,remaining,consumed:charge.reusable?0:1,readyAt:now+PRACTICE_COOLDOWN,practice:true};}
  throw Error('Unknown weapon action');
  }
- return {state,act,beforeUnfit,capacitor,spend};
+ return {state,act,beforeUnfit,capacitor,spend,restore};
 }
 module.exports={open};

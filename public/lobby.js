@@ -234,16 +234,25 @@ if(inCombat){
 }
 if(patrol?.support){
  const {power,allies,ready,reserve}=patrol.support;
- combat.append(el('p','Received charge '+patrol.buffer+'/20 · Up to 10 spent per incoming hit for 3% protection per unit.'));
+ combat.append(el('p','Defense buffer '+patrol.buffer+'/20 · Up to 10 spent per incoming hit for 3% protection per unit.'));
  if('capacitor' in power)combat.append(el('p','Transmitter reserve '+reserve+' · Sent '+patrol.sent+' · Resets each patrol'));
  if(!Object.keys(power).length)combat.append(el('p','Fit a capacitor transmitter, remote shield booster or armor repairer before patrol to support allies.'));
  for(const ally of allies){
   const row=el('div');row.className='lobby-archive-row';
-  row.append(el('span',ally.name+' · '+ally.hull+' · Shield '+ally.hp.shield+'/'+ally.max.shield+' · Armor '+ally.hp.armor+'/'+ally.max.armor+' · Charge '+ally.buffer+'/20'));
+  row.append(el('span',ally.name+' · '+ally.hull+' · Shield '+ally.hp.shield+'/'+ally.max.shield+' · Armor '+ally.hp.armor+'/'+ally.max.armor+' · Buffer '+ally.buffer+'/20 · Capacitor '+ally.hp.energy+'/'+ally.max.energy+' GJ · Damage '+ally.contributed+' · Repairs '+ally.repaired+' · Sent '+ally.sent));
   for(const [layer,amount] of Object.entries(power)){
-   const b=el('button','Restore '+layer+' +'+Math.min(amount,ally.max[layer]-ally.hp[layer]));
-   b.type='button';b.disabled=!amount||ally.hp[layer]>=ally.max[layer]||ready>Date.now();
-   if(ready>Date.now())setTimeout(()=>{b.disabled=!amount||ally.hp[layer]>=ally.max[layer];},Math.min(5000,ready-Date.now()+50));
+   const label=layer==='energy'?'Recharge ship':layer==='capacitor'?'Boost buffer':'Restore '+layer;
+   const b=el('button',label);b.type='button';
+   watch(b,now=>{
+    const current=p=>Math.min(p.cap,p.charge+Math.max(0,now-v.now)*p.recharge/1000);
+    const missing=layer==='energy'?Math.floor(ally.energy.cap-current(ally.energy)):ally.max[layer]-ally.hp[layer];
+    const transfer=Math.min(amount,missing),cost=['energy','capacitor'].includes(layer)?transfer:Math.ceil(transfer/2);
+    const short=current(combatState.capacitor)<cost;
+    b.disabled=!transfer||ready>now||short;
+    b.textContent=label+(transfer?' +'+transfer+' · '+cost+' GJ':' · '+(amount?'Full':'Reserve empty'))+
+     (ready>now?' · '+remainingTime(ready-now):short?' · Charging':'');
+    return ready>now||short||layer==='energy'&&transfer>0;
+   });
    b.onclick=()=>run(async()=>{await economyAction('support-patrol',{ship:f.activeShip,encounter:patrol.id,target:ally.pilot,layer});await refreshEconomy();});
    row.append(b);
   }

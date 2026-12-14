@@ -1,3 +1,6 @@
+## v0.3G-dev227
+Power fleet repairs and transmitter support from ship capacitors, offer direct ally recharge alongside defensive buffering, and show combat contributions.
+
 ## v0.3G-dev226
 Share bay and bandwidth between mining and combat drones. Apply trained combat wings to patrol shots with recall, deployment and a persistent five-second cooldown.
 

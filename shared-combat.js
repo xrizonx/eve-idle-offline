@@ -32,11 +32,14 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    const level=db.prepare('SELECT * FROM world_pilot_skills WHERE pilot=? AND skill=?').get(f.pilot,layer==='shield'?'Shield Management':'Hull Plating')?.level||0;
    power[layer]=(power[layer]||0)+Math.round(m[5]*(1+level*.05));
   }
-  const allies=db.prepare("SELECT g.buffer,p.pilot,p.ship,s.hull,u.name FROM world_group_patrols g JOIN world_npc_patrols p ON p.id=g.encounter AND p.pilot=g.pilot JOIN world_owned_ships s ON s.id=p.ship JOIN pilots u ON u.id=p.pilot WHERE g.team=? AND p.status='active' AND p.system=? AND p.pilot<>?").all(g.team,f.system,f.pilot);
+  const allies=db.prepare("SELECT g.buffer,g.contributed,g.repaired,g.sent,p.pilot,p.ship,s.hull,u.name FROM world_group_patrols g JOIN world_npc_patrols p ON p.id=g.encounter AND p.pilot=g.pilot JOIN world_owned_ships s ON s.id=p.ship JOIN pilots u ON u.id=p.pilot WHERE g.team=? AND p.status='active' AND p.system=? AND p.pilot<>?").all(g.team,f.system,f.pilot);
   const storage=db.prepare("SELECT level FROM world_pilot_skills WHERE pilot=? AND skill='Energy Storage'").get(f.pilot)?.level||0;
   const reserve=Math.max(0,30+5*storage-g.sent);
-  if(power.capacitor)power.capacitor=Math.min(power.capacitor,reserve);
-  return {power,reserve,ready:g.support_ready,allies:allies.map(x=>({...x,hp:{...hp(x),capacitor:x.buffer},max:{...max(x),capacitor:20}}))};
+  if(power.capacitor)power.energy=power.capacitor=Math.min(power.capacitor,reserve);
+  return {power,reserve,ready:g.support_ready,allies:allies.map(x=>{
+   const energy=weapons.capacitor(x),limits=max(x);
+   return {...x,energy,hp:{...hp(x,limits),capacitor:x.buffer,energy:Math.ceil(energy.charge)},max:{...limits,capacitor:20,energy:energy.cap}};
+  })};
  }
  const trained=db.prepare('SELECT skill,level FROM world_pilot_skills WHERE pilot=?');
  const membership=db.prepare('SELECT * FROM world_group_patrols WHERE pilot=? AND encounter=?');
@@ -82,14 +85,17 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    const g=membership.get(f.pilot,r.id),now=Date.now();
    if(!g||g.support_ready>now)throw Error('Fleet support unavailable');
    const {power,allies}=support(f,g),ally=allies.find(x=>x.pilot===a.target),k=a.layer;
-   if(!ally||!['shield','armor','capacitor'].includes(k)||!power[k])throw Error('Check ally and fitted support module');
+   if(!ally||!['shield','armor','capacitor','energy'].includes(k)||!power[k])throw Error('Check ally and fitted support module');
    const d=ally.hp,repaired=Math.min(power[k],ally.max[k]-d[k]);
    if(!repaired)throw Error('Ally already at capacity');
-   if(k==='capacitor'){
-    db.prepare('UPDATE world_group_patrols SET buffer=buffer+? WHERE pilot=?').run(repaired,ally.pilot);
+   if(k==='capacitor'||k==='energy'){
+    weapons.spend(f,repaired);
+    if(k==='energy')weapons.restore(ally,repaired);
+    else db.prepare('UPDATE world_group_patrols SET buffer=buffer+? WHERE pilot=?').run(repaired,ally.pilot);
     db.prepare('UPDATE world_group_patrols SET sent=sent+?,support_ready=? WHERE pilot=?').run(repaired,now+5000,f.pilot);
     return {transferred:repaired,target:a.target,layer:k};
    }
+   weapons.spend(f,Math.ceil(repaired/2));
    d[k]+=repaired;put.run(ally.ship,d.shield,d.armor,d.hull);
    db.prepare('UPDATE world_group_patrols SET repaired=repaired+?,support_ready=? WHERE pilot=?').run(repaired,now+5000,f.pilot);
    return {repaired,target:a.target,layer:k};

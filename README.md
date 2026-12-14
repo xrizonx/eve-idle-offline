@@ -1,4 +1,10 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev224
+# EvE-Offline-IDLEL3S — v0.3G-dev227
+
+## Shared drone and capacitor operations
+
+Mining and combat drones share the ship bay, bandwidth and pilot limit. Active combat drones assist a nonlethal patrol shot once per five seconds. Recall or deploy individual drones in the bay. They stay assigned between patrols and cannot attack while you are away.
+
+Ship capacitor regenerates with elapsed time. Firing charges the module cost shown in GJ. Fleet transmitters can recharge another pilot or add a defensive buffer. Both draw one GJ per unit from the sender and share the patrol reserve and five-second cooldown. Remote repair costs one GJ per two HP, rounded up.
 
 ## Combat and Operations
 

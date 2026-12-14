@@ -136,7 +136,24 @@ check('patrol consent, shared target, withdrawal of stale turns and reward repla
    assert.equal(patrol('p').buffer,10);assert.equal(patrol('q').support.reserve,30);
    assert.throws(()=>act('q','support-patrol',{...aid,requestId:'support-cap-test-002'}));
   }
-  if(i===2)assert.equal(patrol('p').buffer,0);
+  if(i===2){
+   assert.equal(patrol('p').buffer,0);
+   db.exec("UPDATE world_group_patrols SET support_ready=0 WHERE pilot='q'");
+   const aid={ship:ship('q'),encounter:patrol('q').id,target:'p',layer:'energy',requestId:'support-energy-227'};
+   const charge=db.prepare('INSERT OR REPLACE INTO world_ship_energy VALUES(?,?,?)');
+   const stored=id=>db.prepare('SELECT charge FROM world_ship_energy WHERE ship=?').get(ship(id)).charge;
+   charge.run(ship('q'),0,Date.now());charge.run(ship('p'),1,Date.now());
+   assert.throws(()=>act('q','support-patrol',aid),/capacitor/);
+   assert.equal(stored('p'),1);assert.equal(patrol('q').support.reserve,30);
+   charge.run(ship('q'),30,Date.now());
+   act('q','support-patrol',aid);
+   const after=stored('p'),sender=stored('q');
+   assert.ok(after>=11&&after<12);assert.ok(sender>=20&&sender<21);
+   assert.equal(patrol('q').support.reserve,20);
+   assert.equal(patrol('p').buffer,0);
+   assert(act('q','support-patrol',aid).replayed);
+   assert.equal(stored('p'),after);assert.equal(stored('q'),sender);
+  }
   id='p';db.exec('UPDATE world_weapon_magazines SET ready_at=0');
   req={...args[id],encounter:patrol(id).id,requestId:'group-attack-replay-'+i};
   act(id,'fire-patrol',req);assert.equal(patrol('p').hp,patrol('q').hp);

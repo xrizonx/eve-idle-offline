@@ -1,3 +1,6 @@
+## v0.3G-dev252
+Link fleet sensors to counter escort interference and adaptive defenses.
+
 ## v0.3G-dev251
 Allow research alongside scheduled production and reprice NPC matches across local tiers.
 

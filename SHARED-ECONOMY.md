@@ -1,4 +1,4 @@
-# Shared economy — dev251
+# Shared economy — dev252
 
 ## Shared mission progression and industry
 
@@ -53,6 +53,10 @@ Each pilot must consent to the blockade. Complete three siege waves, then defeat
 ## Mixed industry schedules and regional fills
 
 Idle intervals on an original can now be used for copying or research alongside scheduled manufacturing. Existing manufacturing reservations retain their terms. Immediate orders with NPC matching recheck local prices at each threshold, preserving player priority at equal prices and the order limit.
+
+## Fleet sensor links
+
+Sensor Booster I can boost your next primary hit by 40% or an active teammate’s by 20%. Both options cost five capacitor and share the ten-second electronic cooldown. The boost cancels interference and the blockade escort’s repeat-hit penalty for that attack. It expires at wave changes. The sender earns an electronic assist when the link adds damage.
 
 ## Siege and electronic warfare
 

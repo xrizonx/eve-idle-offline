@@ -219,7 +219,7 @@ if(inCombat){
  combat.append(patrolRack);
  const neutralized=patrol.disruption==='neutralize';
  if(patrol.turretBonus||patrol.missileBonus)combat.append(el('p',[patrol.turretBonus?'Turrets +'+patrol.turretBonus+'%':'',patrol.missileBonus?'Missiles +'+patrol.missileBonus+'%':''].filter(Boolean).join(' · ')));
- if(patrol.wave===4&&patrol.escort)combat.append(el('p',patrol.adapted?'Escort locked on you · −40% primary damage. Rotate attackers, paint the target, jam or suppress the escort.':'Clear shot · The escort adapts to consecutive primary hits by the same pilot.'));
+ if(patrol.wave===4&&patrol.escort)combat.append(el('p',patrol.adapted?'Escort locked on you · −40% primary damage. Rotate attackers, boost sensors, paint the target, jam or suppress the escort.':'Clear shot · The escort adapts to consecutive primary hits by the same pilot.'));
  if(patrol.interference)combat.append(el('p','Escort interference · Direct fire −'+patrol.interference+'% this turn. Use drones, boost sensors or suppress the escort.'));
  if(!neutralized&&patrol.wave===3&&patrol.escort&&!patrol.regrouped)combat.append(el('p','At half HP the escort restores 10% of maximum HP once. Tackle, jam or destroy the escort to prevent regrouping.'));
  if(patrol.tackle)combat.append(el('p','Escort suppressed · '+patrol.tackle+' turns remaining'));
@@ -318,10 +318,23 @@ if(patrol?.support){
  const {power,allies,ready,reserve}=patrol.support;
  combat.append(el('p','Defense buffer '+patrol.buffer+'/20 · Up to 10 spent per incoming hit for 3% protection per unit.'));
  if('capacitor' in power)combat.append(el('p','Transmitter reserve '+reserve+' · Sent '+patrol.sent+' · Resets each patrol'));
- if(!Object.keys(power).length&&!patrol.support.drones?.length)combat.append(el('p','Fit a capacitor transmitter, remote shield booster or armor repairer before patrol to support allies.'));
+ const link=(patrol.electronic||[]).find(m=>m.sensor);
+ if(!link&&!Object.keys(power).length&&!patrol.support.drones?.length)combat.append(el('p','Fit a sensor booster, capacitor transmitter, remote shield booster or armor repairer before patrol to support allies.'));
  for(const ally of allies){
   const row=el('div');row.className='lobby-archive-row';
-  row.append(el('span',ally.name+' · '+ally.hull+' · Shield '+ally.hp.shield+'/'+ally.max.shield+' · Armor '+ally.hp.armor+'/'+ally.max.armor+' · Buffer '+ally.buffer+'/20 · Capacitor '+ally.hp.energy+'/'+ally.max.energy+' GJ · Damage '+ally.contributed+' · Repairs '+ally.repaired+' · Sent '+ally.sent));
+  row.append(el('span',ally.name+' · '+ally.hull+' · Shield '+ally.hp.shield+'/'+ally.max.shield+' · Armor '+ally.hp.armor+'/'+ally.max.armor+' · Buffer '+ally.buffer+'/20 · Capacitor '+ally.hp.energy+'/'+ally.max.energy+' GJ · Damage '+ally.contributed+' · Repairs '+ally.repaired+' · Sent '+ally.sent+' · Electronic assists '+(ally.jams||0)));
+  if(ally.sensor||ally.adapted||ally.interference)row.append(el('span',ally.sensor?'Boosted +'+ally.sensor+'%':ally.adapted?'Escort lock −40%':'Interference −'+ally.interference+'%'));
+  if(link){
+   const b=el('button');b.type='button';row.append(b);
+   watch(b,now=>{
+    const cap=combatState.capacitor,wait=patrol.ewar_ready-now;
+    const short=Math.min(cap.cap,cap.charge+Math.max(0,now-v.now)*cap.recharge/1000)<link.cost;
+    b.disabled=!!ally.sensor||wait>0||short;
+    b.textContent='Link sensors +'+Math.round(link.sensor/2)+'% · '+link.cost+' cap'+(wait>0?' · '+remainingTime(wait):short?' · Recharging':'');
+    return wait>0||short;
+   });
+   b.onclick=()=>run(async()=>{await economyAction('support-patrol',{ship:f.activeShip,encounter:patrol.id,target:ally.pilot,layer:'sensor'});await refreshEconomy();});
+  }
   for(const [i,d] of (patrol.support.drones||[]).entries()){
    const layer=d.supportLayer,amount=Math.min(d.amount,ally.max[layer]-ally.hp[layer]);
    const b=el('button');b.type='button';

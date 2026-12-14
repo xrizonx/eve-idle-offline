@@ -382,6 +382,23 @@ book.append(el('h3','Your escrowed orders'));for(const o of v.mine){const row=el
 $('economy-panel').ontoggle=()=>{if($('economy-panel').open)run(()=>refreshEconomy());};$('economy-refresh').onclick=()=>run(()=>refreshEconomy());$('economy-pilot').onchange=()=>run(()=>refreshEconomy());$('economy-order').onsubmit=e=>{e.preventDefault();const a=Object.fromEntries(new FormData(e.currentTarget));if(!confirm('Place '+a.side+' limit order for '+a.quantity+' units at '+a.price+' ISK each? '+(a.standingNpc?'Keep matching NPC quotes until filled or cancelled, including while offline. ':a.includeNpc?'Include NPC quotes. ':'Players only. ')+'Unfilled quantity remains escrowed.'))return;run(async()=>{const r=await economyAction('place',{side:a.side,includeNpc:!!a.includeNpc,standingNpc:!!a.standingNpc,quantity:Number(a.quantity),price:Number(a.price)});await refreshEconomy();const fills=r.fills||[],q=fills.reduce((n,f)=>n+f.quantity,0),v=fills.reduce((n,f)=>n+f.value,0);if(q)alert('Matched '+q.toLocaleString()+' units for '+v.toLocaleString()+' ISK. NPC units: '+fills.filter(x=>x.npc).reduce((n,x)=>n+x.quantity,0)+'. Remaining: '+r.remaining.toLocaleString());});};
 run(refresh);
 
+function exportTrades(book,period,includeNpc,totals){
+ const cell=value=>{
+  let text=String(value);
+  if(/^[\s]*[=+@-]/.test(text))text="'"+text;
+  return '"'+text.replaceAll('"','""')+'"';
+ };
+ const lines=[['UTC date','Region','Item','Period days','Includes NPC','Volume','Low ISK','High ISK','Weighted average ISK','Trade value ISK']];
+ for(const [day,t] of [...totals].sort(([a],[b])=>a-b)){
+  lines.push([new Date(day*86400000).toISOString().slice(0,10),book.region,book.item,period,includeNpc?'yes':'no',
+   t.volume,t.low,t.high,(t.value/t.volume).toFixed(2),t.value]);
+ }
+ const csv=lines.map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
+ const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
+ const link=el('a');link.href=url;
+ link.download=['trades',book.region,book.item,period+'d',includeNpc?'all':'players',new Date(book.now).toISOString().slice(0,10)].join('-').replace(/[^a-zA-Z0-9_-]/g,'_')+'.csv';
+ document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
 function regionalMarket(v){
  const panel=el('details'),tools=el('div'),region=el('select'),order=el('select'),npc=el('input'),label=el('label');
  const list=el('div'),status=el('p'),refresh=el('button','Refresh prices');
@@ -395,7 +412,8 @@ function regionalMarket(v){
  const span=el('select');span.setAttribute('aria-label','Trade history period');
  for(const n of [30,90,365]){const opt=el('option','Last '+n+' days');opt.value=n;span.append(opt);}
  span.onchange=draw;
- trend.append(el('summary','Trade history (UTC)'),span,days);
+ const download=el('button','Export history CSV');download.type='button';download.disabled=true;
+ trend.append(el('summary','Trade history (UTC)'),span,download,days);
  panel.append(el('summary','Regional prices · '+v.item),tools,status,trend,list);
  let book;
  function levels(rows,vendor,side){
@@ -421,6 +439,9 @@ function regionalMarket(v){
    const t=totals.get(h.day)||{volume:0,value:0,low:Infinity,high:0};
    t.volume+=h.volume;t.value+=h.value;t.low=Math.min(t.low,h.low);t.high=Math.max(t.high,h.high);totals.set(h.day,t);
   }
+  download.disabled=!totals.size;
+  const includeNpc=npc.checked,snapshot=book;
+  download.onclick=()=>exportTrades(snapshot,period,includeNpc,totals);
   days.replaceChildren(el('p',totals.size?'Volume-weighted average and daily range in ISK · Bars show units traded':'No recorded trades for this selection since history began in dev185.'));
   const summary=x=>x.volume?(x.value/x.volume).toFixed(2)+' ISK · '+x.volume.toLocaleString()+' units':'No recorded trades';
   if(current.volume||prior.volume){

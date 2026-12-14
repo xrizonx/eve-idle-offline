@@ -1,3 +1,6 @@
+## v0.3G-dev203
+Export filtered regional trade history as chronological CSV with volume, value and weighted prices.
+
 ## v0.3G-dev202
 Preview material shortages and component build order using pilot efficiency, station inventory and blueprint research.
 

@@ -1,4 +1,4 @@
-# EvE-Offline-IDLEL3S v0.3G-dev201 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev203 — release roadmap
 
 ## dev201
 
@@ -69,9 +69,9 @@ The Station circuit links all five agent specializations. The shared game suppor
 | Area | Remaining parity work |
 | --- | --- |
 | Resources | Wormhole site variety and deeper resource chains |
-| Industry | Further invention paths and production planning |
+| Industry | Further invention paths and batch scheduling |
 | Missions | Additional mission variants, multi-stop agent courier missions, time bonuses and decline penalties |
-| Economy | Receipt retention and historical exports |
+| Economy | Receipt retention |
 | Fleets | Multiple cargo lines per stop and carrier-specific loads |
 | Qualification | Multi-worker concurrency, physical mobile devices and endurance testing |
 

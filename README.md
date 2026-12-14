@@ -1,4 +1,4 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev249
+# EvE-Offline-IDLEL3S — v0.3G-dev250
 
 ## Shared mission progression and industry
 
@@ -45,6 +45,10 @@ Tracking Enhancer I and Missile Guidance Enhancer I add 15% to matching turret a
 ## Research scheduling and order priority
 
 Copying and research on idle originals can reserve the next free slot. Fees are charged on installation and refunded on cancellation before completion. Standing NPC orders keep their place across local price changes, with each fill checked against the original price limit.
+
+## Four-wave fleet blockade
+
+Each pilot must consent to the blockade. Complete three siege waves, then defeat a cruiser for one final bounty. Its surge can defeat a full-health Corvette. While the escort is active, repeated primary hits from the same pilot lose 40% of base damage before rounding. Switch attackers, mark the primary with a target painter, charge a full jam or suppress the escort. Support actions and escort hits do not change the last primary attacker.
 
 ## Siege and electronic warfare
 

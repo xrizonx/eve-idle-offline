@@ -15,7 +15,7 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
   encounter TEXT NOT NULL,team TEXT NOT NULL,size INTEGER NOT NULL CHECK(size BETWEEN 2 AND 8),
   contributed INTEGER NOT NULL DEFAULT 0);
  CREATE INDEX IF NOT EXISTS world_group_team ON world_group_patrols(team)`);
- for(const column of ['repaired','support_ready','sent','buffer','jams','pending_jam','pending_field','turns']){
+ for(const column of ['repaired','support_ready','sent','buffer','jams','pending_jam','pending_field','last_primary','turns']){
   if(!db.prepare('PRAGMA table_info(world_group_patrols)').all().some(c=>c.name===column))
    db.exec('ALTER TABLE world_group_patrols ADD COLUMN '+column+' INTEGER NOT NULL DEFAULT 0');
  }
@@ -77,6 +77,7 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    missileBonus:100*passive('Missile Guidance Enhancer I')
   };
  }
+ const adapted=(g,r)=>g?.wave===4&&!!g.last_primary&&r.escort>0&&!suppressed(r)&&!r.paint&&r.signal<jamCap(g);
  const repairTurn=(g,r)=>g?.wave===2&&r.escort>0&&g.turns%3===1;
  const siphon=(g,r)=>g?.wave===3&&r.escort>0&&!surge(g,r);
  const jamCap=g=>1+2*(g?.wave||1);
@@ -120,7 +121,7 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    for(const member of team){
     const next=randomUUID();
     db.prepare("UPDATE world_npc_patrols SET hp=?,escort=10,paint=0,web=0,tackle=0,regrouped=0,sensor=0,nos_used=0,signal=0,dampen=0,disruption='',id=? WHERE id=?").run(hp,next,member.encounter);
-    db.prepare('UPDATE world_group_patrols SET turns=0,pending_field=0,pending_jam=0,wave=?,encounter=? WHERE pilot=?').run(wave,next,member.pilot);
+    db.prepare('UPDATE world_group_patrols SET turns=0,last_primary=0,pending_field=0,pending_jam=0,wave=?,encounter=? WHERE pilot=?').run(wave,next,member.pilot);
    }
    return {dealt,shot,wave,bounty:0,victory:false};
   }
@@ -148,7 +149,7 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
   f.hull,SHIPS[f.hull],skills,fitted.all(f.ship).map(x=>x.asset),MODULES);
  const hp=(f,m=max(f))=>{const d=damage.get(f.ship);return d?Object.fromEntries(Object.keys(m).map(k=>[k,Math.min(m[k],d[k])])):m;};
  const spec=(faction,wave=1)=>factions.patrolSpec(faction,wave,false);
- function state(f){const r=get.get(f.pilot),group=r&&membership.get(f.pilot,r.id),m=max(f),d=hp(f,m),faction=factions.patrolFaction[f.system],enemy=r&&spec(r.faction,group?.wave);return {capacitor:weapons.capacitor(f),health:d,maxHealth:m,droneRepairCost:resources.repairCost(f.ship),repairCost:resources.repairCost(f.ship)+Object.keys(m).reduce((n,k)=>n+m[k]-d[k],0),available:!!faction,patrol:r?{...r,...defenses(r,group,fitted.all(f.ship).map(m=>m.asset)),electronic:electronic(f,levels(f.pilot)),siphon:siphon(group,r),escortRepair:repairTurn(group,r)?2*group.size:0,signalMax:jamCap(group),jams:group?.jams||0,surge:surge(group,r),turns:group?.turns||0,wave:group?.wave||1,waves:group?.waves||1,name:enemy.name,damageProfile:enemy.damageProfile,sent:group?.sent,buffer:group?.buffer,repaired:group?.repaired,support:group&&r.status==='active'?support(f,group):null,groupSize:group?.size,contributed:group?.contributed,maxHp:enemy.maxHp*(group?.size||1),bounty:spec(r.faction,group?.waves).bounty}:null};}
+ function state(f){const r=get.get(f.pilot),group=r&&membership.get(f.pilot,r.id),m=max(f),d=hp(f,m),faction=factions.patrolFaction[f.system],enemy=r&&spec(r.faction,group?.wave);return {capacitor:weapons.capacitor(f),health:d,maxHealth:m,droneRepairCost:resources.repairCost(f.ship),repairCost:resources.repairCost(f.ship)+Object.keys(m).reduce((n,k)=>n+m[k]-d[k],0),available:!!faction,patrol:r?{...r,...defenses(r,group,fitted.all(f.ship).map(m=>m.asset)),electronic:electronic(f,levels(f.pilot)),siphon:siphon(group,r),escortRepair:repairTurn(group,r)?2*group.size:0,adapted:adapted(group,r),signalMax:jamCap(group),jams:group?.jams||0,surge:surge(group,r),turns:group?.turns||0,wave:group?.wave||1,waves:group?.waves||1,name:enemy.name,damageProfile:enemy.damageProfile,sent:group?.sent,buffer:group?.buffer,repaired:group?.repaired,support:group&&r.status==='active'?support(f,group):null,groupSize:group?.size,contributed:group?.contributed,maxHp:enemy.maxHp*(group?.size||1),bounty:spec(r.faction,group?.waves).bounty}:null};}
  function active(f){return get.get(f.pilot)?.status==='active';}
  function guard(f){if(active(f))throw Error('Finish or retreat from the active NPC patrol first');}
  function finish(f,r,status,hpLeft){db.prepare('UPDATE world_npc_patrols SET hp=?,status=?,ready_at=? WHERE pilot=?').run(hpLeft,status,Date.now()+COOLDOWN,f.pilot);}
@@ -239,13 +240,15 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    if(group)db.prepare('UPDATE world_group_patrols SET pending_jam=1 WHERE pilot=?').run(f.pilot);
    return {signal,dampen,unit:unit.id};
   }
+  const reduced=adapted(group,r);
+  const primaryDamage=n=>reduced&&n>0?Math.max(1,Math.round(n*.6)):n;
   let shot,dealt,left=r.hp;
   if(a.action==='drone-strike'){
    if(typeof a.unit!=='string'||!a.unit||!['primary','escort'].includes(a.target))throw Error('Select a drone and target');
    const escort=a.target==='escort';
    if(escort&&!r.escort)throw Error('Escort already destroyed');
    const damage=resources.volley(f,skills,mods,res,a.unit);
-   dealt=Math.min(escort?r.escort:r.hp,damage);
+   dealt=escort?Math.min(r.escort,damage):Math.min(r.hp,primaryDamage(damage));
    shot={unit:a.unit,target:a.target,droneDamage:dealt};
    if(escort){
     if(r.web){
@@ -266,11 +269,15 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    const missile=require('./expansion-v03d3').family(shot.weapon)==='missile';
    shot.enhancement=missile?effects.missileBonus:effects.turretBonus;
    shot.interference=effects.interference;
-   const direct=Math.min(r.hp,Math.max(1,Math.round(raw*mult*(1+shot.enhancement/100)*(1-shot.interference/100))));
-   shot.droneDamage=direct===r.hp?0:Math.min(r.hp-direct,resources.volley(f,skills,mods,res));
+   const direct=Math.min(r.hp,primaryDamage(Math.max(1,Math.round(raw*mult*(1+shot.enhancement/100)*(1-shot.interference/100)))));
+   shot.droneDamage=direct===r.hp?0:Math.min(r.hp-direct,primaryDamage(resources.volley(f,skills,mods,res)));
    dealt=direct+shot.droneDamage;left-=dealt;
   }
   const primary=left<r.hp;
+  if(primary&&group?.wave===4){
+   shot.adapted=reduced;
+   db.prepare('UPDATE world_group_patrols SET last_primary=(pilot=?) WHERE team=?').run(f.pilot,group.team);
+  }
   if(primary&&(r.paint||r.web)){
    shot.fieldBonus=Math.min(left,Math.ceil(dealt*(r.paint||r.web)/100));
    left-=shot.fieldBonus;dealt+=shot.fieldBonus;

@@ -1,3 +1,6 @@
+## v0.3G-dev250
+Add a separately consented four-wave blockade with adaptive escort defense and fleet counters.
+
 ## v0.3G-dev249
 Schedule research and copying and preserve standing NPC order priority across price tiers.
 

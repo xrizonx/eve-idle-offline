@@ -445,6 +445,60 @@ check('fleet marks and tackle survive restart and credit a support pilot only on
  act('p','select-ship',{ship:original});
  db.exec("UPDATE world_ledger_balances SET amount=100000 WHERE asset='ISK'");
 });
+check('blockade consent, rotating attackers, painter counter and final settlement',()=>{
+ const ids=['p','q'],pilot=id=>v(id).flight.combat.patrol,asset='Target Painter I';
+ db.prepare("INSERT OR REPLACE INTO world_ledger_balances VALUES('p',?,'Jita',1)").run(asset);
+ act('p','fit-module',{ship:ship('p'),asset});
+ const damp='Remote Sensor Dampener I';
+ db.prepare("INSERT OR REPLACE INTO world_ledger_balances VALUES('q',?,'Jita',1)").run(damp);
+ act('q','fit-module',{ship:ship('q'),asset:damp});
+ const reset=()=>db.exec('UPDATE world_ship_damage SET shield=500,armor=500,hull=500; UPDATE world_weapon_magazines SET ready_at=0,quantity=16; UPDATE world_npc_patrols SET ready_at=0,ewar_ready=0');
+ reset();
+ for(const id of ids)act(id,'undock');
+ const proposal=f('p','blockade-plan').plan;plan=proposal.id;
+ assert(proposal.blockade);assert.throws(()=>consent('p'));
+ assert.throws(()=>f('q','siege-ready',{plan,ship:ship('q')}));
+ for(const id of ids)f(id,'blockade-ready',{plan,ship:ship(id)});
+ assert.throws(()=>f('p','siege',{plan}));
+ f('p','blockade',{plan});
+ const wallets=ids.map(id=>v(id).wallet);
+ const fire=(id,extra={})=>{
+  const w=v(id).flight.weapons.find(w=>w.asset==='Projectile Turret');
+  return act(id,'fire-patrol',{ship:ship(id),weapon:w.asset,slot:w.slot,position:w.position,asset:w.ammo,encounter:pilot(id).id,...extra});
+ };
+ for(let wave=1;wave<=3;wave++){
+  reset();assert.equal(pilot('q').wave,wave);assert.equal(pilot('p').waves,4);
+  db.exec('UPDATE world_npc_patrols SET hp=1');
+  assert.equal(fire('p').combatResult.bounty,0);
+ }
+ assert.deepEqual(ids.map(id=>v(id).wallet),wallets);
+ assert.equal(pilot('q').signalMax,9);
+ reset();const first=fire('q').combatResult;
+ db.close();start();reopen();
+ assert(pilot('q').adapted);assert(!pilot('p').adapted);
+ reset();const repeat=fire('q').combatResult;
+ assert(repeat.shot.adapted);assert(repeat.dealt<first.dealt);
+ reset();assert(pilot('q').surge);
+ act('q','ewar-patrol',{ship:ship('q'),asset:damp,encounter:pilot('q').id});
+ const rotated=fire('p').combatResult;
+ assert(!rotated.defeated);assert(!rotated.shot.adapted);
+ assert(!pilot('q').adapted);assert(pilot('p').adapted);
+ reset();act('p','ewar-patrol',{ship:ship('p'),asset,encounter:pilot('p').id});
+ assert(!pilot('p').adapted);assert(fire('p').combatResult.shot.fieldBonus>0);
+ reset();db.exec('UPDATE world_npc_patrols SET hp=1');
+ const final={requestId:'blockade-final-250'};
+ const bounty=pilot('q').bounty;
+ assert.equal(bounty,2880);
+ assert(fire('q',final).combatResult.victory);assert(fire('q',final).replayed);
+ for(const [i,id] of ids.entries()){
+  assert.equal(v(id).wallet,wallets[i]+bounty);act(id,'dock');
+ }
+ const m=db.prepare('SELECT slot,position FROM world_ship_modules WHERE ship=? AND asset=?').get(ship('p'),asset);
+ act('p','unfit-module',{ship:ship('p'),asset,...m});
+ const support=db.prepare('SELECT slot,position FROM world_ship_modules WHERE ship=? AND asset=?').get(ship('q'),damp);
+ act('q','unfit-module',{ship:ship('q'),asset:damp,...support});
+ db.exec("UPDATE world_ledger_balances SET amount=100000 WHERE asset='ISK'");
+});
 check('docked and invalid gate denied',()=>{assert.throws(()=>f('p','plan',{system:'Perimeter'}));act('p','undock');act('q','undock');assert.throws(()=>f('p','plan',{system:'invalid'}));makePlan();assert.throws(()=>f('q','ready',{plan,ship:ship('p')}));assert.throws(()=>f('r','ready',{plan,ship:ship('r')}));});
 check('cooperative mining binds consent, command skill, cargo and atomic starts',()=>{
  db.exec("INSERT INTO world_pilot_skills VALUES('p','Fleet Command',3)");

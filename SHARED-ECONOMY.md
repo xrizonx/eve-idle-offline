@@ -1,4 +1,4 @@
-# Shared economy — dev257
+# Shared economy — dev258
 
 ## Shared mission progression and industry
 
@@ -73,6 +73,10 @@ Compare the NPC subtotal with the cheapest available combination of player and N
 ## Escort interception
 
 A web on the patrol or a personal or linked sensor boost unlocks Intercept escort. The attack uses a normal firing cycle, applies up to 5 base damage plus web and sensor bonuses, and leaves drone cycles available. It consumes the active web and sensor boost. It does not change the last primary attacker in a blockade.
+
+## Regional production sourcing
+
+For each missing input the planner checks reachable stations in the current region. It shows a route when one station can supply the full quantity for less or cover a local shortage. Ties favor fewer jumps. Costs include both NPC tiers and available player asks, excluding hauling.
 
 ## Siege and electronic warfare
 

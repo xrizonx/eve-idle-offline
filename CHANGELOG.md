@@ -1,3 +1,6 @@
+## v0.3G-dev258
+Compare full material quantities across reachable regional stations with both NPC tiers and player orders.
+
 ## v0.3G-dev257
 Allow web-assisted and sensor-linked escort interception with shared damage and replay protection.
 

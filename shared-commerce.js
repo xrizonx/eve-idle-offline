@@ -35,12 +35,16 @@ function open(db,{saleTax=()=>null}={}){
   FROM world_market_orders o JOIN pilots p ON p.id=o.owner JOIN accounts a ON a.id=p.account_id
   WHERE o.status='open' AND o.asset=? AND o.owner<>? AND a.suspended=0
   GROUP BY o.location,o.side,o.price ORDER BY o.location,o.side,CASE WHEN o.side='buy' THEN -o.price ELSE o.price END`);
- function regional(p,item,region=regionOf(p.station)){
-  if(typeof item!=='string'||!Object.hasOwn(MARKET_DIRECTORY,item)||!regions.includes(region))throw Error('Choose a catalog item and known region');
-  const now=Date.now(),margin=spread(p.id),routes=new Map([[p.station,[p.station]]]);
+ function stationRoutes(origin){
+  const routes=new Map([[origin,[origin]]]);
   for(const [system,path] of routes){
    for(const next of SYSTEMS[system].links)if(SYSTEMS[next]?.station&&!routes.has(next))routes.set(next,[...path,next]);
   }
+  return routes;
+ }
+ function regional(p,item,region=regionOf(p.station)){
+  if(typeof item!=='string'||!Object.hasOwn(MARKET_DIRECTORY,item)||!regions.includes(region))throw Error('Choose a catalog item and known region');
+  const now=Date.now(),margin=spread(p.id),routes=stationRoutes(p.station);
   const orders=new Map();
   for(const row of depth.all(item,p.id)){
    if(!orders.has(row.location))orders.set(row.location,{buy:[],sell:[]});
@@ -131,26 +135,41 @@ function open(db,{saleTax=()=>null}={}){
   const status={'trade-accept':'completed','trade-cancel':'cancelled','trade-decline':'declined'}[a.action];db.prepare('UPDATE world_direct_trades SET status=? WHERE id=?').run(status,t.id);return {tradeId:t.id,status};
  }
  function sourceCosts(p,sources){
+  const routes=stationRoutes(p.station);
+  const nearby=stations.filter(k=>k!==p.station&&routes.has(k)&&regionOf(k)===regionOf(p.station))
+   .sort((a,b)=>routes.get(a).length-routes.get(b).length||a.localeCompare(b));
   const now=Date.now(),margin=spread(p.id);
   return Object.entries(sources).map(([asset,needed])=>{
    const q=npc(p,asset,now,margin);
    const first=Math.min(needed,q?.availableToBuy||0);
    const second=Math.min(needed-first,q?.nextAsk?.amount||0);
-   const asks=depth.all(asset,p.id).filter(x=>x.location===p.station&&x.side==='sell');
-   if(first)asks.push({price:q.buyPrice,amount:first,npc:true});
-   if(second)asks.push({...q.nextAsk,npc:true});
-   // Stable sort leaves player orders ahead of equal-priced station stock.
-   asks.sort((a,b)=>a.price-b.price);
-   let short=needed,players=0,total=0n;
-   for(const ask of asks){
-    if(!short)break;
-    const units=Math.min(short,ask.amount);
-    short-=units;
-    if(!ask.npc)players+=units;
-    total+=BigInt(units)*BigInt(ask.price);
+   const offers=depth.all(asset,p.id).filter(x=>x.side==='sell');
+   function estimate(station,q){
+    const asks=offers.filter(x=>x.location===station);
+    const first=q?.availableToBuy,second=q?.nextAsk?.amount;
+    if(first)asks.push({price:q.buyPrice,amount:first,npc:true});
+    if(second)asks.push({...q.nextAsk,npc:true});
+    // Stable sort leaves player orders ahead of equal-priced station stock.
+    asks.sort((a,b)=>a.price-b.price);
+    let short=needed,players=0,total=0n;
+    for(const ask of asks){
+     if(!short)break;
+     const units=Math.min(short,ask.amount);
+     short-=units;
+     if(!ask.npc)players+=units;
+     total+=BigInt(units)*BigInt(ask.price);
+    }
+    return {players,npc:needed-short-players,short,cost:String(total)};
    }
-   const local={players,npc:needed-short-players,short,cost:String(total)};
-   return {asset,local,units:first+second,short:needed-first-second,
+   const local=estimate(p.station,q);
+   let alternative=null;
+   for(const station of nearby){
+    const offer=estimate(station,npc({id:p.id,station},asset,now,margin));
+    if(offer.short||(!local.short&&BigInt(offer.cost)>=BigInt(local.cost)))continue;
+    if(!alternative||BigInt(offer.cost)<BigInt(alternative.cost))
+     alternative={...offer,station,route:routes.get(station)};
+   }
+   return {asset,local,alternative,units:first+second,short:needed-first-second,
     cost:first*(q?.buyPrice||0)+second*(q?.nextAsk?.price||0)};
   });
  }

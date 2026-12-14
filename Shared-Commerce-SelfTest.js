@@ -127,6 +127,11 @@ pass('regional depth combines public station levels and preserves physical custo
  assert.deepEqual(mine.nextAsk,{price:scarce.buyPrice,amount:scarce.availableToBuy});
  assert.equal(scarce.nextAsk,null);
  const sourcing=require('./shared-commerce').open(db,{saleTax:()=>null}).sourceCosts;
+ const [regional]=sourcing({id:'p',station:'Jita'},{Scordite:10});
+ assert(regional.alternative);assert.equal(regional.alternative.route[0],'Jita');
+ assert.equal(regional.alternative.route.at(-1),regional.alternative.station);
+ assert(BigInt(regional.alternative.cost)<BigInt(regional.local.cost));
+ assert.equal(sourcing({id:'p',station:'Jita'},{Scordite:1000000})[0].alternative,null);
  const [cost]=sourcing({id:'q',station:'Perimeter'},{Scordite:scarce.availableToBuy+3});
  assert.equal(cost.short,3);assert.equal(cost.cost,scarce.availableToBuy*scarce.buyPrice);
  assert.equal(scarce.askDiscount,5);assert.equal(scarce.sellPrice,local.sellPrice);

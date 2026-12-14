@@ -608,6 +608,14 @@ if(f.docked){const search=el('input'),select=el('select'),desc=el('p'),buy=el('b
    for(const {asset,local} of q.plan.sourcing)line(asset,local.players.toLocaleString()+' player · '+local.npc.toLocaleString()+' NPC · '+BigInt(local.cost).toLocaleString()+' ISK'+(local.short?' · Still need '+local.short.toLocaleString():''));
    line('Combined subtotal',q.plan.sourcing.reduce((n,x)=>n+BigInt(x.local.cost),0n).toLocaleString()+' ISK');
   }
+  const alternatives=q.plan.sourcing.filter(x=>x.alternative);
+  if(alternatives.length){
+   report.append(el('h4','Regional options for the full quantity'),el('p','Each route starts here. Prices exclude hauling and no cargo moves automatically.'));
+   for(const {asset,local,alternative:a} of alternatives){
+    line(asset+' · '+a.station,BigInt(a.cost).toLocaleString()+' ISK · '+(local.short?'Covers local shortage':'Save '+(BigInt(local.cost)-BigInt(a.cost)).toLocaleString()+' ISK'));
+    report.append(el('small',a.route.join(' → ')));
+   }
+  }
   report.append(el('p',(!q.owned?'Final blueprint required. ':'')+(!q.trained?'Training required. ':'')+'Estimate uses station stock and original research. No items or job slots reserved.'));
  });
  function describeJob(){resetPlan();const o=f.industry.offers.find(x=>x.asset===select.value),originalJobs=o?f.industry.jobs.filter(j=>!j.copy&&j.asset===o.asset&&j.station===f.system):[];

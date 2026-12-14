@@ -1,3 +1,6 @@
+## v0.3G-dev223
+Use the same trained and fitted defense capacities for offline ships, shared patrol health, fleet support and shared fit previews.
+
 ## v0.3G-dev222
 Group shared patrol health, risk and firing controls and enable actions as server-timed reloads and cooldowns expire.
 

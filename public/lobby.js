@@ -167,7 +167,9 @@ if(f.docked){const search=el('input');search.placeholder='Search module or skill
   const cap=f.fitting.capacity;
   result.textContent=(info.eligible?'Compatible':'Training needed')+' · After fitting '+asset+
    ' · CPU '+info.used.cpu+'/'+Number(cap.cpu.toFixed(2))+' · PG '+info.used.grid+'/'+Number(cap.grid.toFixed(2))+
-   ' · Cargo '+info.holds.cargo.toLocaleString()+' m³ · Gate travel '+info.travelMs/1000+' s'+(info.moduleFactor?' · Hull and training ×'+Number(info.moduleFactor.toFixed(4))+' module damage':'');
+   ' · Cargo '+info.holds.cargo.toLocaleString()+' m³ · Gate travel '+info.travelMs/1000+' s'+
+   (info.maxHealth?' · Max HP after fit · Shield '+info.maxHealth.shield+' · Armor '+info.maxHealth.armor+' · Hull '+info.maxHealth.hull:'')+
+   (info.moduleFactor?' · Hull and training ×'+Number(info.moduleFactor.toFixed(4))+' module damage':'');
  });
  function describe(){
   revision++;result.textContent='';

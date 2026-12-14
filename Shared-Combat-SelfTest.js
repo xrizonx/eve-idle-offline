@@ -8,6 +8,25 @@ try{start();db.exec(`CREATE TABLE accounts(id TEXT PRIMARY KEY,suspended INTEGER
  db.prepare('INSERT INTO world_pilot_skills VALUES(?,?,?)').run('p','Gunnery',1);for(const [asset,amount] of [['Projectile Turret',1],['Energy Turret',1],['EMP S',30],['Multifrequency S',1],['Lead Charge S',10]])seed(asset,amount);
  act('fit-module',{ship,asset:'Projectile Turret'});act('fit-module',{ship,asset:'Energy Turret'});const w=(name='Projectile Turret')=>v().flight.weapons.find(x=>x.asset===name),args=(name='Projectile Turret')=>({ship,slot:w(name).slot,position:w(name).position,weapon:name});const load=(asset,quantity,extra={})=>act('load-ammo',{...args(),asset,quantity,source:'station',...extra});const ready=()=>db.prepare('UPDATE world_weapon_magazines SET reload_at=0,ready_at=0 WHERE ship=?').run(ship);
  const combat=()=>v().flight.combat,patrol=()=>combat().patrol,fire=(extra={})=>act('fire-patrol',{...args(),asset:'EMP S',encounter:patrol().id,...extra});
+ check('defensive skills and fitting match offline health without resetting stored damage',()=>{
+  const g=require('./game'),offline=g.fresh(),levels={Engineering:3,'Shield Management':4,'Hull Plating':2,'Shield Operation':1};
+  const insert=db.prepare('INSERT INTO world_pilot_skills VALUES(?,?,?)');
+  for(const [k,n] of Object.entries(levels))insert.run('p',k,n);
+  seed('Shield Extender',1);
+  const preview=act('fit-preview',{ship,asset:'Shield Extender'});
+  act('fit-module',{ship,asset:'Shield Extender'});
+  const row=v().flight.fitting.modules.find(m=>m.asset==='Shield Extender');
+  Object.assign(offline.skills,levels);
+  offline.ship='Corvette';offline.modules=['Shield Extender'];
+  const {shield,armor,hull}=g.limits(offline);
+  assert.deepEqual(combat().maxHealth,{shield,armor,hull});
+  assert.deepEqual(preview.maxHealth,combat().maxHealth);
+  db.prepare('INSERT INTO world_ship_damage VALUES(?,?,?,?)').run(ship,10,20,15);
+  act('unfit-module',{ship,slot:row.slot,position:row.position,asset:row.asset});
+  assert.deepEqual(combat().health,{shield:10,armor:20,hull:15});
+  db.prepare('DELETE FROM world_ship_damage WHERE ship=?').run(ship);
+  for(const k of Object.keys(levels))db.prepare('DELETE FROM world_pilot_skills WHERE pilot=? AND skill=?').run('p',k);
+ });
  check('start requires undocked loaded weapon',()=>{assert.throws(()=>act('start-patrol',{ship}));act('undock');assert.throws(()=>act('start-patrol',{ship}));act('dock');load('EMP S',16);ready();act('undock');act('start-patrol',{ship});assert.equal(patrol().status,'active');assert.equal(patrol().hp,30);});
  check('foreign pilot, stale encounter, practice and travel blocked',()=>{assert.throws(()=>act('fire-patrol',{...args(),asset:'EMP S',encounter:patrol().id},'p','b'));assert.throws(()=>fire({encounter:'wrong'}));assert.throws(()=>act('practice-fire',{...args(),asset:'EMP S'}));assert.throws(()=>act('dock'));assert.throws(()=>act('jump',{system:'Perimeter'}));assert.throws(()=>act('start-mining'));assert.equal(w().quantity,16);});
  check('first shot damage and retaliation atomically consume ammo',()=>{const r=fire().combatResult;assert.ok(r.dealt>0&&r.incoming>0);assert.equal(w().quantity,15);assert.ok(patrol().hp<30);assert.ok(combat().health.shield<combat().maxHealth.shield);assert.throws(()=>fire());});

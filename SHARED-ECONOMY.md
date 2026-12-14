@@ -1,4 +1,8 @@
-# Shared economy — dev220
+# Shared economy — dev223
+
+## Combat and Operations
+
+Operations shows estimated damage, drone deployment and capacitor stability. Shared patrols show health and ammunition cooldowns alongside firing controls. Shared fitting previews and patrols use the offline layer capacity calculations for skills and modules. Shared patrols remain turn-based.
 
 ## Hull mastery
 

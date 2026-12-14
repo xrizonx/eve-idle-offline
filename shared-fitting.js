@@ -49,7 +49,8 @@ function open(db){
   try{used=validateSharedFit(f.hull,mods.map(m=>m.asset),skills);}
   catch(error){return {eligible,reason:error.message};}
   const moduleFactor=mastery(asset,skills)?require('./expansion-v03d3').weaponFactor({ship:f.hull,skills},asset):undefined;
-  return {eligible,used,moduleFactor,holds:holdCapacity(h,skills,moduleBonus(f,'cargo',mods)),
+  const maxHealth=require('./defense').sharedLimits(f.hull,h,skills,mods.map(m=>m.asset),MODULES);
+  return {eligible,used,moduleFactor,maxHealth,holds:holdCapacity(h,skills,moduleBonus(f,'cargo',mods)),
    travel:travelFactor(h,skills,moduleBonus(f,'travel',mods))};
  }
  function miningBonus(f){

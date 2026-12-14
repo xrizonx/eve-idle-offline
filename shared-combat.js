@@ -63,15 +63,18 @@ function open(db,weapons,onVictory=()=>{},wrecks){
  const put=db.prepare('INSERT INTO world_ship_damage VALUES(?,?,?,?) ON CONFLICT(ship) DO UPDATE SET shield=excluded.shield,armor=excluded.armor,hull=excluded.hull');
  const balance=db.prepare("SELECT amount FROM world_ledger_balances WHERE owner=? AND asset='ISK' AND location='global'");
  const setBalance=db.prepare("UPDATE world_ledger_balances SET amount=? WHERE owner=? AND asset='ISK' AND location='global'");
- const max=f=>{const h=SHIPS[f.hull];return Object.fromEntries(['shield','armor','hull'].map(k=>[k,Math.max(1,Math.round(h[k]||h.hp/3))]));};
- const hp=f=>{const m=max(f),d=damage.get(f.ship);return d?Object.fromEntries(Object.keys(m).map(k=>[k,Math.min(m[k],d[k])])):m;};
+ const fitted=db.prepare('SELECT asset FROM world_ship_modules WHERE ship=?');
+ const levels=id=>Object.fromEntries(trained.all(id).map(x=>[x.skill,x.level]));
+ const max=(f,skills=levels(f.pilot))=>require('./defense').sharedLimits(
+  f.hull,SHIPS[f.hull],skills,fitted.all(f.ship).map(x=>x.asset),MODULES);
+ const hp=(f,m=max(f))=>{const d=damage.get(f.ship);return d?Object.fromEntries(Object.keys(m).map(k=>[k,Math.min(m[k],d[k])])):m;};
  const spec=faction=>factions.patrolSpec(faction,1,false);
- function state(f){const r=get.get(f.pilot),group=r&&membership.get(f.pilot,r.id),m=max(f),d=hp(f),faction=factions.patrolFaction[f.system];return {health:d,maxHealth:m,repairCost:Object.keys(m).reduce((n,k)=>n+m[k]-d[k],0),available:!!faction,patrol:r?{...r,name:spec(r.faction).name,sent:group?.sent,buffer:group?.buffer,repaired:group?.repaired,support:group&&r.status==='active'?support(f,group):null,groupSize:group?.size,contributed:group?.contributed,maxHp:spec(r.faction).maxHp*(group?.size||1),bounty:spec(r.faction).bounty}:null};}
+ function state(f){const r=get.get(f.pilot),group=r&&membership.get(f.pilot,r.id),m=max(f),d=hp(f,m),faction=factions.patrolFaction[f.system];return {health:d,maxHealth:m,repairCost:Object.keys(m).reduce((n,k)=>n+m[k]-d[k],0),available:!!faction,patrol:r?{...r,name:spec(r.faction).name,sent:group?.sent,buffer:group?.buffer,repaired:group?.repaired,support:group&&r.status==='active'?support(f,group):null,groupSize:group?.size,contributed:group?.contributed,maxHp:spec(r.faction).maxHp*(group?.size||1),bounty:spec(r.faction).bounty}:null};}
  function active(f){return get.get(f.pilot)?.status==='active';}
  function guard(f){if(active(f))throw Error('Finish or retreat from the active NPC patrol first');}
  function finish(f,r,status,hpLeft){db.prepare('UPDATE world_npc_patrols SET hp=?,status=?,ready_at=? WHERE pilot=?').run(hpLeft,status,Date.now()+COOLDOWN,f.pilot);}
  function act(f,a){if(a.ship!==f.ship)throw Error('Active ship changed; refresh combat controls');if(f.arrival_at)throw Error('Complete travel first');const r=get.get(f.pilot);
-  if(a.action==='repair-ship'){if(!f.docked||active(f))throw Error('Dock before repairing');const m=max(f),d=hp(f),cost=Object.keys(m).reduce((n,k)=>n+m[k]-d[k],0);if(a.price!==cost||cost===0)throw Error('Repair quote changed or no damage');const n=balance.get(f.pilot)?.amount||0;if(n<cost)throw Error('Insufficient ISK for repair');setBalance.run(n-cost,f.pilot);put.run(f.ship,m.shield,m.armor,m.hull);return {cost};}
+  if(a.action==='repair-ship'){if(!f.docked||active(f))throw Error('Dock before repairing');const m=max(f),d=hp(f,m),cost=Object.keys(m).reduce((n,k)=>n+m[k]-d[k],0);if(a.price!==cost||cost===0)throw Error('Repair quote changed or no damage');const n=balance.get(f.pilot)?.amount||0;if(n<cost)throw Error('Insufficient ISK for repair');setBalance.run(n-cost,f.pilot);put.run(f.ship,m.shield,m.armor,m.hull);return {cost};}
   if(f.docked)throw Error('Undock before engaging a patrol');
   if(a.action==='start-patrol'||a.action==='start-risk-patrol'){const risk=a.action==='start-risk-patrol';if(risk)wrecks.prepare(f);const faction=factions.patrolFaction[f.system];if(!faction)throw Error('No supported patrol here');if(r&&(r.status==='active'||r.ready_at>Date.now()))throw Error('Patrol active or on cooldown');if(!weapons.state(f,false).some(w=>w.ready))throw Error('Prepare a loaded weapon first');const d=hp(f);if(d.hull<=1)throw Error('Repair the ship before combat');const id=randomUUID();db.prepare(`INSERT INTO world_npc_patrols(pilot,id,ship,system,faction,hp,status,ready_at,risk) VALUES(?,?,?,?,?,?,'active',0,?) ON CONFLICT(pilot) DO UPDATE SET id=excluded.id,ship=excluded.ship,system=excluded.system,faction=excluded.faction,hp=excluded.hp,status='active',ready_at=0,risk=excluded.risk`).run(f.pilot,id,f.ship,f.system,faction,spec(faction).maxHp,Number(risk));return {encounter:id,risk};}
   if(!r||r.status!=='active'||r.ship!==f.ship||r.system!==f.system||r.id!==a.encounter)throw Error('Active patrol changed; refresh');
@@ -96,7 +99,7 @@ function open(db,weapons,onVictory=()=>{},wrecks){
   const shot={...weapons.act(f,{...a,action:'practice-fire'}),practice:false},target=spec(r.faction),charge=ammo[shot.ammo];
   // Initial turn-based balance, not full tactical simulation. Canonical faction resistance and ammo damage profile.
   const res=factions.resist(target),mult=1-charge.profile.reduce((n,x,i)=>n+x*res[i],0);
-  const skills=Object.fromEntries(trained.all(f.pilot).map(x=>[x.skill,x.level]));
+  const skills=levels(f.pilot);
   const factor=require('./expansion-v03d3').weaponFactor({skills,ship:f.hull},shot.weapon);
   const raw=SHIPS[f.hull].dps*(1+damageTraining(skills)+Math.max(0,Number(MODULES[shot.weapon]?.[5])||0)*factor)*charge.damage;
   const dealt=Math.max(1,Math.min(r.hp,Math.round(raw*mult))),left=r.hp-dealt;
@@ -108,7 +111,7 @@ function open(db,weapons,onVictory=()=>{},wrecks){
   if(!left){const n=balance.get(f.pilot)?.amount||0;if(n+target.bounty>MAX)throw Error('Wallet limit reached');setBalance.run(n+target.bounty,f.pilot);finish(f,r,'victory',0);onVictory(f);return {dealt,bounty:target.bounty,victory:true,shot,...(r.risk?{wreck:wrecks.npc(f,r)}:{})};}
   const boost=Math.min(10,group?.buffer||0);
   if(boost)db.prepare('UPDATE world_group_patrols SET buffer=buffer-? WHERE pilot=?').run(boost,f.pilot);
-  let incoming=Math.max(1,Math.ceil(target.dps*5*(1-skillBonus(skills,'defense'))*(1-boost*.03))),d=hp(f),remaining=incoming;for(const k of ['shield','armor','hull']){const n=Math.min(d[k]-(k==='hull'&&!r.risk?1:0),remaining);d[k]-=n;remaining-=n;}
+  let incoming=Math.max(1,Math.ceil(target.dps*5*(1-skillBonus(skills,'defense'))*(1-boost*.03))),d=hp(f,max(f,skills)),remaining=incoming;for(const k of ['shield','armor','hull']){const n=Math.min(d[k]-(k==='hull'&&!r.risk?1:0),remaining);d[k]-=n;remaining-=n;}
   if(r.risk&&d.hull===0){finish(f,r,'defeated',left);return {dealt,incoming,defeated:true,shot,...wrecks.destroy(f,r)};}
   put.run(f.ship,d.shield,d.armor,d.hull);if(d.hull===1){finish(f,r,'defeated',left);return {dealt,incoming,defeated:true,shot};}
   db.prepare('UPDATE world_npc_patrols SET hp=? WHERE pilot=?').run(left,f.pilot);return {dealt,incoming,shot};

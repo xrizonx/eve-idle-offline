@@ -270,8 +270,48 @@ check('ECM wing shares one avoided retaliation and earns support credit',()=>{
  const w=v('q').flight.weapons[0],fire={ship:ship('q'),weapon:w.asset,slot:w.slot,position:w.position,asset:w.ammo,encounter:pilot('q').id};
  assert(act('q','fire-patrol',fire).combatResult.jammed);
  assert.equal(pilot('p').signal,0);assert.equal(pilot('p').jams,1);
+ db.exec("UPDATE world_weapon_magazines SET ready_at=0; UPDATE world_combat_drones SET ready_at=0; UPDATE world_pilot_skills SET level=5 WHERE pilot='p' AND skill='Electronic Warfare'");
+ act('p','drone-strike',{...jam,target:'dampen'});
+ assert.equal(pilot('q').dampen,26);
+ db.exec('UPDATE world_combat_drones SET ready_at=0');
+ assert.throws(()=>act('p','drone-strike',jam));
+ assert.equal(act('q','fire-patrol',fire).combatResult.shot.dampened,26);
+ assert.equal(pilot('p').dampen,0);assert.equal(pilot('p').jams,2);
  db.exec('UPDATE world_npc_patrols SET hp=1; UPDATE world_weapon_magazines SET ready_at=0');
  act('q','fire-patrol',fire);assert.equal(v('p').wallet,before+180);
+ for(const id of ['p','q'])act(id,'dock');
+ act('p','select-ship',{ship:original});
+});
+check('siege binds three-wave consent, persists each wave and pays contributors once',()=>{
+ const original=ship('p'),carrier=v('p').flight.ships.find(x=>x.hull==='Venture').id;
+ act('p','select-ship',{ship:carrier});
+ const beforeSiege=v('p').wallet,pilot=id=>v(id).flight.combat.patrol;
+ db.exec('UPDATE world_npc_patrols SET ready_at=0; UPDATE world_weapon_magazines SET ready_at=0; UPDATE world_combat_drones SET ready_at=0');
+ for(const id of ['p','q'])act(id,'undock');
+ const w=v('q').flight.weapons[0],fire={ship:ship('q'),weapon:w.asset,slot:w.slot,position:w.position,asset:w.ammo};
+ const siege=f('p','siege-plan').plan;plan=siege.id;assert(siege.siege);
+ assert.throws(()=>f('p','assault-ready',{plan,ship:carrier}));
+ for(const id of ['p','q'])f(id,'siege-ready',{plan,ship:ship(id)});
+ assert.throws(()=>f('p','assault',{plan}));
+ f('p','siege',{plan});
+ const wallet=v('q').wallet;
+ for(let wave=1;wave<=3;wave++){
+  const target=pilot('q');
+  assert.equal(target.wave,wave);assert.equal(target.waves,3);assert.equal(target.signalMax,1+2*wave);
+  assert.equal(target.signal,0);assert.equal(v('q').wallet,wallet);
+  if(wave===3){
+   db.exec('UPDATE world_group_patrols SET turns=1');
+   assert(pilot('p').surge);
+  }
+  db.exec('UPDATE world_npc_patrols SET hp=1; UPDATE world_weapon_magazines SET ready_at=0');
+  const cmd={...fire,encounter:target.id,requestId:'siege-final-shot-'+wave};
+  const result=act('q','fire-patrol',cmd).combatResult;
+  assert.equal(result.victory,wave===3);
+  db.close();start();reopen();
+  assert(act('q','fire-patrol',cmd).replayed);
+  if(wave===3){assert(target.bounty>0);assert.equal(v('q').wallet,wallet+target.bounty);}
+ }
+ assert.equal(v('p').wallet,beforeSiege);
  for(const id of ['p','q'])act(id,'dock');
  act('p','select-ship',{ship:original});
  db.exec("UPDATE world_ledger_balances SET amount=100000 WHERE asset='ISK'");

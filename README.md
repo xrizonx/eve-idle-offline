@@ -1,4 +1,4 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev238
+# EvE-Offline-IDLEL3S — v0.3G-dev239
 
 ## Shared mission progression and industry
 
@@ -7,6 +7,12 @@ Each material efficiency level on an original reduces new copy fees by 2%. Each 
 Claim newly accepted missions within six hours for 20% extra LP. The base reward remains available until mission expiry. Declining another offer from the same agent within four hours reduces agent standing by 0.05, corporation standing by 0.025 and faction standing by 0.0125. The mission panel shows the penalty window.
 
 New manufacturing quotes apply the same training and research calculation in both modes. Each shared research level counts as two offline levels. Materials round up per run. Installed jobs keep their original reservations and finish times.
+
+## Siege and electronic warfare
+
+Three-wave sieges require separate consent from every pilot. Health and cooldowns carry over. Wave three requires seven signal points for a jam and the escort boosts every second retaliation. Surviving contributors receive one final bounty.
+
+An ECM drone can instead dampen the next hit by 20% per point of strength, capped at 50%. Electronic Warfare levels III to V each add 10% of base strength to either mode. A partial jam prevents dampening until the jam is spent. Both effects clear on wave changes.
 
 ## Shared patrols, couriers and production
 

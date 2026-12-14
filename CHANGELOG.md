@@ -1,3 +1,6 @@
+## v0.3G-dev239
+Add opt-in three-wave fleet sieges, ECM dampening and Electronic Warfare training bonuses.
+
 ## v0.3G-dev238
 Apply blueprint research to copy fees and duration, and show both savings before installation.
 

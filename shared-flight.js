@@ -34,8 +34,9 @@ function open(db){
  const fitting=require('./shared-fitting').open(db), weapons=require('./shared-weapons').open(db);
  const missions=require('./shared-missions').open(db,require('./shared-treasury').open(db),fitting,f=>limits(f).cargo-Number(used(f,'cargo')));
  const wrecks=require('./shared-wrecks').open(db,add);
- const combat=require('./shared-combat').open(db,weapons,missions.victory,wrecks);
+
  const resources=require('./shared-resources').open(db,fitting), industry=require('./shared-industry').open(db,fitting);
+ const combat=require('./shared-combat').open(db,weapons,missions.victory,wrecks,resources);
  const exploration=require('./shared-exploration').open(db,fitting,add,(f,asset)=>{
   const hold=holdFor(f,asset);
   return {hold,free:Math.max(0,Math.floor((limits(f)[hold]-Number(used(f,hold)))/volume(asset)))};
@@ -180,7 +181,8 @@ function open(db){
   }
   if(p.cycle_ready)throw Error('Claim or cancel mining before moving or changing cargo');
   if(f.arrival_at&&action!=='arrive')throw Error('Complete travel before other flight actions');
-  if(combat.active(f)&&!['support-patrol','fire-patrol','retreat-patrol','load-ammo'].includes(action))combat.guard(f);
+  const wingCommand=['deploy-drone','recall-drone'].includes(action)&&Object.hasOwn(require('./game').DRONES,a.asset)&&require('./game').DRONES[a.asset].dps>0;
+  if(combat.active(f)&&!wingCommand&&!['support-patrol','fire-patrol','retreat-patrol','load-ammo'].includes(action))combat.guard(f);
   if(['hack-exploration','start-exploration','claim-exploration','cancel-exploration'].includes(action)){
    const explorationResult=exploration.act(f,a);
    if(action==='claim-exploration'&&['data','relic'].includes(a.kind)&&explorationResult.quantity>0)missions.victory(f,'exploration');

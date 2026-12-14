@@ -1,3 +1,6 @@
+## v0.3G-dev226
+Share bay and bandwidth between mining and combat drones. Apply trained combat wings to patrol shots with recall, deployment and a persistent five-second cooldown.
+
 ## v0.3G-dev225
 Persist ship capacitor charge and regenerate by elapsed time using trained and fitted stats. Show shot costs and charge readiness in shared patrols.
 

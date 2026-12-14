@@ -6,7 +6,7 @@ const {SHIPS,SYSTEMS,MODULES,damageTraining}=require('./game');
 const factions=require('./npc-factions');
 const {ammo}=require('./weapon-runtime');
 const COOLDOWN=120000, MAX=1000000000000000;
-function open(db,weapons,onVictory=()=>{},wrecks){
+function open(db,weapons,onVictory=()=>{},wrecks,resources){
  db.exec(`CREATE TABLE IF NOT EXISTS world_ship_damage(ship TEXT PRIMARY KEY REFERENCES world_owned_ships(id),shield INTEGER NOT NULL CHECK(shield>=0),armor INTEGER NOT NULL CHECK(armor>=0),hull INTEGER NOT NULL CHECK(hull>=1));
  CREATE TABLE IF NOT EXISTS world_npc_patrols(pilot TEXT PRIMARY KEY REFERENCES world_flight_pilots(pilot),id TEXT NOT NULL UNIQUE,ship TEXT NOT NULL REFERENCES world_owned_ships(id),system TEXT NOT NULL,faction TEXT NOT NULL,hp INTEGER NOT NULL CHECK(hp>=0),status TEXT NOT NULL CHECK(status IN ('active','victory','retreated','defeated')),ready_at INTEGER NOT NULL CHECK(ready_at>=0));`);
  if(!db.prepare('PRAGMA table_info(world_npc_patrols)').all().some(c=>c.name==='risk'))db.exec('ALTER TABLE world_npc_patrols ADD COLUMN risk INTEGER NOT NULL DEFAULT 0 CHECK(risk IN(0,1))');
@@ -102,7 +102,9 @@ function open(db,weapons,onVictory=()=>{},wrecks){
   const skills=levels(f.pilot);
   const factor=require('./expansion-v03d3').weaponFactor({skills,ship:f.hull},shot.weapon);
   const raw=SHIPS[f.hull].dps*(1+damageTraining(skills)+Math.max(0,Number(MODULES[shot.weapon]?.[5])||0)*factor)*charge.damage;
-  const dealt=Math.max(1,Math.min(r.hp,Math.round(raw*mult))),left=r.hp-dealt;
+  const direct=Math.min(r.hp,Math.max(1,Math.round(raw*mult)));
+  shot.droneDamage=direct===r.hp?0:Math.min(r.hp-direct,resources.volley(f,skills,fitted.all(f.ship).map(m=>m.asset),res));
+  const dealt=direct+shot.droneDamage,left=r.hp-dealt;
   const group=membership.get(f.pilot,r.id);
   if(group){
    const result=strike(f,r,target,dealt,left,shot,group);

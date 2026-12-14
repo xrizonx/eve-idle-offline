@@ -50,6 +50,40 @@ try{start();db.exec(`CREATE TABLE accounts(id TEXT PRIMARY KEY,suspended INTEGER
  check('dock and quoted repair restore persistent damage',()=>{act('dock');const cost=combat().repairCost,before=v().wallet;assert.ok(cost>0);assert.throws(()=>act('repair-ship',{ship,price:cost+1}));act('repair-ship',{ship,price:cost});assert.equal(v().wallet,before-cost);assert.deepEqual(combat().health,combat().maxHealth);});
  check('retreat persists cooldown without bounty',()=>{db.prepare('UPDATE world_npc_patrols SET ready_at=0 WHERE pilot=?').run('p');ready();act('undock');act('start-patrol',{ship});const before=v().wallet;act('retreat-patrol',{ship,encounter:patrol().id});assert.equal(patrol().status,'retreated');assert.equal(v().wallet,before);assert.throws(()=>act('start-patrol',{ship}));});
  check('defeat retains one hull HP, no bounty',()=>{db.prepare('UPDATE world_npc_patrols SET ready_at=0 WHERE pilot=?').run('p');ready();act('start-patrol',{ship});db.prepare('UPDATE world_ship_damage SET shield=0,armor=0,hull=2 WHERE ship=?').run(ship);const before=v().wallet;assert.equal(fire().combatResult.defeated,true);assert.equal(combat().health.hull,1);assert.equal(patrol().status,'defeated');assert.equal(v().wallet,before);act('dock');});
+ check('mixed bay separates mining payloads and patrol volleys, with cooldown and replay protection',()=>{
+  seed('Projectile Turret',1);seed('EMP S',30);
+  db.exec("INSERT INTO world_pilot_skills VALUES('p','Drones',2),('p','Mining',1)");
+  act('buy-ship',{hull:'Venture'});
+  const id=v().flight.ships.find(x=>x.hull==='Venture').id;
+  act('select-ship',{ship:id});
+  const drone={ship:id,asset:'Light Combat Drone I'},miner={ship:id,asset:'Mining Drone I'};
+  for(const a of [drone,miner]){
+   act('buy-drone',{...a,price:a===drone?6000:4000,quantity:1});
+   act('load-drone',a);
+  }
+  assert.equal(v().flight.drones.yield,6);
+  act('fit-module',{ship:id,asset:'Projectile Turret'});
+  const shot={ship:id,slot:'high',position:0,weapon:'Projectile Turret',asset:'EMP S'};
+  act('load-ammo',{...shot,quantity:12,source:'station'});
+  db.exec("UPDATE world_npc_patrols SET ready_at=0; UPDATE world_weapon_magazines SET reload_at=0");
+  act('undock');act('start-patrol',{ship:id});
+  shot.encounter=patrol().id;
+  assert.throws(()=>act('recall-drone',miner));
+  act('recall-drone',drone);
+  assert.equal(act('fire-patrol',shot).combatResult.shot.droneDamage,0);
+  act('deploy-drone',drone);
+  db.exec('UPDATE world_weapon_magazines SET ready_at=0; UPDATE world_npc_patrols SET hp=100');
+  const request={...shot,requestId:'combat-drone-shot-226'};
+  const hit=act('fire-patrol',request).combatResult;
+  assert.ok(hit.shot.droneDamage>0);
+  assert(act('fire-patrol',request).replayed);
+  assert.equal(patrol().hp,100-hit.dealt);
+  db.exec('UPDATE world_weapon_magazines SET ready_at=0');
+  assert.equal(act('fire-patrol',shot).combatResult.shot.droneDamage,0);
+  act('retreat-patrol',{ship:id,encounter:shot.encounter});
+  act('dock');act('unload-drone',drone);
+  assert.equal(stock(drone.asset),1);
+ });
  check('other pilot has independent patrol and integrity',()=>{assert.equal(act('view',{},'q','b').flight.combat.patrol,null);assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');});
  console.log('TOTAL '+n);
 }finally{db?.close();fs.rmSync(dir,{recursive:true,force:true});}

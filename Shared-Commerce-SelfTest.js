@@ -139,6 +139,12 @@ pass('regional depth combines public station levels and preserves physical custo
  assert.equal(e.sweepNpc(),2);assert.equal(e.sweepNpc(),0);
  assert.equal(balance('q','ISK'),wallet+scarce.buyPrice-local.buyPrice);
  assert.equal(view('q').npcFills.filter(x=>x.player_order===standing.orderId).length,2);
+ db.prepare("UPDATE world_npc_vendor_usage SET sold=? WHERE station='Perimeter' AND asset='Scordite'").run(local.availableToBuy-1);
+ const bulk=()=>act('place',{item:'Scordite',side:'buy',quantity:3,price:scarce.buyPrice,includeNpc:true,requestId:'regional-tier-order-251'},'q');
+ const opening=balance('q','ISK');
+ assert.deepEqual(bulk().fills.map(x=>[x.price,x.quantity]),[[local.buyPrice,1],[scarce.buyPrice,2]]);
+ assert(bulk().replayed);
+ assert.equal(balance('q','ISK'),opening-local.buyPrice-2*scarce.buyPrice);
  fund('q',item,50,'Perimeter');
  const place=(quantity,price)=>act('place',{item,quantity,price,side:'sell'},'q');
  const o=place(5,103);place(7,103);place(3,105);

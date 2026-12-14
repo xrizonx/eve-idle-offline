@@ -108,26 +108,31 @@ function open(db,{eligible=()=>true,saleTax=()=>null}={}){
    const customer={id:owner,station:location};
    const quote=vendor?.npc(customer,asset);
    if(persist&&!quote)throw Error('No station vendor for this item');
-   if(quote){
+   function insertVendor(quote,start){
+    if(!quote)return;
     const unit=side==='buy'?quote.buyPrice:quote.sellPrice;
     const available=side==='buy'?quote.availableToBuy:quote.availableToSell;
     if(available&&(side==='buy'?unit<=price:unit>=price)){
      // Preserve the player book's FIFO order, including every equal-price offer.
-     const i=candidates.findIndex(o=>side==='buy'?o.price>unit:o.price<unit);
-     candidates.splice(i<0?candidates.length:i,0,{npc:true,price:unit,remaining:available});
+     const i=candidates.findIndex((o,j)=>j>=start&&(side==='buy'?o.price>unit:o.price<unit));
+     candidates.splice(i<0?candidates.length:i,0,{npc:true,price:unit,remaining:available,quote:quote.quote});
     }
    }
+   insertVendor(quote,0);
    let remaining=quantity;const fills=[];
-   for(const maker of candidates){if(!remaining)break;
+   for(let i=0;remaining&&i<candidates.length;i++){
+    const maker=candidates[i];
     if(maker.npc){
      const n=Math.min(remaining,maker.remaining),buying=side==='buy';
      // Release just this slice of escrow. The vendor debits the true price
      // and updates the shared quota and tax in the same transaction.
      const release=buying?move(escrow,owner,'ISK','global',cost(n,price)):move(escrow,owner,asset,location,n);
-     ledger.transfer(require('node:crypto').createHash('sha256').update(rid+':vendor').digest('hex'),[release]);
-     const sale=vendor.act(customer,{action:'npc-'+side,asset,quantity:n,quote:quote.quote});
+     ledger.transfer(require('node:crypto').createHash('sha256').update(rid+':vendor:'+fills.length).digest('hex'),[release]);
+     const sale=vendor.act(customer,{action:'npc-'+side,asset,quantity:n,quote:maker.quote});
      fills.push({npc:true,quantity:n,price:sale.unit,value:sale.value,refund:buying?cost(n,price)-sale.value:0});
-     remaining-=n;continue;
+     remaining-=n;
+     if(remaining)insertVendor(vendor.npc(customer,asset),i+1);
+     continue;
     }
     if(!eligible(maker.owner))continue;const q=Math.min(remaining,maker.remaining),v=cost(q,maker.price),buy=side==='buy'?{owner,escrow,price}:maker,sell=side==='sell'?{owner,escrow}:maker,refund=cost(q,buy.price)-v;
     const legs=[...proceeds(buy.escrow,sell.owner,v),move(sell.escrow,buy.owner,asset,location,q)];if(refund)legs.push(move(buy.escrow,buy.owner,'ISK','global',refund));

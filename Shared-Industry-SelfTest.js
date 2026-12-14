@@ -111,6 +111,12 @@ pass('queued manufacture reserves inputs, persists dates and rejects stale start
  const queued=list().find(j=>j.id===second);
  assert.equal(queued.starts,before.starts);assert.equal(queued.readyAt,queued.starts+before.duration);
  assert.equal(list().find(j=>j.id===third).starts,queued.readyAt);
+ const research=act('research-quote',{asset,kind:'te'});
+ assert(research.available);assert.equal(research.starts,list().find(j=>j.id===third).readyAt);
+ const follow=installResearch(asset,'te');
+ reopen();assert.equal(list().find(j=>j.id===follow).starts,research.starts);
+ assert(!quote().available);
+ act('cancel-job',{job:follow});
  assert.throws(()=>act('deliver-job',{job:second}));
  act('cancel-job',{job:second});assert.equal(list().find(j=>j.id===third).starts,queued.readyAt);
  for(const job of [third,first])act('cancel-job',{job});

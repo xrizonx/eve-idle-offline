@@ -1,3 +1,6 @@
+## v0.3G-dev251
+Allow research alongside scheduled production and reprice NPC matches across local tiers.
+
 ## v0.3G-dev250
 Add a separately consented four-wave blockade with adaptive escort defense and fleet counters.
 

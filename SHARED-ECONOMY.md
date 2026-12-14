@@ -1,4 +1,4 @@
-# Shared economy — dev250
+# Shared economy — dev251
 
 ## Shared mission progression and industry
 
@@ -49,6 +49,10 @@ Copying and research on idle originals can reserve the next free slot. Fees are 
 ## Four-wave fleet blockade
 
 Each pilot must consent to the blockade. Complete three siege waves, then defeat a cruiser for one final bounty. Its surge can defeat a full-health Corvette. While the escort is active, repeated primary hits from the same pilot lose 40% of base damage before rounding. Switch attackers, mark the primary with a target painter, charge a full jam or suppress the escort. Support actions and escort hits do not change the last primary attacker.
+
+## Mixed industry schedules and regional fills
+
+Idle intervals on an original can now be used for copying or research alongside scheduled manufacturing. Existing manufacturing reservations retain their terms. Immediate orders with NPC matching recheck local prices at each threshold, preserving player priority at equal prices and the order limit.
 
 ## Siege and electronic warfare
 

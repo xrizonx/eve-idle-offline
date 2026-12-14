@@ -95,7 +95,7 @@ function open(db,fitting){
   return null;
  }
  function originalStart(f,k,active,duration){
-  if(active.some(j=>!j.copy&&j.station===f.system&&j.asset===k))return null;
+  // Manufacturing terms are frozen at installation. Research and copying still lock the original until delivery.
   return schedule(f,k,active,duration,null);
  }
  function state(f){const local=new Map(owned.all(f.pilot,f.system).map(x=>[x.asset,x]));return {paths,copies:copies.all(f.pilot,f.system),queueLimit,limit:slots(f),researchMax:RESEARCH_MAX,jobs:jobs.all(f.pilot),offers:PRODUCTS.map(asset=>({asset,invented:exclusive.has(asset),price:price(asset),owned:local.has(asset),me:local.get(asset)?.me||0,te:local.get(asset)?.te||0,materials:recipes[asset]}))};}

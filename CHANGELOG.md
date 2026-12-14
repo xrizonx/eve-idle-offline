@@ -1,3 +1,6 @@
+## v0.3G-dev219
+Apply class and lineage training to ship manufacturing, display matching skills and verify cross-mode quote timing.
+
 ## v0.3G-dev218
 Apply ore, ice and gas training to processing quotes and harvest rates, with stale quote protection and cross-mode tests.
 

@@ -360,6 +360,7 @@ if(f.docked){const search=el('input'),select=el('select'),desc=el('p'),buy=el('b
   if(version!==revision)return;
   const line=(label,value)=>{const row=el('div');row.className='lobby-archive-row';row.append(el('span',label),el('strong',value));report.append(row);};
   report.replaceChildren(el('h4',q.runs+' × '+q.asset+' · '+Math.ceil(q.duration/1000)+' s final job'));
+  if(q.construction)report.append(el('p','Build time −'+q.construction.percent+'% · '+q.construction.skills.join(' · ')));
   for(const [k,n] of Object.entries(q.reserved))line(k+' × '+n,q.missing[k]?'Need '+q.missing[k]:'In stock');
   if(q.plan.components.length)report.append(el('h4','Build missing components in this order'));
   for(const c of q.plan.components)line(c.asset+' × '+c.quantity,c.jobs+' job(s)'+(c.owned?'':' · Original needed'));

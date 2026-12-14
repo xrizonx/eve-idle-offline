@@ -35,7 +35,25 @@ function processingBonus(levels,asset,gas=false){
 function refinedUnits(base,quantity,level,percent){
  return Math.floor(base*quantity*(10+level)*(100+percent)/1000);
 }
+const {raceIDs}=require('./ship-roadmap.json');
+function construction(levels,name,h){
+ if(!h)return null;
+ const group=h.shipClass||name;
+ const capital=/Titan|Supercarrier|Carrier|Dreadnought|Force Auxiliary|Capital Industrial/.test(group);
+ const industrial=h.role==='mine'||h.role==='transport';
+ const size={small:'Small',medium:'Medium',large:'Large'}[h.weaponSize];
+ const skills=[capital?'Capital Ship Construction':'Advanced '+(industrial?'Industrial':size)+' Ship Construction'];
+ if(capital&&/Titan|Supercarrier|Lancer|Command Carrier/.test(group))skills.push('Advanced Capital Ship Construction');
+ const race=h.requires?.['Upwell Hauler']||h.requires?.['Upwell Freighter']?'Upwell':({1:'Caldari',2:'Minmatar',4:'Amarr',8:'Gallente'})[raceIDs[name]];
+ if(race)skills.push(race+' Starship Engineering');
+ if(raceIDs[name]===135)skills.push('Triglavian Quantum Engineering');
+ return {skills,percent:skills.reduce((n,k)=>n+2*(levels[k]||0),0)};
+}
 const specialEffects={
+ 'Capital Ship Construction':'−2% capital hull manufacturing time',
+ 'Advanced Capital Ship Construction':'−2% titan, supercarrier, lancer and command carrier manufacturing time',
+ 'Triglavian Quantum Engineering':'−2% Triglavian ship manufacturing time',
+
  'Gas Cloud Harvesting':'+1 gas unit per fitted harvester before hull bonuses',
  'Gas Decompression Efficiency':'+3% shared condensate output',
  Reprocessing:'+2% ore and ice refining yield',
@@ -50,6 +68,8 @@ const specialEffects={
  'Salvage Drone Specialization':'+3% drone salvage power and +1 percentage point to recovery chance',
  'Sentry Drone Interfacing':'+5% sentry drone damage'
 };
+for(const size of ['Small','Medium','Large','Industrial'])specialEffects['Advanced '+size+' Ship Construction']='−2% '+size.toLowerCase()+' non-capital hull manufacturing time';
+for(const race of ['Caldari','Minmatar','Amarr','Gallente','Upwell'])specialEffects[race+' Starship Engineering']='−2% '+race+' ship manufacturing time';
 for(const skill of new Set(Object.values(processingSkills))){
  const assets=Object.keys(processingSkills).filter(k=>processingSkills[k]===skill);
  specialEffects[skill]='+3% refining yield for '+assets.join(', ');
@@ -99,4 +119,4 @@ function preview(levels,skill,key){
  const percent=n=>(100*bonus(levels,skill.effect,n)).toFixed(3)+'%';
  return 'Total '+labels[skill.effect]+' '+percent(0)+((levels[key]||0)<5?' → '+percent(1):' · Max level');
 }
-module.exports={processingBonus,refinedUnits,miningDroneFactor,droneFactor,install,bonus,labels,preview};
+module.exports={construction,processingBonus,refinedUnits,miningDroneFactor,droneFactor,install,bonus,labels,preview};

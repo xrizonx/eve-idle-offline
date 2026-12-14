@@ -113,6 +113,29 @@ pass('drone boosts mining and cannot be unloaded mid-cycle',()=>{const ship=view
 pass('drone wing persists restart and stays with hull',()=>{db.close();db=new DatabaseSync(file);db.exec('PRAGMA foreign_keys=ON');e=open(db);const v=view(),ship=v.flight.activeShip,old=v.flight.ships.find(x=>x.id!==ship);assert.equal(v.flight.drones.count,2);action('select-ship',{ship:old.id});assert.equal(view().flight.drones.count,0);action('select-ship',{ship});action('unload-drone',{asset:'Mining Drone I',ship});assert.equal(stock('Mining Drone I'),2);assert.equal(view().flight.drones.count,1);});
 const asset='Antimatter Charge S';let job;const fund=db.prepare('INSERT INTO world_ledger_balances VALUES(?,?,?,?) ON CONFLICT(owner,asset,location) DO UPDATE SET amount=excluded.amount');
 pass('blueprint location and purchase replay',()=>{const o=view().flight.industry.offers.find(x=>x.asset===asset),r={asset,price:o.price,requestId:'blueprint-replay-001'};assert(!o.owned);action('buy-blueprint',r);assert(action('buy-blueprint',r).replayed);assert.throws(()=>action('buy-blueprint',{asset,price:o.price}));assert(!view('q').flight.industry.offers.find(x=>x.asset===asset).owned);});
+pass('ship production matches hull class and lineage, preserving material reservations',()=>{
+ const {construction}=require('./skill-effects'),g=require('./game');
+ for(const [name,h] of Object.entries(g.SHIPS)){
+  const info=construction({},name,h);
+  for(const skill of info.skills)assert.ok(g.SKILL_DATA[skill],name+' '+skill);
+ }
+ const asset='Packaged Paladin',quote=()=>action('industry-quote',{asset,quantity:2});
+ const old=quote();
+ db.exec("INSERT INTO world_pilot_skills VALUES('p','Advanced Large Ship Construction',3),('p','Amarr Starship Engineering',2)");
+ try{
+  const current=quote();assert.equal(current.construction.percent,10);
+  assert.equal(action('industry-quote',{asset:'Packaged Golem',quantity:2}).construction.percent,6);
+  assert.deepEqual(current.reserved,old.reserved);
+  assert.ok(current.duration<old.duration*.91);
+  const offline=g.fresh();
+  offline.blueprints.Paladin={recipe:'Paladin',runs:null,location:'Jita',me:0,te:0};
+  Object.assign(offline.skills,{'Advanced Large Ship Construction':3,'Amarr Starship Engineering':2});
+  const local=g.quoteJob(offline,{key:'Paladin',qty:2},false);
+  assert.deepEqual(local.construction,current.construction);
+  assert.equal(Math.ceil(local.duration*1000),current.duration);
+  assert.throws(()=>action('install-job',{asset,quantity:2,quote:old.quote}),/changed/);
+ }finally{db.exec("DELETE FROM world_pilot_skills WHERE pilot='p' AND skill IN ('Advanced Large Ship Construction','Amarr Starship Engineering')");}
+});
 pass('quote reports missing and rejects stale terms',()=>{const q=action('industry-quote',{asset,quantity:5});assert(!q.available);fund.run('p','Tritanium','Jita',10);assert.throws(()=>action('install-job',{asset,quantity:6,quote:q.quote}));});
 pass('job installation reserves inputs exactly once',()=>{const q=action('industry-quote',{asset,quantity:5}),r={asset,quantity:5,quote:q.quote,requestId:'job-install-replay-01'};assert(q.available);job=action('install-job',r).industryResult.id;assert(action('install-job',r).replayed);assert.equal(stock('Tritanium'),5);assert.throws(()=>action('install-job',{asset,quantity:5,quote:q.quote}));assert.throws(()=>action('deliver-job',{job}));});
 pass('foreign job and cancellation protection',()=>{assert.throws(()=>action('cancel-job',{job},'q'));action('cancel-job',{job});assert.equal(stock('Tritanium'),10);assert.throws(()=>action('cancel-job',{job}));});

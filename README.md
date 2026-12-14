@@ -1,4 +1,8 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev218
+# EvE-Offline-IDLEL3S — v0.3G-dev219
+
+## Ship production
+
+Matching construction and engineering skills each reduce ship build time by 2% per level in addition to the production pool. Job previews show the applicable skills. The specific reduction leaves material reservations unchanged.
 
 ## Resource and drone training
 

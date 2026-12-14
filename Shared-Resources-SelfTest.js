@@ -34,6 +34,9 @@ pass('individual drone commands preserve bay inventory and bind receipts',()=>{
  assert.throws(()=>action('deploy-drone',r));
  assert.throws(()=>action('recall-drone',{...cmd,ship:'other'}));
  assert.equal(view().flight.drones.yield,6);
+ db.exec("SAVEPOINT drone_mastery; INSERT INTO world_pilot_skills VALUES('p','Mining Drone Specialization',5)");
+ try{assert.equal(view().flight.drones.yield,8);}
+ finally{db.exec('ROLLBACK TO drone_mastery; RELEASE drone_mastery');}
  assert.equal(view().flight.drones.count,2);
  action('recall-drone',cmd);
  assert.throws(()=>action('recall-drone',cmd));

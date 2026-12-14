@@ -1,3 +1,6 @@
+## v0.3G-dev217
+Apply matching size, faction, sentry, handling, repair and salvage drone skills and unify the mining drone specialization bonus across modes.
+
 ## v0.3G-dev216
 Show trained module mastery and combined combat multipliers in shared fitting and search by matching skill.
 

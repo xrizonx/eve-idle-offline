@@ -118,6 +118,13 @@ pass('specialized hull progression preserves old pilot access but gates another 
  assert.equal(s.legacyHulls.filter(k=>k===id).length,1);
  assert.throws(purchase,/Marauders/);
 });
+pass('drone training distinguishes size, faction, sentries and utility roles',()=>{
+ const {DRONES}=require('./game'),{droneFactor}=require('./skill-effects');
+ const levels={'Gallente Drone Specialization':5,'Light Drone Operation':4,'Sentry Drone Interfacing':2,'Repair Drone Operation':3,'Mining Drone Specialization':5,'Salvage Drone Operation':2};
+ for(const [name,expected] of Object.entries({'Ogre I':1.15,'Hobgoblin II':1.35,'Hornet I':1.2,'Vespa I':1,'Offline Thermal Sentry II':1.1,'Mining Drone I':1.25,'Salvage Drone II':1.1,'Offline Light Shield Repair Drone I':1.15})){
+  assert.ok(Math.abs(droneFactor(levels,name,DRONES[name])-expected)<1e-8,name);
+ }
+});
 pass('published ship catalog supports training, travel and physical hull packages',()=>{
  const {SHIPS,ITEMS,RECIPES,travelFactor,SKILL_DATA}=require('./game'),data=require('./ship-roadmap.json');
  const names=Object.values(data.groups).flat(),offers=new Set(v().flight.shipCatalog.map(x=>x.hull));

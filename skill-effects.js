@@ -21,6 +21,35 @@ const labels={production:'manufacturing time reduction',damage:'base damage',def
  mining:'ore laser yield',training:'training speed',market:'NPC spread reduction',travel:'travel time reduction',cargo:'cargo capacity'};
 const tracks={production:'Industry',damage:'Combat',defense:'Engineering',cargo:'Ships',travel:'Ships',market:'Support',training:'Core',mining:'Mining'};
 const pools={};
+const droneEffects={
+ 'Drone Navigation':'+5% independent combat drone speed',
+ 'Drone Sharpshooting':'+5% independent drone optimal range',
+ 'Drone Avionics':'+2 km independent drone control range',
+ 'Advanced Drone Avionics':'+1 km independent drone control range',
+ 'Mining Drone Specialization':'+5% mining drone yield',
+ 'Repair Drone Operation':'+5% allied drone repair amount',
+ 'Salvage Drone Operation':'+5% drone salvage power and +2 percentage points to recovery chance',
+ 'Salvage Drone Specialization':'+3% drone salvage power and +1 percentage point to recovery chance',
+ 'Sentry Drone Interfacing':'+5% sentry drone damage'
+};
+for(const size of ['Light','Medium','Heavy'])droneEffects[size+' Drone Operation']='+5% '+size.toLowerCase()+' mobile combat drone damage';
+const racialDrones={Amarr:['Acolyte','Infiltrator','Praetor'],Caldari:['Hornet','Vespa','Wasp'],
+ Gallente:['Hobgoblin','Hammerhead','Ogre'],Minmatar:['Warrior','Valkyrie','Berserker']};
+for(const [race,names] of Object.entries(racialDrones))droneEffects[race+' Drone Specialization']='+3% damage for '+names.join(', ');
+const miningDroneFactor=levels=>1+.05*(levels['Mining Drone Specialization']||0);
+function droneFactor(levels,name,d){
+ if(d.yield)return miningDroneFactor(levels);
+ if(d.salvage)return 1+.05*(levels['Salvage Drone Operation']||0)+.03*(levels['Salvage Drone Specialization']||0);
+ if(d.supportAmount)return 1+.05*(levels['Repair Drone Operation']||0);
+ if(!d.dps)return 1;
+ if(d.sentry)return 1+.05*(levels['Sentry Drone Interfacing']||0);
+ const size=d.bandwidth>=25?'Heavy':d.bandwidth>=10?'Medium':'Light';
+ let factor=1+.05*(levels[size+' Drone Operation']||0);
+ for(const [race,names] of Object.entries(racialDrones)){
+  if(names.includes(name.split(' ')[0]))factor+=.03*(levels[race+' Drone Specialization']||0);
+ }
+ return factor;
+}
 function install(skills){
  for(const [group,entries] of Object.entries(groups)){
   for(const [typeID,name] of entries){
@@ -34,7 +63,7 @@ function install(skills){
    const rank=/Titan|Capital|Dreadnought|Carrier/.test(name)?5:/Advanced|Specialization|Strategic|Mastery|Large/.test(name)?3:2;
    (pools[effect]??=[]).push(name);
    skills[name]={typeID,publishedGroup:group,category:group,track:tracks[effect],rank,effect,requires:{[base]:rank-1},
-    description:'Each level adds 1 point to '+labels[effect]+'. Shared bonus = 25% × points / (100 + points).'};
+    description:(droneEffects[name]?droneEffects[name]+' per level. ':'')+'Each level adds 1 point to '+labels[effect]+'. Shared bonus = 25% × points / (100 + points).'};
   }
  }
 }
@@ -48,4 +77,4 @@ function preview(levels,skill,key){
  const percent=n=>(100*bonus(levels,skill.effect,n)).toFixed(3)+'%';
  return 'Total '+labels[skill.effect]+' '+percent(0)+((levels[key]||0)<5?' → '+percent(1):' · Max level');
 }
-module.exports={install,bonus,labels,preview};
+module.exports={miningDroneFactor,droneFactor,install,bonus,labels,preview};

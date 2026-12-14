@@ -1,4 +1,5 @@
 'use strict';
+const {miningDroneFactor}=require('./skill-effects');
 // Shared resource stock is depleted only when a completed cycle is claimed.
 // All mutation methods run inside the caller's SQLite transaction.
 const {SYSTEMS,SHIPS,DRONES,ITEMS}=require('./game');
@@ -147,7 +148,7 @@ function open(db,fitting){
   return n+(spec[4]==='droneYield'?spec[5]:0);
  },0);
  const factor=require('./expansion-v03g81').factor({ship:f.hull,skills:l});
- return {flight:flight(f.ship),wing,count,volume,bandwidth,limit:Math.min(5,l.Drones||0),bay:h.droneBay||0,bandwidthLimit:h.bandwidth||0,yield:Math.floor(base*(1+.1*(l.Drones||0)+.1*(l['Mining Drone Operation']||0)+bonus)*factor+1e-9),offers:includeCatalog?Object.entries(DRONES).filter(([k,d])=>d.yield>0&&ITEMS[k]&&Number.isSafeInteger(ITEMS[k].price)&&ITEMS[k].price>0).map(([asset,d])=>({asset,price:ITEMS[asset].price,volume:d.vol,bandwidth:d.bandwidth,yield:d.yield,requires:d.requires,eligible:fitting.reqMet(l,d.requires),stock:qty(f,asset)})):[]};}
+ return {flight:flight(f.ship),wing,count,volume,bandwidth,limit:Math.min(5,l.Drones||0),bay:h.droneBay||0,bandwidthLimit:h.bandwidth||0,yield:Math.floor(base*miningDroneFactor(l)*(1+.1*(l.Drones||0)+.1*(l['Mining Drone Operation']||0)+bonus)*factor+1e-9),offers:includeCatalog?Object.entries(DRONES).filter(([k,d])=>d.yield>0&&ITEMS[k]&&Number.isSafeInteger(ITEMS[k].price)&&ITEMS[k].price>0).map(([asset,d])=>({asset,price:ITEMS[asset].price,volume:d.vol,bandwidth:d.bandwidth,yield:d.yield,requires:d.requires,eligible:fitting.reqMet(l,d.requires),stock:qty(f,asset)})):[]};}
  function act(f,a){const command=['recall-drone','deploy-drone'].includes(a.action);
  if((!command&&!f.docked)||f.arrival_at||a.ship!==f.ship)throw Error('Dock with the selected ship to manage mining drones');const k=a.asset;if(typeof k!=='string'||!Object.hasOwn(DRONES,k)||!DRONES[k].yield||!Object.hasOwn(ITEMS,k))throw Error('Invalid mining drone');const d=DRONES[k],stock=qty(f,k),wing=drones(f,false),owned=wing.wing.find(x=>x.asset===k)?.amount||0;
  const resting=wing.wing.find(x=>x.asset===k)?.standby||0;

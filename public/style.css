@@ -487,3 +487,12 @@ header{background:#111d2a}.card,#status,.kpi{border-color:var(--border)}.card>h3
 @media(max-width:700px){.skill-results{max-height:58vh}.training-workspace .skill-filters label:first-child{flex-basis:100%}}
 
 .ship-cards .hull-mastery button{width:100%;white-space:normal;margin:5px 0;min-height:34px;overflow-wrap:anywhere}
+
+.ops-readout,.ops-resists{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+.ops-readout>div,.ops-resists>div{display:grid;gap:5px;background:#081926;border:1px solid #254156;border-radius:6px;padding:10px}
+.ops-readout small,.ops-resists small{color:#a9c4d5;font-size:12px}
+.ops-readout strong,.ops-resists b{font-variant-numeric:tabular-nums;color:#dcf4ff;font-size:16px}
+.ops-resists progress{width:100%;height:7px;accent-color:#e3ab68}
+.ops-scan{border-left:3px solid #5cbed5;background:#102c3e;padding:10px;color:#acf0fd}
+.ops-actions button:disabled{opacity:.8;color:#a3cbd9;cursor:default}
+@media(max-width:650px),(min-width:1081px) and (max-width:1450px){.ops-readout,.ops-resists{grid-template-columns:repeat(2,minmax(0,1fr))}}

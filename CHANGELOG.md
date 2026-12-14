@@ -1,3 +1,6 @@
+## v0.3G-dev221
+Show live combat estimates, target resistances and search status in Operations and prevent accidental restarts.
+
 ## v0.3G-dev220
 Show the next unqueued hull mastery level and its travel and combat effects, with direct access to skill details and shared training plans.
 

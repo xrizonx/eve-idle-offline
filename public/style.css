@@ -496,3 +496,14 @@ header{background:#111d2a}.card,#status,.kpi{border-color:var(--border)}.card>h3
 .ops-scan{border-left:3px solid #5cbed5;background:#102c3e;padding:10px;color:#acf0fd}
 .ops-actions button:disabled{opacity:.8;color:#a3cbd9;cursor:default}
 @media(max-width:650px),(min-width:1081px) and (max-width:1450px){.ops-readout,.ops-resists{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.patrol-vitals,.patrol-rack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.patrol-vitals>div,.patrol-slot{display:grid;gap:5px;border:1px solid #2c4559;background:#081926;border-radius:6px;padding:10px;overflow-wrap:anywhere;color:#c8ddeb}
+.patrol-vitals progress{width:100%;height:10px;accent-color:#70caff}
+.patrol-armor progress{accent-color:#e1b96b}
+.patrol-hull progress,.patrol-target progress{accent-color:#ef8883}
+.patrol-target,.patrol-risk,.patrol-reward{grid-column:1/-1}
+.patrol-risk{color:#ffab9a}
+.patrol-slot small,.patrol-reward{color:#88dac6}
+.patrol-rack{grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
+@media(max-width:540px){.patrol-vitals{grid-template-columns:1fr}.patrol-vitals>div{grid-template-columns:1fr auto}.patrol-vitals progress{grid-column:1/-1}}

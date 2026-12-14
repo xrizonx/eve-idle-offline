@@ -1,3 +1,6 @@
+## v0.3G-dev222
+Group shared patrol health, risk and firing controls and enable actions as server-timed reloads and cooldowns expire.
+
 ## v0.3G-dev221
 Show live combat estimates, target resistances and search status in Operations and prevent accidental restarts.
 

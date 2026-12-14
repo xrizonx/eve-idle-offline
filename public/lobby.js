@@ -554,7 +554,7 @@ if(f.docked){const search=el('input'),select=el('select'),desc=el('p'),buy=el('b
   run(async()=>{
    const q=await economyAction('copy-quote',{asset:select.value,quantity});
    if(q.reason)throw Error(q.reason);
-   if(!confirm('Copy '+q.asset+' for '+q.runs+' runs · '+q.fee.toLocaleString()+' ISK · '+q.duration/1000+' seconds?'))return;
+   if(!confirm('Copy '+q.asset+' for '+q.runs+' runs · ME '+q.me+' (−'+2*q.me+'% fee) · TE '+q.te+' (−'+2*q.te+'% time) · '+q.fee.toLocaleString()+' ISK · '+q.duration/1000+' seconds?'))return;
    await economyAction('install-copy',{asset:q.asset,quantity,quote:q.quote});await refreshEconomy();
   });
  };

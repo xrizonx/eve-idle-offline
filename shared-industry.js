@@ -111,8 +111,9 @@ function open(db,fitting){
  function copyQuote(f,k,runs){
   if(!f.docked||f.arrival_at||!supported.has(k)||!Number.isInteger(runs)||runs<1||runs>100)throw Error('Choose 1–100 copy runs while docked');
   const skill=fitting.levels(f.pilot).Research||0,r=levels(f,k),active=jobs.all(f.pilot);
-  const fee=Math.ceil(Math.max(100,ITEMS[k].price*.05)*runs);
-  const terms={asset:k,station:f.system,runs,me:r.me,te:r.te,fee,duration:Math.round(120000*runs*(1-.05*skill))};
+  const baseFee=Math.ceil(Math.max(100,ITEMS[k].price*.05)*runs);
+  const fee=Math.ceil(baseFee*(100-2*r.me)/100);
+  const terms={asset:k,station:f.system,runs,me:r.me,te:r.te,fee,duration:Math.round(120000*runs*(1-.05*skill)*(1-.02*r.te))};
   const count=db.prepare('SELECT COUNT(*) n FROM world_blueprint_copies WHERE pilot=?').get(f.pilot).n;
   const reason=!skill?'Train Research I':!bp.get(f.pilot,f.system,k)?'Original required':
    !free(f,k,active)?'Original or job slot busy':count+active.filter(j=>['copy','invent'].includes(j.kind)).length>=2000?'Copy library full':

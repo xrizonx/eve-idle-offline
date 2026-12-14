@@ -1,6 +1,8 @@
-# EvE-Offline-IDLEL3S v0.3G-dev237 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev238 — release roadmap
 
 ## Shared mission progression and industry
+
+Each material efficiency level on an original reduces new copy fees by 2%. Each time efficiency level cuts copying time by 2%, applied after Research training. Existing jobs retain their quoted costs and durations.
 
 Claim newly accepted missions within six hours for 20% extra LP. The base reward remains available until mission expiry. Declining another offer from the same agent within four hours reduces agent standing by 0.05, corporation standing by 0.025 and faction standing by 0.0125. The mission panel shows the penalty window.
 

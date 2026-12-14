@@ -1,3 +1,6 @@
+## v0.3G-dev238
+Apply blueprint research to copy fees and duration, and show both savings before installation.
+
 ## v0.3G-dev237
 Shared ECM support, jam credit and second-wave fleet escort surges.
 

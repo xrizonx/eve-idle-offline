@@ -92,7 +92,8 @@ pass('copy research, refunds, parallel use and last-run delivery',()=>{
  db.exec("INSERT INTO world_pilot_skills VALUES('p','Research',2),('p','Mass Production',1)");
  fund('ISK',50000000);
  const q=quote(),make=()=>act('install-copy',{asset,quantity:2,quote:q.quote}).industryResult.id;
- assert.equal(q.duration,216000);
+ assert.equal(q.duration,211680);
+ assert.equal(q.fee,Math.ceil(Math.ceil(Math.max(100,require('./game').ITEMS[asset].price*.05)*2)*.9));
  assert.throws(()=>act('install-copy',{asset,quantity:3,quote:q.quote}));
  const cancel=make();assert.equal(view().wallet,50000000-q.fee);
  act('cancel-job',{job:cancel});assert.equal(view().wallet,50000000);

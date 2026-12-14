@@ -143,6 +143,16 @@ pass('invention locks a copy, refunds cancellation and settles one private roll 
  db.exec("UPDATE world_blueprint_copies SET me=2,te=3 WHERE id='test-invention'");
  for(const key of Object.keys(terms.reserved))fund(key,10);
  const attempt=()=>act('install-invention',{...spec,quote:quote().quote}).industryResult.id;
+ const start=Date.now()+600000,limit=view().flight.industry.limit;
+ for(let i=0;i<limit;i++)db.prepare("INSERT INTO world_industry_jobs VALUES(?,'p','Jita',?,1,?)").run('occupied-'+i,asset,start);
+ const queued=quote();assert.equal(queued.starts,start);
+ const scheduled=attempt();reopen();
+ const pending=view().flight.industry.jobs.find(j=>j.id===scheduled);
+ assert.equal(pending.starts,start);assert.equal(pending.readyAt,start+queued.duration);
+ assert.throws(()=>act('deliver-job',{job:scheduled}));
+ act('cancel-job',{job:scheduled});assert.equal(stock('Accelerant Decryptor'),10);
+ db.exec("DELETE FROM world_industry_jobs WHERE id LIKE 'occupied-%'");
+ assert.throws(()=>act('install-invention',{...spec,quote:queued.quote}));
  const before=view().wallet,job=attempt();assert.throws(quote);
  assert.equal(stock('Accelerant Decryptor'),9);act('cancel-job',{job});
  assert.equal(view().wallet,before);assert.equal(stock('Accelerant Decryptor'),10);

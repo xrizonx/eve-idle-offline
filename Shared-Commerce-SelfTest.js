@@ -112,6 +112,14 @@ pass('regional depth combines public station levels and preserves physical custo
  assert.deepEqual(act('npc-board',{},'q').rows.find(x=>x.asset==='Scordite'),local);
  db.prepare('INSERT OR REPLACE INTO world_npc_vendor_usage(station,asset,day,sold,bought) VALUES(?,?,?,?,0)').run('Perimeter','Scordite',local.day,Math.ceil(local.limit*.75));
  const scarce=quote('q','Scordite');
+ assert.equal(local.availableToBuy,Math.ceil(local.limit*.75));
+ assert.equal(local.availableToSell,Math.ceil(local.limit*.75));
+ assert.equal(scarce.availableToBuy,local.limit-local.availableToBuy);
+ db.exec("UPDATE world_npc_vendor_usage SET sold=sold-1 WHERE station='Perimeter' AND asset='Scordite'");
+ assert.equal(quote('q','Scordite').availableToBuy,1);
+ assert.throws(()=>act('npc-buy',{asset:'Scordite',quantity:2,quote:local.quote},'q'),/volume/);
+ act('npc-buy',{asset:'Scordite',quantity:1,quote:local.quote},'q');
+ assert.deepEqual(quote('q','Scordite'),scarce);
  assert.equal(scarce.askDiscount,5);assert.equal(scarce.sellPrice,local.sellPrice);
  assert(scarce.buyPrice>local.buyPrice);
  assert.throws(()=>act('npc-buy',{asset:'Scordite',quantity:1,quote:local.quote},'q'));

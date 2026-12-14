@@ -80,7 +80,10 @@ function open(db,{saleTax=()=>null}={}){
   const scarce=discount>0&&sold*4>=limit*3;
   const askDiscount=scarce?discount/2:discount;
   const buyPrice=Math.ceil(base*(100-askDiscount)/100*(100+margin)/100);
-  const terms={station:p.station,asset,day,buyPrice,sellPrice,limit};return {...terms,discount,askDiscount,bidDiscount,saturated,scarce,quotaBonus,availableToBuy:Math.max(0,limit-sold),availableToSell:Math.max(0,limit-bought),quote:hash(terms),resetAt:(day+1)*DAY};
+  // Only advertise the quantity that can trade at this price.
+  const threshold=Math.ceil(limit*3/4);
+  const askLimit=discount&&!scarce?threshold:limit,bidLimit=discount&&!saturated?threshold:limit;
+  const terms={station:p.station,asset,day,buyPrice,sellPrice,limit};return {...terms,sold,bought,discount,askDiscount,bidDiscount,saturated,scarce,quotaBonus,availableToBuy:Math.max(0,askLimit-sold),availableToSell:Math.max(0,bidLimit-bought),quote:hash(terms),resetAt:(day+1)*DAY};
  }
  function state(p,item){const now=Date.now();const nearby=db.prepare(`SELECT p.id,p.name FROM pilots p JOIN accounts a ON a.id=p.account_id JOIN world_flight_pilots f ON f.pilot=p.id WHERE p.account_id<>? AND a.suspended=0 AND f.system=? AND f.docked=1 AND f.arrival_at=0 ORDER BY p.name,p.id LIMIT 128`).all(active.get(p.id)?.account_id,p.station);
   const pending=db.prepare(`SELECT t.*,COALESCE(s.name,'Unavailable pilot') senderName,COALESCE(r.name,'Unavailable pilot') recipientName FROM world_direct_trades t LEFT JOIN pilots s ON s.id=t.sender LEFT JOIN pilots r ON r.id=t.recipient WHERE (t.sender=? OR t.recipient=?) AND t.status='pending' AND t.expires>? ORDER BY t.expires,t.id LIMIT 40`).all(p.id,p.id,now);
@@ -90,12 +93,12 @@ function open(db,{saleTax=()=>null}={}){
   const now=Date.now();
   if(a.action==='npc-buy'||a.action==='npc-sell'){
    if(!resting)docked(p.id,p.station);const q=npc(p,a.asset,now);if(!q||!amount(a.quantity)||a.quote!==q.quote)throw Error('Invalid or stale NPC quote');
-   const buying=a.action==='npc-buy',unit=buying?q.buyPrice:q.sellPrice,n=a.quantity;if(n>(buying?q.availableToBuy:q.availableToSell))throw Error('Station NPC daily quota exceeded');
+   const buying=a.action==='npc-buy',unit=buying?q.buyPrice:q.sellPrice,n=a.quantity;if(n>(buying?q.availableToBuy:q.availableToSell))throw Error('Quantity exceeds NPC volume at this price');
    const value=n*unit,isk=ledger.balance(p.id,'ISK','global'),stock=ledger.balance(p.id,a.asset,p.station),tax=buying?null:saleTax(p.id,value),newIsk=isk+(buying?-value:value-(tax?.amount||0)),newStock=stock+(buying?n:-n);
    if(!Number.isSafeInteger(value)||newIsk<0||newStock<0||newIsk>MAX||newStock>MAX)throw Error('Insufficient balance or stock limit');
    put.run(p.id,'ISK','global',newIsk);put.run(p.id,a.asset,p.station,newStock);
    if(tax){const balance=ledger.balance(tax.to,'ISK','global')+tax.amount;if(balance>MAX)throw Error('Corporation treasury balance overflow');put.run(tax.to,'ISK','global',balance);}
-   const sold=q.limit-q.availableToBuy+(buying?n:0),bought=q.limit-q.availableToSell+(buying?0:n);
+   const sold=q.sold+(buying?n:0),bought=q.bought+(buying?0:n);
    db.prepare('INSERT INTO world_npc_vendor_usage VALUES(?,?,?,?,?) ON CONFLICT(station,asset) DO UPDATE SET day=excluded.day,sold=excluded.sold,bought=excluded.bought').run(p.station,a.asset,q.day,sold,bought);
    record(a.asset,p.station,1,n,unit,now);
    return {asset:a.asset,quantity:n,unit,value,tax:tax?.amount||0,side:buying?'buy':'sell'};

@@ -1,4 +1,4 @@
-# EvE-Offline-IDLEL3S v0.3G-dev246 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev247 — release roadmap
 
 ## Shared mission progression and industry
 
@@ -31,6 +31,10 @@ Small Capacitor Booster I consumes one Cap Booster 50 from normal cargo for up t
 Target Painter I adds 30% to the next primary hit. Stasis Webifier I adds 20% to the next hit against either target. Warp Disruptor I suppresses the escort for one turn and Warp Scrambler I for two. Only one of these effects can be active across the fleet at a time. Support credit requires an effective hit or suppression.
 
 On the first nonlethal hit that takes the final siege target to half HP or below, its escort restores 10% of maximum HP once. Tackle, a full jam or destroying the escort prevents regrouping.
+
+## Scheduled invention and regional order depth
+
+Invention can reserve the next free industry slot. Copies, materials and fees are reserved immediately. Cancelling before completion returns them. NPC depth now stops at each local price threshold so a single bulk fill cannot bypass a price change.
 
 ## Siege and electronic warfare
 

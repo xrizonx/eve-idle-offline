@@ -1,3 +1,6 @@
+## v0.3G-dev247
+Schedule invention in the shared industry queue and enforce regional NPC price tiers on bulk orders.
+
 ## v0.3G-dev246
 Share target painting, webs and tackle across patrols and add a counterable siege regroup.
 

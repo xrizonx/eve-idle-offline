@@ -108,7 +108,8 @@ function open(db,fitting){
    duration:Math.ceil(t.duration*10*(100-timeDiscount))};
   const missing=Object.entries(t.reserved).filter(([key,n])=>amt(f,key)<n).map(([key])=>key);
   const count=db.prepare('SELECT COUNT(*) n FROM world_blueprint_copies WHERE pilot=?').get(f.pilot).n;
-  const reason=active.length>=slots(f)+queueLimit||active.filter(j=>j.readyAt>Date.now()).length>=slots(f)?'No free slot':
+  terms.starts=schedule(f,k,active,terms.duration,source.id);
+  const reason=terms.starts===null?'Industry queue full':
    count+active.filter(j=>['copy','invent'].includes(j.kind)).length>=2000?'Copy library full':
    amt(f,'ISK','global')<t.fee?'Insufficient ISK':missing.length?'Missing '+missing.join(', '):'';
   return {...terms,reason,quote:digest(terms)};
@@ -146,9 +147,10 @@ function open(db,fitting){
  if(a.action==='install-invention'){
   const q=inventQuote(f,a);
   if(q.reason||q.quote!==a.quote)throw Error(q.reason||'Invention quote changed');
-  const id=crypto.randomUUID(),readyAt=Date.now()+q.duration;
+  const id=crypto.randomUUID(),readyAt=(q.starts||Date.now())+q.duration;
   put.run(f.pilot,'ISK','global',amt(f,'ISK','global')-q.fee);
   db.prepare('INSERT INTO world_industry_jobs VALUES(?,?,?,?,?,?)').run(id,f.pilot,f.system,q.asset,1,readyAt);
+  if(q.starts)db.prepare('INSERT INTO world_industry_schedule VALUES(?,?)').run(id,q.starts);
   db.prepare('INSERT INTO world_copy_jobs VALUES(?,?,?,?,?)').run(id,q.copy,q.me,q.te,q.fee);
   db.prepare('INSERT INTO world_inventions VALUES(?,?,?,?)').run(id,q.product,q.outRuns,Number(crypto.randomInt(1000000)<q.chance*1000000));
   for(const [asset,n] of Object.entries(q.reserved)){

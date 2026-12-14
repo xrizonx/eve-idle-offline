@@ -224,12 +224,20 @@ if(inCombat){
  if(patrol.escortRepair&&patrol.disruption!=='guidance'&&patrol.signal<patrol.signalMax)combat.append(el('p','Escort repair next · Up to '+patrol.escortRepair+' HP, capped at half the primary hit. Jam, disrupt guidance or destroy the escort.'));
  if(patrol.disruption)combat.append(el('p',patrol.disruption==='tracking'?'Tracking disrupted · Surge blocked':'Guidance disrupted · Repair and siphon blocked'));
  if(patrol.siphon&&(!patrol.dampen||patrol.disruption==='tracking')&&patrol.signal<patrol.signalMax)combat.append(el('p','Escort siphon next · Up to 8 capacitor. Jam, dampen, disrupt guidance or destroy the escort to block it.'));
+ if(patrol.sensor)combat.append(el('p','Sensor boost · +'+patrol.sensor+'% on your next primary hit'));
  for(const m of patrol.electronic||[]){
   const b=el('button');b.type='button';combat.append(b);
   watch(b,now=>{
    const cap=combatState.capacitor;
    const short=Math.min(cap.cap,cap.charge+Math.max(0,now-v.now)*cap.recharge/1000)<m.cost;
    const wait=patrol.ewar_ready-now;
+   if(m.recover||m.sensor){
+    const full=m.recover&&cap.cap-cap.charge-Math.max(0,now-v.now)*cap.recharge/1000<1;
+    const used=m.nos&&patrol.nos_used;
+    b.disabled=!!(wait>0||short||full||used||m.charges===0||(m.sensor&&patrol.sensor));
+    b.textContent=m.asset+' · '+(m.sensor?'+'+m.sensor+'% primary · '+m.cost+' cap':'Up to +'+m.recover+' cap · '+(m.nos?(used?'Drained':'Once per wave'):m.charges+' Cap Booster 50'))+(wait>0?' · '+remainingTime(wait):full?' · Full':'');
+    return wait>0||short||!!(m.recover&&!full);
+   }
    const locked=!!patrol.dampen||patrol.signal>=patrol.signalMax||!!(m.dampen&&patrol.signal);
    b.disabled=locked||wait>0||short;
    b.textContent=m.asset+' · '+(m.disruption==='tracking'?'Block surge · ':m.disruption==='guidance'?'Block repair/siphon · ':'')+(m.dampen?'−'+m.dampen+'% incoming':'+'+m.signal+' jam')+' · '+m.cost+' cap'+(wait>0?' · '+remainingTime(wait):short?' · Recharging':'');

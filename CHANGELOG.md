@@ -1,3 +1,6 @@
+## v0.3G-dev245
+Activate capacitor boosters, Nosferatu and sensor boosts in shared patrols.
+
 ## v0.3G-dev244
 Reward researched invention inputs and reduce local NPC bids at high daily intake.
 

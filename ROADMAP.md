@@ -1,4 +1,4 @@
-# EvE-Offline-IDLEL3S v0.3G-dev244 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev245 — release roadmap
 
 ## Shared mission progression and industry
 
@@ -21,6 +21,10 @@ On the second turn of each three-turn cycle in wave two, a surviving escort rest
 ## Invention and local demand
 
 Each source copy ME level adds one percentage point to invention chance and each TE level cuts invention time by 2%, up to five levels each. At 75% of the daily NPC buying quota, local ore and mineral bids drop another five percentage points from the base price until UTC reset. This is independent of NPC stock for sale.
+
+## Personal electronic modules
+
+Small Capacitor Booster I consumes one Cap Booster 50 from normal cargo for up to 50 capacitor. Small Energy Nosferatu I restores up to 10 capacitor once per pilot per wave. Sensor Booster I spends five capacitor for a 40% bonus on the next primary hit in this wave. These share the ten-second electronics cooldown and do not earn fleet credit on activation.
 
 ## Siege and electronic warfare
 

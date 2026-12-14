@@ -155,6 +155,29 @@ try{start();db.exec(`CREATE TABLE accounts(id TEXT PRIMARY KEY,suspended INTEGER
   db.exec("UPDATE world_npc_patrols SET hp=1 WHERE pilot='p'");
   assert(act('drone-strike',{ship,encounter,unit:second.id,target:'primary'}).combatResult.victory);
  });
+ check('capacitor charges, Nosferatu and sensor boost persist and settle once',()=>{
+  const ship=v().flight.activeShip;
+  act('dock');
+  db.exec("INSERT OR REPLACE INTO world_pilot_skills VALUES('p','Electronic Warfare',2),('p','Energy Storage',2); UPDATE world_npc_patrols SET ready_at=0; UPDATE world_combat_drones SET ready_at=0");
+  const assets=['Small Energy Nosferatu I','Sensor Booster I','Small Capacitor Booster I'];
+  for(const asset of assets){seed(asset,1);act('fit-module',{ship,asset});}
+  seed('Cap Booster 50',1);act('load',{asset:'Cap Booster 50',quantity:1});
+  act('undock');act('start-patrol',{ship});
+  const encounter=patrol().id,use=i=>act('ewar-patrol',{ship,encounter,asset:assets[i]});
+  const reset=()=>db.exec('UPDATE world_npc_patrols SET ewar_ready=0');
+  const empty=()=>db.prepare('INSERT OR REPLACE INTO world_ship_energy VALUES(?,0,?)').run(ship,Date.now()+30000);
+  empty();assert.equal(use(0).combatResult.recovered,10);
+  reset();assert.throws(()=>use(0),/drained/);
+  empty();const charge={ship,encounter,asset:assets[2],requestId:'charge-consumption-245'};
+  assert(act('ewar-patrol',charge).combatResult.recovered>0);
+  db.close();start();e=open(db);
+  assert(act('ewar-patrol',charge).replayed);
+  reset();assert.throws(()=>use(2),/Cap Booster/);
+  assert.equal(use(1).combatResult.sensor,40);
+  const unit=v().flight.drones.units[0].id;
+  const hit=act('drone-strike',{ship,encounter,unit,target:'primary'}).combatResult;
+  assert(hit.shot.sensorBonus>0);assert.equal(patrol().sensor,0);
+ });
  check('other pilot has independent patrol and integrity',()=>{assert.equal(act('view',{},'q','b').flight.combat.patrol,null);assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');});
  console.log('TOTAL '+n);
 }finally{db?.close();fs.rmSync(dir,{recursive:true,force:true});}

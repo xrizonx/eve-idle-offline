@@ -19,6 +19,12 @@ function open(db){
   const {charge,cap,recharge}=power(f);
   return {charge,cap,recharge};
  }
+ function recover(f,limit){
+  const p=power(f),amount=Math.min(limit,Math.floor(p.cap-p.charge));
+  if(amount<1)throw Error('Capacitor already full');
+  saveEnergy.run(f.ship,p.charge+amount,p.now);
+  return amount;
+ }
  function restore(f,amount){
   const p=power(f);
   if(!Number.isSafeInteger(amount)||amount<1||p.charge+amount>p.cap+1e-9)throw Error('Invalid capacitor transfer');
@@ -62,6 +68,6 @@ function open(db){
  if(a.action==='practice-fire'){if(f.docked)throw Error('Undock before firing at the practice target');if(!r.quantity||!supported(r.ammo)||!compatible(m.asset,r.ammo)||a.asset!==r.ammo)throw Error('Load ammunition or refresh magazine');const p=power(f,now),cost=require('./game').weaponCost(f.hull,p.skills,m.asset);spend(f,cost,p);const charge=ammo[r.ammo],remaining=r.quantity-(charge.reusable?0:1);put.run(f.ship,m.slot,m.position,r.ammo,remaining,0,now+PRACTICE_COOLDOWN);return {weapon:m.asset,cost,ammo:r.ammo,remaining,consumed:charge.reusable?0:1,readyAt:now+PRACTICE_COOLDOWN,practice:true};}
  throw Error('Unknown weapon action');
  }
- return {state,act,beforeUnfit,capacitor,spend,restore};
+ return {state,act,beforeUnfit,capacitor,spend,restore,recover};
 }
 module.exports={open};

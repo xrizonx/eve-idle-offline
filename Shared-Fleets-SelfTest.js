@@ -346,7 +346,10 @@ check('siege binds three-wave consent, persists each wave and pays contributors 
   if(wave===3){
    assert(pilot('q').siphon);
    db.exec('UPDATE world_ship_damage SET shield=300,armor=300,hull=300; UPDATE world_weapon_magazines SET ready_at=0');
+   db.prepare('UPDATE world_npc_patrols SET hp=?').run(target.maxHp/2);
    const hit=act('q','fire-patrol',{...fire,encounter:target.id}).combatResult;
+   assert.equal(hit.shot.regroup,Math.ceil(target.maxHp*.1));
+   assert.equal(pilot('p').regrouped,1);
    assert.equal(hit.shot.drained,8);
    db.exec('UPDATE world_npc_patrols SET ewar_ready=0');
    assert.equal(act('p','ewar-patrol',{...pulse,asset:damp}).combatResult.dampen,45);
@@ -367,6 +370,50 @@ check('siege binds three-wave consent, persists each wave and pays contributors 
  }
  assert.equal(v('p').wallet,beforeSiege+v('q').wallet-wallet);
  for(const id of ['p','q'])act(id,'dock');
+ act('p','select-ship',{ship:original});
+ db.exec("UPDATE world_ledger_balances SET amount=100000 WHERE asset='ISK'");
+});
+check('fleet marks and tackle survive restart and credit a support pilot only on use',()=>{
+ const original=ship('p'),carrier=v('p').flight.ships.find(x=>x.hull==='Venture').id;
+ act('p','select-ship',{ship:carrier});
+ const pilot=id=>v(id).flight.combat.patrol;
+ for(const assets of [['Target Painter I','Stasis Webifier I'],['Warp Disruptor I','Warp Scrambler I']]){
+  for(const m of db.prepare('SELECT asset,slot,position FROM world_ship_modules WHERE ship=?').all(carrier))act('p','unfit-module',{ship:carrier,...m});
+  for(const asset of assets){
+   db.prepare("INSERT OR REPLACE INTO world_ledger_balances VALUES('p',?,'Jita',1)").run(asset);
+   act('p','fit-module',{ship:carrier,asset});
+  }
+  const reset=()=>db.exec('UPDATE world_ship_damage SET shield=300,armor=300,hull=300; UPDATE world_weapon_magazines SET ready_at=0,quantity=16; UPDATE world_npc_patrols SET ready_at=0,ewar_ready=0');
+  reset();
+  for(const id of ['p','q'])act(id,'undock');
+  plan=f('p','siege-plan').plan.id;
+  for(const id of ['p','q'])f(id,'siege-ready',{plan,ship:ship(id)});
+  f('p','siege',{plan});
+  const w=v('q').flight.weapons[0];
+  const fire=()=>act('q','fire-patrol',{ship:ship('q'),weapon:w.asset,slot:w.slot,position:w.position,asset:w.ammo,encounter:pilot('q').id}).combatResult;
+  for(let i=0;i<2;i++){reset();db.exec('UPDATE world_npc_patrols SET hp=1');fire();}
+  for(const [i,asset] of assets.entries()){
+   reset();
+   const pulse={ship:carrier,encounter:pilot('p').id,asset,requestId:'fleet-pulse-'+asset.replaceAll(' ','-')};
+   const mod=act('p','ewar-patrol',pulse).combatResult;
+   db.close();start();reopen();
+   assert(act('p','ewar-patrol',pulse).replayed);
+   assert.equal(pilot('p').jams,i);
+   reset();assert.throws(()=>act('p','ewar-patrol',{...pulse,requestId:pulse.requestId+'-repeat'}),/already active/);
+   if(mod.tackle)db.exec('UPDATE world_npc_patrols SET hp=270');
+   const result=fire();
+   if(mod.tackle){
+    assert.equal(pilot('q').tackle,i);assert(!result.shot.surge);
+    assert(!result.shot.drained&&!result.shot.regroup);
+    if(i){reset();fire();assert.equal(pilot('p').tackle,0);}
+   }else{
+    assert(result.shot.fieldBonus>0);assert(!pilot('q').web&&!pilot('q').paint);
+   }
+   assert.equal(pilot('p').jams,i+1);
+  }
+  reset();db.exec('UPDATE world_npc_patrols SET hp=1');assert(fire().victory);
+  for(const id of ['p','q'])act(id,'dock');
+ }
  act('p','select-ship',{ship:original});
  db.exec("UPDATE world_ledger_balances SET amount=100000 WHERE asset='ISK'");
 });

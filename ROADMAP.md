@@ -1,4 +1,4 @@
-# EvE-Offline-IDLEL3S v0.3G-dev245 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev246 — release roadmap
 
 ## Shared mission progression and industry
 
@@ -25,6 +25,12 @@ Each source copy ME level adds one percentage point to invention chance and each
 ## Personal electronic modules
 
 Small Capacitor Booster I consumes one Cap Booster 50 from normal cargo for up to 50 capacitor. Small Energy Nosferatu I restores up to 10 capacitor once per pilot per wave. Sensor Booster I spends five capacitor for a 40% bonus on the next primary hit in this wave. These share the ten-second electronics cooldown and do not earn fleet credit on activation.
+
+## Fleet targeting and siege regrouping
+
+Target Painter I adds 30% to the next primary hit. Stasis Webifier I adds 20% to the next hit against either target. Warp Disruptor I suppresses the escort for one turn and Warp Scrambler I for two. Only one of these effects can be active across the fleet at a time. Support credit requires an effective hit or suppression.
+
+On the first nonlethal hit that takes the final siege target to half HP or below, its escort restores 10% of maximum HP once. Tackle, a full jam or destroying the escort prevents regrouping.
 
 ## Siege and electronic warfare
 

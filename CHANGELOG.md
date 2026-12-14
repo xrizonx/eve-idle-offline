@@ -1,3 +1,6 @@
+## v0.3G-dev246
+Share target painting, webs and tackle across patrols and add a counterable siege regroup.
+
 ## v0.3G-dev245
 Activate capacitor boosters, Nosferatu and sensor boosts in shared patrols.
 

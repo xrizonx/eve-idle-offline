@@ -15,7 +15,7 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
   encounter TEXT NOT NULL,team TEXT NOT NULL,size INTEGER NOT NULL CHECK(size BETWEEN 2 AND 8),
   contributed INTEGER NOT NULL DEFAULT 0);
  CREATE INDEX IF NOT EXISTS world_group_team ON world_group_patrols(team)`);
- for(const column of ['repaired','support_ready','sent','buffer','jams','pending_jam','turns']){
+ for(const column of ['repaired','support_ready','sent','buffer','jams','pending_jam','pending_field','turns']){
   if(!db.prepare('PRAGMA table_info(world_group_patrols)').all().some(c=>c.name===column))
    db.exec('ALTER TABLE world_group_patrols ADD COLUMN '+column+' INTEGER NOT NULL DEFAULT 0');
  }
@@ -33,20 +33,29 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
   db.exec('ALTER TABLE world_npc_patrols ADD COLUMN ewar_ready INTEGER NOT NULL DEFAULT 0');
  if(!db.prepare('PRAGMA table_info(world_npc_patrols)').all().some(c=>c.name==='disruption'))
   db.exec("ALTER TABLE world_npc_patrols ADD COLUMN disruption TEXT NOT NULL DEFAULT ''");
- for(const key of ['sensor','nos_used']){
+ for(const key of ['sensor','nos_used','paint','web','tackle','regrouped']){
   if(!db.prepare('PRAGMA table_info(world_npc_patrols)').all().some(c=>c.name===key))
    db.exec('ALTER TABLE world_npc_patrols ADD COLUMN '+key+' INTEGER NOT NULL DEFAULT 0');
  }
  const charges=db.prepare("SELECT amount FROM world_ship_cargo WHERE ship=? AND hold='cargo' AND asset='Cap Booster 50'");
- const ewarDefs=require('./advanced-ewar').modules;
+ const ewarDefs={...require('./advanced-ewar').modules,
+  'Target Painter I':{type:'paint',strength:.30,cost:4},
+  'Stasis Webifier I':{type:'web',strength:.20,cost:4}};
+ function field(r,g,paint,web,tackle,regrouped=r.regrouped){
+  const sql='UPDATE world_npc_patrols SET paint=?,web=?,tackle=?,regrouped=? ';
+  if(g)db.prepare(sql+"WHERE status='active' AND id IN (SELECT encounter FROM world_group_patrols WHERE team=?)").run(paint,web,tackle,regrouped,g.team);
+  else db.prepare(sql+'WHERE id=?').run(paint,web,tackle,regrouped,r.id);
+ }
  function electronic(f,skills){
   const hull={ship:f.hull,skills};
   return [...new Set(fitted.all(f.ship).map(m=>m.asset))].flatMap(asset=>{
    const def=ewarDefs[asset];
-   if(!def||!['ecm','damp','tracking','guidance','nos','sensor','booster'].includes(def.type))return [];
+   if(!def)return [];
    const bonus=require('./expansion-v03g44').modifiers(hull,def.type);
    const cost=def.cost?Math.max(1,Math.ceil(def.cost*bonus.cost)):0;
    const strength=def.strength*bonus.strength;
+   if(['disrupt','scram'].includes(def.type))return [{asset,cost,tackle:Math.round(strength)}];
+   if(['web','paint'].includes(def.type))return [{asset,cost,[def.type]:Math.round(strength*100)}];
    if(def.type==='booster')return [{asset,cost,recover:strength,charges:charges.get(f.ship)?.amount||0}];
    if(def.type==='nos')return [{asset,cost,recover:Math.round(strength),nos:true}];
    if(def.type==='sensor')return [{asset,cost,sensor:Math.round(strength*100)}];
@@ -97,8 +106,8 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    const wave=group.wave+1,hp=spec(r.faction,wave).maxHp*group.size;
    for(const member of team){
     const next=randomUUID();
-    db.prepare("UPDATE world_npc_patrols SET hp=?,escort=10,sensor=0,nos_used=0,signal=0,dampen=0,disruption='',id=? WHERE id=?").run(hp,next,member.encounter);
-    db.prepare('UPDATE world_group_patrols SET turns=0,pending_jam=0,wave=?,encounter=? WHERE pilot=?').run(wave,next,member.pilot);
+    db.prepare("UPDATE world_npc_patrols SET hp=?,escort=10,paint=0,web=0,tackle=0,regrouped=0,sensor=0,nos_used=0,signal=0,dampen=0,disruption='',id=? WHERE id=?").run(hp,next,member.encounter);
+    db.prepare('UPDATE world_group_patrols SET turns=0,pending_field=0,pending_jam=0,wave=?,encounter=? WHERE pilot=?').run(wave,next,member.pilot);
    }
    return {dealt,shot,wave,bounty:0,victory:false};
   }
@@ -133,7 +142,7 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
  function act(f,a,groupLaunch=false){if(a.ship!==f.ship)throw Error('Active ship changed; refresh combat controls');if(f.arrival_at)throw Error('Complete travel first');const r=get.get(f.pilot);
   if(a.action==='repair-ship'){if(!f.docked||active(f))throw Error('Dock before repairing');const m=max(f),d=hp(f,m),cost=resources.repairCost(f.ship)+Object.keys(m).reduce((n,k)=>n+m[k]-d[k],0);if(a.price!==cost||cost===0)throw Error('Repair quote changed or no damage');const n=balance.get(f.pilot)?.amount||0;if(n<cost)throw Error('Insufficient ISK for repair');setBalance.run(n-cost,f.pilot);resources.repair(f.ship);put.run(f.ship,m.shield,m.armor,m.hull);return {cost};}
   if(f.docked)throw Error('Undock before engaging a patrol');
-  if(a.action==='start-patrol'||a.action==='start-risk-patrol'){const risk=a.action==='start-risk-patrol';if(risk)wrecks.prepare(f);const faction=factions.patrolFaction[f.system];if(!faction)throw Error('No supported patrol here');if(r&&(r.status==='active'||r.ready_at>Date.now()))throw Error('Patrol active or on cooldown');if(!(groupLaunch===true&&electronic(f,levels(f.pilot)).some(m=>!m.recover&&!m.sensor))&&!weapons.state(f,false).some(w=>w.ready)&&!resources.units(f.ship).some(d=>d.deployed&&(!d.supportLayer&&!d.ecm||groupLaunch===true)&&d.readyAt<=Date.now()))throw Error('Prepare a loaded weapon first or deploy a combat drone');const d=hp(f);if(d.hull<=1)throw Error('Repair the ship before combat');const id=randomUUID();db.prepare(`INSERT INTO world_npc_patrols(pilot,id,ship,system,faction,hp,status,ready_at,risk) VALUES(?,?,?,?,?,?,'active',0,?) ON CONFLICT(pilot) DO UPDATE SET id=excluded.id,ship=excluded.ship,system=excluded.system,faction=excluded.faction,hp=excluded.hp,status='active',ready_at=0,escort=10,sensor=0,nos_used=0,signal=0,dampen=0,disruption='',risk=excluded.risk`).run(f.pilot,id,f.ship,f.system,faction,spec(faction).maxHp,Number(risk));return {encounter:id,risk};}
+  if(a.action==='start-patrol'||a.action==='start-risk-patrol'){const risk=a.action==='start-risk-patrol';if(risk)wrecks.prepare(f);const faction=factions.patrolFaction[f.system];if(!faction)throw Error('No supported patrol here');if(r&&(r.status==='active'||r.ready_at>Date.now()))throw Error('Patrol active or on cooldown');if(!(groupLaunch===true&&electronic(f,levels(f.pilot)).some(m=>!m.recover&&!m.sensor))&&!weapons.state(f,false).some(w=>w.ready)&&!resources.units(f.ship).some(d=>d.deployed&&(!d.supportLayer&&!d.ecm||groupLaunch===true)&&d.readyAt<=Date.now()))throw Error('Prepare a loaded weapon first or deploy a combat drone');const d=hp(f);if(d.hull<=1)throw Error('Repair the ship before combat');const id=randomUUID();db.prepare(`INSERT INTO world_npc_patrols(pilot,id,ship,system,faction,hp,status,ready_at,risk) VALUES(?,?,?,?,?,?,'active',0,?) ON CONFLICT(pilot) DO UPDATE SET id=excluded.id,ship=excluded.ship,system=excluded.system,faction=excluded.faction,hp=excluded.hp,status='active',ready_at=0,escort=10,paint=0,web=0,tackle=0,regrouped=0,sensor=0,nos_used=0,signal=0,dampen=0,disruption='',risk=excluded.risk`).run(f.pilot,id,f.ship,f.system,faction,spec(faction).maxHp,Number(risk));return {encounter:id,risk};}
   if(!r||r.status!=='active'||r.ship!==f.ship||r.system!==f.system||r.id!==a.encounter)throw Error('Active patrol changed; refresh');
   if(a.action==='support-patrol'){
    const g=membership.get(f.pilot,r.id),now=Date.now();
@@ -172,6 +181,15 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
   if(a.action==='ewar-patrol'){
    const mod=electronic(f,skills).find(m=>m.asset===a.asset),now=Date.now();
    if(!mod||r.ewar_ready>now)throw Error('Electronic module missing or cycling');
+   if(mod.paint||mod.web||mod.tackle){
+    if(r.paint||r.web||r.tackle)throw Error('Fleet effect already active');
+    if(mod.tackle&&!r.escort)throw Error('Escort already destroyed');
+    weapons.spend(f,mod.cost);
+    field(r,group,mod.paint||0,mod.web||0,mod.tackle||0);
+    db.prepare('UPDATE world_npc_patrols SET ewar_ready=? WHERE id=?').run(now+10000,r.id);
+    if(group)db.prepare('UPDATE world_group_patrols SET pending_field=1 WHERE pilot=?').run(f.pilot);
+    return mod;
+   }
    if(mod.recover||mod.sensor){
     if(mod.sensor){
      if(r.sensor)throw Error('Sensor boost already active');
@@ -215,6 +233,10 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    dealt=Math.min(escort?r.escort:r.hp,damage);
    shot={unit:a.unit,target:a.target,droneDamage:dealt};
    if(escort){
+    if(r.web){
+     shot.fieldBonus=Math.min(r.escort-dealt,Math.ceil(dealt*r.web/100));
+     dealt+=shot.fieldBonus;
+    }
     r.escort-=dealt;
     if(group)db.prepare("UPDATE world_npc_patrols SET escort=? WHERE status='active' AND id IN (SELECT encounter FROM world_group_patrols WHERE team=?)").run(r.escort,group.team);
     else db.prepare('UPDATE world_npc_patrols SET escort=? WHERE id=?').run(r.escort,r.id);
@@ -229,13 +251,32 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    shot.droneDamage=direct===r.hp?0:Math.min(r.hp-direct,resources.volley(f,skills,mods,res));
    dealt=direct+shot.droneDamage;left-=dealt;
   }
-  if(r.sensor&&left<r.hp){
+  const primary=left<r.hp;
+  if(primary&&(r.paint||r.web)){
+   shot.fieldBonus=Math.min(left,Math.ceil(dealt*(r.paint||r.web)/100));
+   left-=shot.fieldBonus;dealt+=shot.fieldBonus;
+  }
+  if(r.sensor&&primary){
    shot.sensorBonus=Math.min(left,Math.ceil(dealt*r.sensor/100));
    left-=shot.sensorBonus;dealt+=shot.sensorBonus;
    db.prepare('UPDATE world_npc_patrols SET sensor=0 WHERE id=?').run(r.id);
   }
+  const regroup=group?.wave===3&&!r.regrouped&&left>0&&left<=target.maxHp*group.size/2;
+  if(regroup&&r.escort&&!r.tackle&&r.signal<jamCap(group)){
+   shot.regroup=Math.ceil(target.maxHp*group.size*.1);
+   left+=shot.regroup;
+  }
+  const spent=r.web||(primary&&r.paint)||r.tackle;
+  if(spent||regroup){
+   const remaining=r.escort?Math.max(0,r.tackle-1):0;
+   field(r,group,primary?0:r.paint,0,remaining,regroup?1:r.regrouped);
+   if(group&&spent){
+    const helped=shot.fieldBonus>0||(r.tackle&&left&&r.escort&&r.signal<jamCap(group));
+    if(helped||!remaining)db.prepare('UPDATE world_group_patrols SET jams=jams+pending_field*?,pending_field=0 WHERE team=?').run(helped?1:0,group.team);
+   }
+  }
   if(group){
-   if(left&&left<r.hp&&repairTurn(group,r)&&r.signal<jamCap(group)&&r.disruption!=='guidance'){
+   if(left&&left<r.hp&&!r.tackle&&repairTurn(group,r)&&r.signal<jamCap(group)&&r.disruption!=='guidance'){
     shot.escortRepair=Math.min(2*group.size,Math.floor(dealt/2));
     left+=shot.escortRepair;
    }
@@ -253,15 +294,15 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources){
    }
    shot.dampened=r.dampen;
   }
-  if(siphon(group,r)&&(!r.dampen||r.disruption==='tracking')){
+  if(!r.tackle&&siphon(group,r)&&(!r.dampen||r.disruption==='tracking')){
    shot.drained=Math.min(8,weapons.capacitor(f).charge);
    weapons.spend(f,shot.drained);
   }
-  shot.surge=surge(group,r)&&r.disruption!=='tracking';
+  shot.surge=!r.tackle&&surge(group,r)&&r.disruption!=='tracking';
   const boost=Math.min(10,group?.buffer||0);
   if(boost)db.prepare('UPDATE world_group_patrols SET buffer=buffer-? WHERE pilot=?').run(boost,f.pilot);
   const d=hp(f,max(f,skills));
-  const impact=target.dps*5*(1-r.dampen/100)*(shot.surge?1.5:1)*(r.escort?1:.7)*(1-skillBonus(skills,'defense'))*(1-boost*.03);
+  const impact=target.dps*5*(1-r.dampen/100)*(shot.surge?1.5:1)*(r.escort&&!r.tackle?1:.7)*(1-skillBonus(skills,'defense'))*(1-boost*.03);
   const incoming=require('./defense').patrolHit(d,f.hull,SHIPS[f.hull],skills,
    fitted.all(f.ship).map(x=>x.asset),MODULES,impact,target.damageProfile,r.risk);
   shot.droneHit=resources.expose(f,skills,impact,r.risk,shot.unit);

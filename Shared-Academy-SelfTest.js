@@ -88,6 +88,18 @@ pass('all published skills resolve and each new level grants a bounded gameplay 
  assert.ok(b.derived.cargo>a.derived.cargo);
  assert.ok(b.trainingDetails.skills.Mining.rate>a.trainingDetails.skills.Mining.rate);
 });
+pass('all module masteries scale matching contributions once and ignore unrelated training',()=>{
+ const w=require('./weapon-runtime'),g=require('./game'),d=require('./expansion-v03d3');
+ for(const [key,{skill,specialty}] of Object.entries(w.masteries)){
+  const factor=skills=>d.weaponFactor({ship:'Corvette',skills},key);
+  assert.ok(g.SKILL_DATA[skill],key);assert.equal(factor({[skill]:5}),1.25,key);
+  assert.equal(factor({Mining:5}),1,key);
+  if(specialty){
+   assert.ok(g.SKILL_DATA[specialty],key);
+   assert.equal(factor({[skill]:5,[specialty]:5}),1.35,key);
+  }
+ }
+});
 pass('published ship catalog supports training, travel and physical hull packages',()=>{
  const {SHIPS,ITEMS,RECIPES,travelFactor,SKILL_DATA}=require('./game'),data=require('./ship-roadmap.json');
  const names=Object.values(data.groups).flat(),offers=new Set(v().flight.shipCatalog.map(x=>x.hull));

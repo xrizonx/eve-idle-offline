@@ -1,3 +1,6 @@
+## v0.3G-dev214
+Apply matched training to all 82 module contributions and show family and specialization levels in hull fitting.
+
 ## v0.3G-dev213
 Complete the published skill catalog with 417 trainable additions, eight gameplay bonus pools and live previews for offline and shared pilots.
 

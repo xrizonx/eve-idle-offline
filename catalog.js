@@ -91,4 +91,13 @@ for(const [name,base,category,rank,description] of [
   skills[name]={category,rank,description,requires:{[base]:2}};
 }
 require('./skill-effects').install(skills);
+const masteryRates=new Map();
+for(const {skill,specialty} of Object.values(require('./weapon-runtime').masteries)){
+ masteryRates.set(skill,5);
+ if(specialty)masteryRates.set(specialty,2);
+}
+for(const [key,rate] of masteryRates){
+ const d=skills[key];
+ d.description='+'+rate+'% matching module damage per level.'+(d.effect?' '+d.description:'');
+}
 module.exports={skills,extraShips,modules,defaults};

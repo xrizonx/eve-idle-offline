@@ -1,3 +1,6 @@
+## v0.3G-dev210
+Complete the game rename in the account lobby startup message, reference manager and artwork diagnostics while retaining launcher and save compatibility.
+
 ## v0.3G-dev209
 Exercise simultaneous market settlement and validate release cache coverage by catalog identity instead of an obsolete count.
 

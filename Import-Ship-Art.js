@@ -21,6 +21,6 @@ async function main(){
    console.log(`OK ${key} -> ${name} (#${id}) [${format.ext.toUpperCase()} ${format.width}x${format.height}]`);ok++;
   }catch(e){console.error('FAIL '+key+': '+e.message);}finally{if(tmp)await fs.rm(tmp,{force:true}).catch(()=>{});}
  }
- console.log(`${ok}/${names.length} real ship renders downloaded. Restart EvE-Idle to load the cache.`);if(ok!==names.length)process.exitCode=1;
+ console.log(`${ok}/${names.length} real ship renders downloaded. Restart EvE-Offline-IDLEL3S to load the cache.`);if(ok!==names.length)process.exitCode=1;
 }
 main().catch(e=>{console.error('Import failed: '+e.message);process.exitCode=1;});

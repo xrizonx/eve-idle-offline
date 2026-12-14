@@ -1,6 +1,6 @@
-# Shared economy — dev209
+# Shared economy — dev210
 
-## dev209
+## dev209–210
 
 The market self-test now uses two worker connections to exercise simultaneous retries and competing fills. The release preflight compares validated artwork keys against the current catalog. Local symbols remain separate from the optional cache check. Full release qualification still requires representative 24-hour evidence.
 

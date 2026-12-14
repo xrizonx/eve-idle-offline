@@ -5,7 +5,7 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 $node = (Get-Command node.exe -ErrorAction Stop).Source
 $form = New-Object Windows.Forms.Form
-$form.Text = 'EvE-Idle - EVE Reference Data Manager'
+$form.Text = 'EvE-Offline-IDLEL3S - EVE Reference Data Manager'
 $form.Size = New-Object Drawing.Size(630,440)
 $form.StartPosition = 'CenterScreen'
 $panel = New-Object Windows.Forms.FlowLayoutPanel

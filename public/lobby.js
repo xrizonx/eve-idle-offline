@@ -27,7 +27,7 @@ async function refreshNotices(data){if(!noticeCatalog){noticeCatalog=await api('
 $('notice-panel').ontoggle=()=>{if($('notice-panel').open)run(()=>refreshNotices());};$('notice-refresh').onclick=()=>run(()=>refreshNotices());$('notice-filter').oninput=()=>{noticePage=0;renderNotices();};$('notice-prev').onclick=()=>{noticePage=Math.max(0,noticePage-1);renderNotices();};$('notice-next').onclick=()=>{noticePage++;renderNotices();};$('notice-form').onsubmit=e=>{e.preventDefault();const a=Object.fromEntries(new FormData(e.currentTarget));a.slot=Number(a.slot);a.quantity=Number(a.quantity);a.unitPrice=Number(a.unitPrice);a.action='post';run(async()=>{await refreshNotices(await api('notices',a));status.textContent='Non-binding trade notice posted.';});};
 function economyId(){const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);return Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');}
 async function economyAction(action,extra={}){return api('economy',{pilot:$('economy-pilot').value,item:$('economy-item').value.trim(),action,requestId:economyId(),...extra});}
-let economyDronesOpen=false,economyCatalogLoaded=false,economyFittingOpen=false,economyTrainingOpen=false,economyIndustryOpen=false,economyCommerceOpen=false,economyTreasuryOpen=false,economyWeaponsOpen=false,economyCombatOpen=false;
+let fleetHistoryOpen=false,economyDronesOpen=false,economyCatalogLoaded=false,economyFittingOpen=false,economyTrainingOpen=false,economyIndustryOpen=false,economyCommerceOpen=false,economyTreasuryOpen=false,economyWeaponsOpen=false,economyCombatOpen=false;
 // One local timer for the currently displayed pilot. No polling or automatic claims.
 function patrolVitals({health,maxHealth,patrol}){
  const panel=el('div');panel.className='patrol-vitals';
@@ -220,6 +220,41 @@ if(combatState.capacitor){
   status.textContent='Capacitor '+current.toFixed(1)+' / '+cap+' GJ · +'+Number(recharge.toFixed(2))+' GJ/s';
   return current<cap;
  });
+}
+if(patrol?.events?.length){
+ const history=el('details');
+ history.open=fleetHistoryOpen;history.ontoggle=()=>{fleetHistoryOpen=history.open;};
+ history.append(el('summary','Earlier fleet actions · '+(patrol.events.length-1)));
+ for(const [i,e] of patrol.events.entries()){
+  const parts=['Wave '+e.wave,e.actor];
+  if(e.asset)parts.push(e.asset);
+  if(e.ally)parts.push('Supporting '+e.ally);
+  if(e.action==='retreat-patrol')parts.push('Withdrew');
+  if(e.damage!=null)parts.push((e.target==='escort'?'Escort':'Primary')+' −'+e.damage+' HP');
+  if(e.bonus)parts.push('Includes +'+e.bonus+' bonus');
+  if(e.signal)parts.push('ECM '+e.signal);
+  if(e.dampen)parts.push('Dampening '+e.dampen+'%');
+  if(e.web||e.paint)parts.push('Fleet bonus +'+(e.web||e.paint)+'%');
+  if(e.tackle)parts.push('Escort suppressed × '+e.tackle);
+  if(e.sensor)parts.push('Sensor boost +'+e.sensor+'%');
+  if(e.repair||e.transfer)parts.push(e.layer+' +'+(e.repair||e.transfer));
+  if(e.recovered)parts.push('Capacitor +'+e.recovered);
+  if(e.jammed)parts.push('Retaliation blocked');
+  if(e.overload)parts.push('ECM overload −'+e.overload+' escort HP');
+  if(e.adapted)parts.push('Repeat-hit penalty');
+  if(e.surge)parts.push('Surge');
+  if(e.interference)parts.push('Interference −'+e.interference+'%');
+  if(e.mitigation)parts.push('Return fire −'+e.mitigation+'%');
+  if(e.drained)parts.push('Siphon −'+Number(e.drained.toFixed(1))+' GJ');
+  if(e.regroup||e.escortRepair)parts.push('Enemy restored '+(e.regroup||e.escortRepair)+' HP');
+  if(e.incoming)parts.push('Received '+e.incoming+' damage');
+  if(e.next)parts.push('Wave '+e.next+' started');
+  if(e.victory)parts.push('Victory');
+  if(e.defeated)parts.push('Defeated');
+  const row=el('p',parts.join(' · '));
+  if(i===0)combat.append(row);else history.append(row);
+ }
+ if(patrol.events.length>1)combat.append(history);
 }
 if(inCombat){
  if(patrol.escort&&f.weapons.length)combat.append(el('p',patrol.web||patrol.sensor?'Intercept escort · Up to 5 base damage plus active bonuses. Uses one turn without drone assist.':'Use a web or sensor boost to intercept the escort with a fitted weapon.'));

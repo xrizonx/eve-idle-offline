@@ -1,4 +1,4 @@
-# Shared economy — dev258
+# Shared economy — dev259
 
 ## Shared mission progression and industry
 
@@ -77,6 +77,10 @@ A web on the patrol or a personal or linked sensor boost unlocks Intercept escor
 ## Regional production sourcing
 
 For each missing input the planner checks reachable stations in the current region. It shows a route when one station can supply the full quantity for less or cover a local shortage. Ties favor fewer jumps. Costs include both NPC tiers and available player asks, excluding hauling.
+
+## Shared encounter history
+
+The fleet panel shows the latest action and seven earlier entries for the current encounter. It records combat, electronic warfare, support, wave transitions and outcomes. The history survives restarts. Defeated and withdrawn pilots retain the entries they witnessed.
 
 ## Siege and electronic warfare
 

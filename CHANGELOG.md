@@ -1,3 +1,6 @@
+## v0.3G-dev259
+Persist the eight most recent fleet combat and electronic support actions across waves.
+
 ## v0.3G-dev258
 Compare full material quantities across reachable regional stations with both NPC tiers and player orders.
 

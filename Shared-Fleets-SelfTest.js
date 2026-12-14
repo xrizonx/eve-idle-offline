@@ -386,6 +386,12 @@ check('siege binds three-wave consent, persists each wave and pays contributors 
    assert.equal(act('q','fire-patrol',jamShot).combatResult.shot.escortOverload,5);
    assert(act('q','fire-patrol',jamShot).replayed);
    assert.equal(pilot('p').escort,5);assert.equal(pilot('q').escort,5);
+   db.close();start();reopen();
+   const log=pilot('p').events;
+   assert.deepEqual(log,pilot('q').events);
+   assert.equal(log.filter(e=>e.overload).length,1);assert.equal(log[0].overload,5);
+   assert(log[0].jammed);assert.equal(log[0].wave,2);
+   assert(log.some(e=>e.next===2));
    assert.equal(pilot('q').jamCrew,0);
    db.exec('UPDATE world_npc_patrols SET ewar_ready=0; UPDATE world_weapon_magazines SET ready_at=0');
    db.exec('UPDATE world_ship_energy SET updated=updated-10000');
@@ -558,7 +564,7 @@ check('blockade consent, rotating attackers, painter counter and final settlemen
  reset();db.exec('UPDATE world_npc_patrols SET hp=1');
  const final={requestId:'blockade-final-250'};
  const bounty=pilot('q').bounty;
- assert.equal(bounty,2880);
+ assert.equal(bounty,2880);assert.equal(pilot('p').events.length,8);
  assert(fire('q',final).combatResult.victory);assert(fire('q',final).replayed);
  for(const [i,id] of ids.entries()){
   assert.equal(v(id).wallet,wallets[i]+bounty);act(id,'dock');
@@ -633,6 +639,9 @@ check('risk patrol needs distinct consent and settles losses and surviving contr
  fire('q');assert.ok(fire('q').replayed);
  assert.equal(v('q').flight.wrecks.filter(w=>w.kind==='npc').length,1);
  assert.equal(v('p').flight.combat.patrol.status,'defeated');
+ assert.equal(v('p').flight.combat.patrol.events.length,1);
+ assert(v('p').flight.combat.patrol.events[0].defeated);
+ assert(v('q').flight.combat.patrol.events[0].victory);
  assert.equal(v('p').wallet,100000);
  if(v('p').flight.docked)act('p','undock');
 });

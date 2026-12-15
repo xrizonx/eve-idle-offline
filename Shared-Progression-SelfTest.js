@@ -41,7 +41,28 @@ pass('refining stale quote and stock checks',()=>{const q=a('refine-quote',{asse
 pass('refining atomic debit credit and replay',()=>{const q=a('refine-quote',{asset:'Veldspar',quantity:10}),wallet=v().wallet,req={asset:'Veldspar',quantity:10,quote:q.quote,requestId:'refine-replay-request-001'};a('refine-ore',req);assert.equal(stock('Veldspar'),90);assert.equal(stock('Tritanium'),30);assert.equal(v().wallet,wallet-q.fee);assert.equal(a('refine-ore',req).replayed,true);assert.equal(stock('Tritanium'),30);});
 pass('training refining skill boosts output',()=>{for(const skill of ['Industry','Refining']){a('train-skill',{skill});ready();a('claim-skill');}assert.equal(a('refine-quote',{asset:'Veldspar',quantity:10}).outputs.Tritanium,33);});
 pass('mining bonus uses active physical fit and skills',()=>{a('upgrade-venture');const ship=v().flight.activeShip,asset='Mining Laser I';a('buy-module',{ship,asset,quantity:1,price:ITEMS[asset].price});a('fit-module',{ship,asset});assert.equal(v().yield,130);assert.equal(v().miningPlan.equipment,.25);a('undock');assert.throws(()=>a('refine-quote',{asset:'Veldspar',quantity:1}));const started=a('start-mining');assert.equal(started.plannedYield,130);assert.throws(()=>a('claim-mining'));});
-pass('locked yield persists and claim replay conserves cargo',()=>{db.close();db=new DatabaseSync(file);db.exec('PRAGMA foreign_keys=ON');e=open(db);assert.equal(v().yield,130);db.prepare('UPDATE world_economy_pilots SET cycle_ready=1 WHERE id=?').run('p');const req={requestId:'mining-bonus-replay-001'};assert.equal(a('claim-mining',req).yield,130);assert.equal(a('claim-mining',req).replayed,true);assert.equal(v().flight.holds.ore.used,130);assert.throws(()=>a('claim-mining'));});
+pass('locked yield persists and claim replay conserves cargo',()=>{db.close();db=new DatabaseSync(file);db.exec('PRAGMA foreign_keys=ON');e=open(db);assert.equal(v().yield,130);db.prepare('UPDATE world_economy_pilots SET cycle_ready=1 WHERE id=?').run('p');const req={requestId:'mining-bonus-replay-001'};const clock=Date.now;
+ try{
+  // Day 30 of a 42-day rotation aligns all three mining targets.
+  const day=42*600+30,week=Math.floor((day+3)/7);
+  Date.now=()=>day*86400000+1000;
+  const seed=db.prepare('INSERT INTO world_objectives VALUES(?,?,?,?)');
+  seed.run('Daily',day,'p',490);seed.run('Weekly',week,'p',3490);seed.run('Universe',day*4,'q',5990);
+  assert.throws(()=>a('save-profile',{title:'mining:0',specialty:null}),/Earn/);
+  assert.throws(()=>a('save-profile',{title:null,specialty:'mining'}),/Earn/);
+  assert.equal(a('claim-mining',req).yield,130);assert.equal(a('claim-mining',req).replayed,true);
+  const life=v().life;
+  assert.equal(life.renown,95);assert.equal(life.objectives[2].pilots,2);
+  assert.equal(a('view',{},'q','b').life.renown,25);
+  const choice={title:'mining:0',specialty:'mining',requestId:'profile-choice-replay-01'};
+  a('save-profile',choice);assert(a('save-profile',choice).replayed);
+  assert.throws(()=>a('save-profile',{...choice,title:null}),/conflict/);
+  assert.throws(()=>a('save-profile',choice,'p','b'));
+  e=open(db);assert.equal(v().life.title,choice.title);
+  Date.now=()=>(day+7)*86400000;
+  assert(v().life.objectives.every(x=>x.total===0));assert.equal(v().life.renown,95);
+ }finally{Date.now=clock;}
+assert.equal(v().flight.holds.ore.used,130);assert.throws(()=>a('claim-mining'));});
 pass('Venture applies Astrogeology and Mining Frigate without changing active cycles',()=>{
  db.exec("INSERT INTO world_pilot_skills VALUES('p','Mining Frigate',2),('p','Astrogeology',2)");
  assert.equal(v().yield,157);
@@ -71,6 +92,13 @@ pass('career receipts survive migration, replay and restart without crossing pil
  db.exec('DELETE FROM world_career_totals; DELETE FROM world_career_migrations');
  e=open(db);assert.equal(v().careers.mining,130);
  e=open(db);assert.equal(v().careers.mining,130);
+});
+pass('absence report retains the last gap and distinguishes wallet delta',()=>{
+ const start=v().now-360000;
+ db.prepare('UPDATE world_visits SET seen=?,wallet=wallet-77 WHERE pilot=?').run(start,'p');
+ const report=v().life.report;
+ assert.equal(report.from,start);assert.equal(report.net,77);
+ assert.equal(report.proceeds,0);assert.deepEqual(v().life.report,report);
 });
 pass('database integrity and foreign keys',()=>{assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

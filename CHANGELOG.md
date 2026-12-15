@@ -1,3 +1,6 @@
+## v0.3G-dev267
+Add pilot profiles, titles, specialisations, renown, daily and weekly objectives, absence reports and shared events.
+
 ## v0.3G-dev266
 Add a shared command centre, six persistent pilot careers and thirty cosmetic achievements.
 

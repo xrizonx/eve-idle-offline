@@ -91,13 +91,29 @@ pass('standing NPC sale restores demand with no offline opt-in for ordinary orde
  db.prepare("UPDATE world_npc_vendor_usage SET bought=? WHERE station='Jita' AND asset=?").run(q.limit,item);
  const place=standingNpc=>act('place',{side:'sell',item,price:q.sellPrice,quantity:3,standingNpc},'q');
  const ordinary=place(false),standing=place(true);
+ view('q');
+ db.prepare('UPDATE world_visits SET seen=seen-360000 WHERE pilot=?').run('q');
  const wallet=balance('q','ISK');
  db.prepare("UPDATE world_npc_vendor_usage SET day=day-1 WHERE asset=?").run(item);
  assert.equal(e.sweepNpc(),1);
  assert.equal(balance('q','ISK'),wallet+3*q.sellPrice);
+ const report=view('q').life.report;
+ assert.equal(report.net,3*q.sellPrice);
+ assert.equal(report.proceeds,report.net);
+ assert(report.fills>=1);
  const open=view('q').mine;
  assert(open.some(o=>o.id===ordinary.orderId));assert(!open.some(o=>o.id===standing.orderId));
  assert.equal(quote('q',item).availableToSell,q.limit-3);
+});
+pass('specialisation pays once per UTC day across profile changes',()=>{
+ db.prepare("INSERT OR REPLACE INTO world_career_totals VALUES('q','trade',1000)").run();
+ const choose=specialty=>act('save-profile',{title:'trade:0',specialty},'q');
+ choose('trade');
+ const before=view('q').life.renown;
+ const sell=()=>act('npc-sell',{asset:'Pyerite',quantity:1,quote:quote('q','Pyerite').quote},'q');
+ sell();assert(view('q').life.practised);
+ choose(null);choose('trade');sell();
+ assert.equal(view('q').life.renown,before+5);
 });
 pass('regional depth combines public station levels and preserves physical custody',()=>{
  const item='Veldspar',book=(region)=>act('regional-book',{item,region});

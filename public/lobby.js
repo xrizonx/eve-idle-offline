@@ -133,7 +133,7 @@ async function refreshEconomy(slot){if(!economyCatalogLoaded){const c=await api(
  }
  stockSearch.oninput=drawStock;drawStock();
  inventory.append(el('summary','Inventory · '+f.system),stockSearch,stores);
- const bridge=pilotBridge(v,state);
+ const bridge=pilotBridge(v,state,watch);
  if(f.docked){
   const overview=el('div');overview.className='station-overview';
   const tiles=[['Stock lines','.pilot-stock'],['Jobs ready','.pilot-industry'],['Incoming trades','.pilot-commerce'],['Contract','.pilot-missions']];
@@ -1481,7 +1481,65 @@ const careerPaths=[
  ['missions','Contracts','contracts claimed','Collect rewards from issuing agents.',[1,5,25,100,500],['Freelancer','Contractor','Specialist','Envoy','Trusted Agent'],'Visit agents','.pilot-missions']
 ];
 const careerRanks=new Map();
-function commandCentre(v,state,bridge){
+function pilotLife(v,paths,watch,track){
+ const life=v.life,box=el('div'),profile=el('details'),board=el('details'),grid=el('div');
+ box.className='pilot-life';grid.className='objective-grid';
+ const {renown,earned,report}=life;
+ const crest=renown>=1000?'Gold':renown>=300?'Silver':renown>=100?'Bronze':'Cadet';
+ profile.append(el('summary','Pilot profile · '+crest+' · '+renown.toLocaleString()+' renown'));
+ const settings=el('div');settings.className='profile-settings';
+ function field(name,initial,entries){
+  const label=el('label'),select=el('select');label.append(el('span',name),select);
+  for(const [id,text] of [['','None'],...entries]){
+   const option=el('option',text);option.value=id;select.append(option);
+  }
+  select.value=initial||'';settings.append(label);return select;
+ }
+ const title=field('Pilot title',life.title,earned.map(id=>[id,careerTitle(id)]));
+ const spec=field('Specialisation',life.specialty,paths.filter(x=>earned.includes(x.id+':0')).map(x=>[x.id,x.name]));
+ const save=el('button','Save profile');save.type='button';
+ save.onclick=()=>run(async()=>{
+  await economyAction('save-profile',{pilot:v.pilot,title:title.value||null,specialty:spec.value||null});
+  await refreshEconomy();
+ });
+ settings.append(save);
+ profile.append(el('strong',v.name+' · '+v.flight.hull+' · '+v.flight.system),settings,
+  el('p','Each achievement earns 20 renown and unlocks a title. Reach rank one to specialise. '+(life.practised?'Specialist bonus earned today.':'Make progress in your speciality for 5 extra renown once per UTC day.')),
+  el('small','Insignia · Bronze 100 · Silver 300 · Gold 1,000'));
+ const complete=life.objectives.filter(w=>w.total>=w.target&&w.personal).length;
+ board.append(el('summary','Objectives and universe event · '+complete+' / '+life.objectives.length+' rewarded'),grid);
+ for(const w of life.objectives){
+  const path=paths.find(x=>x.id===w.track),card=el('article'),bar=el('progress'),time=el('small'),go=el('button',path.action);
+  const won=w.total>=w.target&&w.personal>0;
+  bar.max=w.target;bar.value=w.total;bar.setAttribute('aria-label',w.name+' progress');
+  card.append(el('small',w.kind==='Universe'?'Shared event · '+w.pilots+(w.pilots===1?' pilot':' pilots'):w.name),el('strong',w.kind==='Universe'?w.name:path.name),
+   el('span',w.total.toLocaleString()+' / '+w.target.toLocaleString()+' '+path.unit),bar);
+  if(w.kind==='Universe')card.append(el('span','Your contribution · '+w.personal.toLocaleString()));
+  card.append(el('small',path.hint),el('b',(won?'✓ Earned ':'Reward · ')+w.points+' renown'),time);
+  go.type='button';go.onclick=()=>track(path);card.append(go);grid.append(card);
+  watch(time,now=>{
+   time.textContent=now>=w.ends?'Ended · Refresh objectives':'Ends in '+remainingTime(w.ends-now);
+   return now<w.ends;
+  });
+ }
+ const refresh=el('button','Refresh objectives');refresh.type='button';refresh.onclick=()=>run(()=>refreshEconomy());
+ board.append(el('p','UTC resets daily at midnight, weekly on Monday and every six hours for shared events. All contributors earn the event reward when the goal is met. Rewards settle automatically.'),refresh);
+ box.append(profile,board);
+ if(report){
+  const count=(n,name)=>n+' '+name+(n===1?'':'s');
+  const log=el('details'),net=(report.net>0?'+':'')+report.net.toLocaleString()+' ISK';
+  log.append(el('summary','Last absence · '+remainingTime(report.to-report.from)+' · '+net),
+   el('p',new Date(report.from).toLocaleString()+' – '+new Date(report.to).toLocaleString()),
+   el('p','Net wallet change · '+net+' including '+report.proceeds.toLocaleString()+' ISK from standing NPC sales after tax.'),
+   el('p',count(report.fills,'NPC order fill')+' · '+count(report.jobs,'job')+' ready · '+count(report.skills,'training level')+' ready'));
+  box.prepend(log);
+ }
+ return box;
+}
+function careerTitle(id){
+ const [track,index]=id.split(':');return careerPaths.find(x=>x[0]===track)?.[5][index]||'';
+}
+function commandCentre(v,state,bridge,watch){
  const centre=el('section'),heading=el('div'),focus=el('div'),catalog=el('details'),grid=el('div');
  centre.className='career-centre';heading.className='career-heading';focus.className='career-focus';grid.className='career-grid';
  const key='eve-career:'+v.pilot;
@@ -1539,16 +1597,18 @@ function commandCentre(v,state,bridge){
   card.append(el('strong',path.name+' · '+path.rank+'/5'),el('small',path.value.toLocaleString()+' '+unit),el('p',path.hint),list,pick);
   grid.append(card);
  }
+ if(v.life)centre.append(pilotLife(v,paths,watch,path=>{buttons.get(path.id).click();focus.querySelector('button').click();}));
  pin(paths.find(x=>x.id===selected)||paths.find(x=>x.rank<5)||paths[0]);
  return centre;
 }
-function pilotBridge(v,state){
+function pilotBridge(v,state,watch){
  const f=v.flight,bridge=el('section'),banner=el('div'),identity=el('div'),funds=el('div');
  bridge.className='pilot-bridge';banner.className='bridge-banner';
  const orbit=el('div');orbit.className='bridge-orbit';orbit.setAttribute('aria-hidden','true');
  identity.append(el('small',(f.docked?'Docked':'In space')+' / '+f.system),el('h3',v.name),el('span',f.hull+' · '+v.station));
  funds.append(el('small','Available funds'),el('strong',v.wallet.toLocaleString()+' ISK'));
  identity.append(el('small','Gate travel · '+f.travelMs/1000+' s per jump'));
+ if(v.life?.title)identity.append(el('b','★ '+careerTitle(v.life.title)));
  banner.append(orbit,identity,funds);
  const capacity=el('div');capacity.className='bridge-holds';
  for(const [name,hold] of [['Cargo',f.holds.cargo],['Ore hold',f.holds.ore]]){
@@ -1583,7 +1643,7 @@ function pilotBridge(v,state){
    block.append(button);
   }
  }
- bridge.append(banner,capacity,commandCentre(v,state,bridge),nav);
+ bridge.append(banner,capacity,commandCentre(v,state,bridge,watch),nav);
  return bridge;
 }
 

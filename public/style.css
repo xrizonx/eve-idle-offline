@@ -662,3 +662,17 @@ details[open]>.station-quote strong:before{content:'▾ '}
 @media(max-width:480px){.career-centre{padding:9px}.career-grid article{padding:8px}.career-focus button{width:100%}}
 
 .career-centre .career-news{color:#ffe0a3;background:#372e21;border-left:3px solid #f3cf86;padding:9px;overflow-wrap:anywhere}
+
+.pilot-life{display:grid;gap:7px;margin-top:8px}
+.pilot-life details,.pilot-life summary{min-width:0;overflow-wrap:anywhere}
+.pilot-life summary{cursor:pointer;padding:9px 0;color:#c1e5f9}
+.objective-grid,.profile-settings{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));margin:12px 0}
+.objective-grid article{display:flex;flex-direction:column;gap:8px;min-width:0;overflow-wrap:anywhere;padding:12px;border:1px solid #30526a;background:#081725;border-radius:8px}
+.objective-grid article:last-child{border-color:#90733e;background:linear-gradient(145deg,#292632,#081725)}
+.objective-grid progress{width:100%;min-width:0;height:7px;--bar:#62dac9}
+.objective-grid b,.bridge-banner b{color:#f3cf86}
+.objective-grid small,.profile-settings label{color:#adcce1}
+#economy-state .objective-grid button{margin-top:auto}
+.profile-settings label{display:grid;gap:6px;min-width:0}
+#economy-state .profile-settings select{width:100%;min-width:0;margin:0}
+.profile-settings button{align-self:end}

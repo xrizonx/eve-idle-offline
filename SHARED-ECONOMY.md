@@ -1,4 +1,4 @@
-# Shared economy — dev266
+# Shared economy — dev267
 
 ## Shared mission progression and industry
 
@@ -335,3 +335,9 @@ For a shared-mode pilot, fit a compatible weapon, load ammunition, wait for relo
 The shared command centre awards five cosmetic titles per path. Pinning a path is a per-pilot browser preference. Totals persist in the shared database. They count ore claimed from ship cycles, bounty-eligible patrol victories, delivered jobs including research and invention attempts, nonempty exploration claims, gross direct NPC sales and claimed agent contracts. Order fills, private trades and drone-only mining are outside these counters.
 
 The first startup imports eligible receipts once. Historical group combat can identify only the finishing pilot. New victories credit all bounty recipients, including support pilots. No additional currency or items are issued.
+
+## Profiles and activity (dev267)
+
+Earned titles and specialisations are saved per pilot. Each rank is worth 20 renown. The first qualifying action in the selected speciality grants five renown once per UTC day across all switches. Cosmetic insignia unlock at 100, 300 and 1,000. Daily and Monday weekly goals rotate across careers. Shared drives rotate every six hours. Threshold rewards settle with the credited action, including late event participants. Legacy receipts do not contribute to timed objectives.
+
+A gap of at least five minutes between shared pilot views generates a persistent last-absence snapshot. Net ISK includes all wallet movements. Standing NPC sales are itemised after tax. Job and skill counts include pending completions due during the interval. This is a view interval, not a logout detector.

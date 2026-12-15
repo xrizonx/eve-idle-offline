@@ -1,4 +1,4 @@
-# Shared economy — dev271
+# Shared economy — dev272
 
 ## Shared mission progression and industry
 
@@ -373,3 +373,13 @@ The direct boss battle is separate from the daily patrol objective. The server r
 On startup the account gateway processes elapsed mining collections at their planned minute intervals, reserved deliveries, freight and workshop builds. Catch-up is bounded to 20 passes of up to 100 due queues. Normal sweeps continue every 30 seconds. Rewards and influence settle at processing time. There is no unqueued mining or simulated player combat while stopped.
 
 An outpost can install a private 50,000-unit hangar and a fabrication workshop. Workshops reserve recipe inputs plus 10 Scrap for a five-minute build. Recycling consumes one unfitted station item. Reforging costs 50 Scrap and two cores per rarity step. Alliance offers require approval by the other corporation owner. Each corporation may have one ally. Regional influence stays with the earning corporation and is pooled only while allied.
+
+## Boss tiers, industry and social hub (dev272)
+
+Standard, Veteran and Elite raids have separate health pools of 600, 1,200 and 1,800. Each tier increases shield pressure and awards one, two or three cores and 20, 40 or 60 renown. Armour in phase two halves unexposed strikes. Phase three rewards keeping team shields at 60 or higher.
+
+From Industry, preview the chain before approving a spending cap. The server purchases missing raw materials from local NPCs in one transaction and installs the first job. Up to 20 jobs run serially, subject to blueprint ownership, skills, available materials and slots. Only installed jobs reserve inputs. Stay docked. On a blocked next step the current job remains available for manual delivery. Stopping automation leaves purchases and installed work intact.
+
+Outposts can upgrade twice for 25,000 and 50,000 ISK over 10 and 20 minutes. Power costs 2,000 ISK per prepaid day with no automatic renewal. Powered levels reduce manufacturing time by 5% each above level one. Workshop sets require two crafted parts, each consuming its listed station item and two cores. Equip one complete set at a time.
+
+Corporation chat displays the last 40 messages and retains 100 per corporation. Messages are plain text up to 300 characters, with a two-second interval. Public recruitment posts expire after one hour. Applicants require a normal fleet invitation and acceptance. Only leaders manage listings.

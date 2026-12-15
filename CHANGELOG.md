@@ -1,3 +1,6 @@
+## v0.3G-dev272
+Add phased boss tiers, bounded procurement chains, powered station upgrades, rare sets and the multiplayer social hub.
+
 ## v0.3G-dev271
 Add direct live raids, restart catch-up, private station services, crafting and bilateral alliances.
 

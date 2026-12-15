@@ -709,3 +709,13 @@ details[open]>.station-quote strong:before{content:'▾ '}
 .live-encounter label:last-child progress{--bar:#f7c374}
 .live-encounter .battle-actions{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))}
 .live-encounter b{display:block;color:#63dac9}
+
+.social-hub{margin:12px 0;border:1px solid #31516a;border-radius:9px;padding:12px;background:#0a1b2b}
+.social-hub summary{cursor:pointer;color:#cbe9fa;font-weight:600}
+.social-hub[open]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px}
+.social-hub>summary,.social-hub>small{grid-column:1/-1}
+.social-hub section{min-width:0;overflow-wrap:anywhere}
+.chat-log{padding:10px;min-height:96px;max-height:320px;overflow:auto;background:#07131f;border-radius:6px}
+.chat-log p{display:grid;gap:4px}
+#economy-state .social-hub [hidden]{display:none}
+.live-encounter p:first-of-type{color:#efcc90}

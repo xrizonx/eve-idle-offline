@@ -283,5 +283,26 @@ pass('production preview expands only missing condensate without moving inventor
  assert.equal(q.plan.sources.Water,5);assert.equal(q.plan.sources['Offline Fullerite Gas'],9);
  assert.equal(stock('Water'),1);assert.equal(stock('Offline Fullerite Condensate'),1);
 });
+pass('automatic chain buys bounded inputs and settles components once',()=>{
+ const part='Offline Fullerite Condensate',asset='Symmetry Decryptor';
+ if(!offer(part).owned)buy(part);
+ fund('Offline Sleeper Data',2);fund('Conductive Polymer',4);
+ const q=act('industry-quote',{asset,quantity:2}),budget=q.plan.sourcing.reduce((n,r)=>n+r.cost,0);
+ const args={station:'Jita',asset,quantity:2,budget,requestId:'auto-chain-replay-001'};
+ const wallet=view().wallet,initial=stock(asset);
+ assert.throws(()=>act('chain-start',{...args,budget:budget-1}),/cap/);
+ assert.equal(view().wallet,wallet);assert.equal(stock('Water'),1);
+ const result=act('chain-start',args);assert.equal(result.jobs,2);assert.equal(result.spent,budget);
+ assert(act('chain-start',args).replayed);assert.equal(view().wallet,wallet-budget);
+ reopen();
+ for(const product of [part,asset]){
+  const current=view().development.chain;
+  assert.equal(current.plan[0].asset,product);
+  ready(current.job);db.exec("UPDATE production_chains SET due=1");
+  e.sweepQueues();
+ }
+ e.sweepQueues();assert.equal(view().development.chain.status,'Complete');
+ assert.equal(stock(asset),initial+2);
+});
 console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

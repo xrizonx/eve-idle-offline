@@ -257,8 +257,12 @@ function open(db){
  CREATE TABLE IF NOT EXISTS world_economy_mining_receipts(id TEXT PRIMARY KEY,pilot TEXT NOT NULL,action TEXT NOT NULL,result TEXT NOT NULL);`);
  if(!db.prepare('PRAGMA table_info(world_economy_pilots)').all().some(c=>c.name==='cycle_quantity'))db.exec('ALTER TABLE world_economy_pilots ADD COLUMN cycle_quantity INTEGER NOT NULL DEFAULT 100 CHECK(cycle_quantity BETWEEN 1 AND 10000)');
  const expansion=require('./shared-frontier');
+ const bonus=id=>{
+  const a=frontier.perks(id),b=development.perks(id);
+  return {laser:a.laser+b.laser,barrier:a.barrier+b.barrier,forge:a.forge+b.forge};
+ };
  const careers=openCareers(db,(id,track)=>frontier.progress(id,track)),regions=openRegions(db);
- const flight=require('./shared-flight').open(db,careers.victory,id=>careers.community.bonus(id)+frontier.perks(id).laser+(careers.life.surge()?10:0),id=>({...careers.community.perks(id),...frontier.perks(id)}),regions);
+ const flight=require('./shared-flight').open(db,careers.victory,id=>careers.community.bonus(id)+bonus(id).laser+(careers.life.surge()?10:0),id=>({...careers.community.perks(id),...bonus(id)}),regions);
  const services=require('./shared-settlements'),settlements=services.open(db);
  const frontier=expansion.open(db);
  careers.backfill();
@@ -267,6 +271,7 @@ function open(db){
  if(!db.prepare('PRAGMA table_info(world_economy_pilots)').all().some(c=>c.name==='cycle_target'))
   db.exec('ALTER TABLE world_economy_pilots ADD COLUMN cycle_target TEXT');
  const fleets=require('./shared-fleets').open(db,flight,CYCLE);
+ const extension=require('./shared-development'),development=extension.open(db,flight,commerce,careers);
  const isShared=id=>!!db.prepare('SELECT 1 FROM world_economy_pilots WHERE id=?').get(id);
  function init(id){ // invoked inside account creation transaction
   db.prepare("INSERT INTO world_ledger_accounts VALUES(?,'pilot')").run(id);
@@ -284,13 +289,14 @@ function open(db){
  const snapshot={pilot:p.id,careers:careers.state(p.id),name:p.name,station:p.station,item,wallet:market.balance(p.id,'ISK','global'),inventory:db.prepare("SELECT asset,amount FROM world_ledger_balances WHERE owner=? AND location=? AND amount>0 ORDER BY asset").all(p.id,p.station),orders,mine,npcFills:db.prepare('SELECT * FROM world_npc_fills WHERE owner=? ORDER BY filled_at DESC LIMIT 10').all(p.id),commerce:commerce.state(p,item),fleets:fleets.state(p.id),treasury:treasury.state(p.id),flight:flight.state(p.id),readyAt:p.cycle_ready,miningTarget:p.cycle_target,now:Date.now(),cycleMs:CYCLE,yield:p.cycle_ready?p.cycle_quantity:flight.miningPlan(p.id).quantity,miningPlan:flight.miningPlan(p.id),gasBatches:require('./gas-sites').batches,refinable:Object.keys(require('./game').REFINE).filter(k=>require('./game').MARKET_DIRECTORY[k]?.path?.[1]&&['Ore','Ice'].includes(require('./game').MARKET_DIRECTORY[k]?.path?.[1])).concat(Object.keys(require('./gas-sites').batches))};
  snapshot.life=careers.life.state(p.id,snapshot.careers,snapshot.now);
  snapshot.region=regions.local(p.id,snapshot.flight.system,snapshot.now);
+ snapshot.development=development.state(p.id,snapshot.flight.system);
  snapshot.settlements=settlements.state(p.id);
  snapshot.frontier=frontier.state(p.id,snapshot.now);
  snapshot.community=careers.community.state(p.id);
  snapshot.life.report=careers.life.visit(snapshot);
  return snapshot;
  }
- function act(account,a){const p=owned(account,a);if(a.action==='view')return view(p,a);if(a.action==='live-boss')return settlements.battle(p.id);if(a.action==='universe-map'){
+ function act(account,a){const p=owned(account,a);if(a.action==='view')return view(p,a);if(a.action==='social-hub')return development.social(p.id);if(a.action==='live-boss')return settlements.battle(p.id,Date.now(),a.tier);if(a.action==='universe-map'){
   const data=regions.map(p.id),areas=new Map();
   for(const system of data.systems){
    if(!areas.has(system.region))areas.set(system.region,frontier.territory(system.name,data.now));
@@ -306,15 +312,17 @@ function open(db){
   if(require('./shared-fleets').actions.includes(a.action)){
    db.exec('BEGIN IMMEDIATE');try{const req=JSON.stringify([a.action,a.fleet??null,a.name??null,a.target??null,a.plan??null,a.ship??null,a.system??null,...(a.action==='fleet-haul-plan'?[a.asset,a.quantity,...(a.stops?.length?[a.stops]:[]),...(a.assets===undefined?[]:[{assets:a.assets}]),...(a.quantities===undefined?[]:[{quantities:a.quantities}])]:[])]);const old=db.prepare('SELECT request,result FROM world_flight_receipts WHERE id=?').get(rid);if(old){if(old.request!==req)throw Error('Receipt conflict');db.exec('COMMIT');return {...JSON.parse(old.result),replayed:true};}if(db.prepare('SELECT 1 FROM world_market_receipts WHERE id=?').get(rid)||db.prepare('SELECT 1 FROM world_economy_mining_receipts WHERE id=?').get(rid))throw Error('Receipt conflict');const result=fleets.act(p,a);db.prepare('INSERT INTO world_flight_receipts VALUES(?,?,?,?)').run(rid,p.id,req,JSON.stringify(result));db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}
   }
+  const extraAction=extension.actions.includes(a.action);
   const serviceAction=services.actions.includes(a.action);
   const frontierAction=expansion.actions.includes(a.action);
   const communityAction=['profile-visibility','upgrade-crystal','upgrade-grade','build-array'].includes(a.action);
-  if(serviceAction||frontierAction||communityAction||['corp-store','corp-retrieve','post-contract','deliver-contract','fill-contract','cancel-contract','save-profile','npc-buy','npc-sell','trade-offer','trade-accept','trade-cancel','trade-decline','corp-deposit','corp-withdraw','corp-tax'].includes(a.action)){
-   db.exec('BEGIN IMMEDIATE');try{const req=JSON.stringify([a.action,a.asset??null,a.quantity??null,a.quote??null,a.target??null,a.giveAsset??null,a.giveQty??null,a.wantAsset??null,a.wantQty??null,a.trade??null,...(serviceAction?[a.kind,a.station,a.period,a.ship,a.corporation,a.grade]:[]),...(frontierAction?[a.kind,a.station,a.period,a.destination]:[]),...(a.action==='post-contract'&&a.kind!=null?[a.kind,a.destination??null]:[]),...(communityAction?[a.publish,a.grade,a.corporation,a.kind??null]:[]),...(a.action==='save-profile'?[a.title,a.specialty]:[]),...(a.action.startsWith('corp-')?[a.corporation??null,a.rate??null]:[])]);
+  if(extraAction||serviceAction||frontierAction||communityAction||['corp-store','corp-retrieve','post-contract','deliver-contract','fill-contract','cancel-contract','save-profile','npc-buy','npc-sell','trade-offer','trade-accept','trade-cancel','trade-decline','corp-deposit','corp-withdraw','corp-tax'].includes(a.action)){
+   db.exec('BEGIN IMMEDIATE');try{const req=JSON.stringify([a.action,a.asset??null,a.quantity??null,a.quote??null,a.target??null,a.giveAsset??null,a.giveQty??null,a.wantAsset??null,a.wantQty??null,a.trade??null,...(extraAction?[a.kind,a.station,a.fleet,a.corporation,a.grade,a.budget,typeof a.message==='string'?crypto.createHash('sha256').update(a.message).digest('hex'):null]:[]),...(a.action==='raid-turn'&&a.tier?[a.tier]:[]),...(serviceAction?[a.kind,a.station,a.period,a.ship,a.corporation,a.grade]:[]),...(frontierAction?[a.kind,a.station,a.period,a.destination]:[]),...(a.action==='post-contract'&&a.kind!=null?[a.kind,a.destination??null]:[]),...(communityAction?[a.publish,a.grade,a.corporation,a.kind??null]:[]),...(a.action==='save-profile'?[a.title,a.specialty]:[]),...(a.action.startsWith('corp-')?[a.corporation??null,a.rate??null]:[])]);
     const old=db.prepare('SELECT request,result FROM world_flight_receipts WHERE id=?').get(rid);if(old){if(old.request!==req)throw Error('Receipt conflict');db.exec('COMMIT');return {...JSON.parse(old.result),replayed:true};}
     if(db.prepare('SELECT 1 FROM world_market_receipts WHERE id=?').get(rid)||db.prepare('SELECT 1 FROM world_economy_mining_receipts WHERE id=?').get(rid))throw Error('Receipt conflict');
     if(['corp-store','corp-retrieve'].includes(a.action)&&!careers.community.project(p.id,'warehouse')?.complete)throw Error('Build a warehouse first');
-    const result=serviceAction?settlements.act(p,a):frontierAction?frontier.act(p,a,rid,flight):communityAction?careers.community.act(p,a):a.action==='save-profile'?careers.life.save(p.id,a,careers.state(p.id)):a.action.startsWith('corp-')?treasury.act(p,a,rid):commerce.act(p,a,rid);careers.credit(p.id,a.action,result);db.prepare('INSERT INTO world_flight_receipts VALUES(?,?,?,?)').run(rid,p.id,req,JSON.stringify(result));db.exec('COMMIT');return result;
+    if(a.action==='factory-queue'&&development.state(p.id,p.station).chain?.status==='active')throw Error('Stop the active production chain first');
+    const result=extraAction?development.act(p,a,rid):serviceAction?settlements.act(p,a):frontierAction?frontier.act(p,a,rid,flight):communityAction?careers.community.act(p,a):a.action==='save-profile'?careers.life.save(p.id,a,careers.state(p.id)):a.action.startsWith('corp-')?treasury.act(p,a,rid):commerce.act(p,a,rid);careers.credit(p.id,a.action,result);db.prepare('INSERT INTO world_flight_receipts VALUES(?,?,?,?)').run(rid,p.id,req,JSON.stringify(result));db.exec('COMMIT');return result;
    }catch(e){db.exec('ROLLBACK');throw e;}
   }
   const flightActions=['start-invasion','recover-discovery','undock','dock','jump','upgrade-venture','buy-ship','assemble-ship','repackage-ship','select-ship','arrive','load','unload','buy-module','fit-module','unfit-module','train-skill','claim-skill','claim-ready-skills','cancel-skill','queue-skill','clear-training-queue','refine-ore','buy-drone','load-drone','unload-drone','recall-drone','deploy-drone','launch-wing','secure-wing','collect-wing','abort-wing','buy-blueprint','install-job','transfer-original','transfer-copy','install-copy','install-invention','install-research','deliver-job','deliver-ready-jobs','cancel-job','load-ammo','unload-ammo','practice-fire','start-patrol','start-risk-patrol','support-patrol','ewar-patrol','convert-signal','fire-patrol','drone-strike','retreat-patrol','repair-ship','loot-wreck','redeem-loyalty','deliver-mission','request-mission','accept-mission','decline-mission','abandon-mission','claim-mission','expire-mission','hack-exploration','start-exploration','claim-exploration','cancel-exploration'];
@@ -347,7 +355,7 @@ function open(db){
   throw Error('Unknown shared economy action');
  }
  function sweepQueues(catchUp=false){
-  settlements.sweep();
+  settlements.sweep();development.sweep();
   const limit=catchUp?20:1;
   for(let i=0;i<limit;i++)if(!frontier.sweep(flight,careers,id=>fleets.invalidate(id),catchUp))break;
  }

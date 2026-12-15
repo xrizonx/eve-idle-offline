@@ -844,6 +844,13 @@ if(f.docked){const search=el('input'),select=el('select'),desc=el('p'),buy=el('b
     report.append(el('small',a.route.join(' → ')));
    }
   }
+  if(v.development){
+   const budget=q.plan.sourcing.reduce((sum,x)=>sum+Number(x.cost),0);
+   const blocked=!q.owned||!q.trained||q.plan.components.some(x=>!x.owned)||q.plan.sourcing.some(x=>x.short);
+   report.append(el('h4','Automatic production'),el('p',blocked?'Supply missing inputs and train or acquire all originals before launching.':'Local NPC inputs are purchased upfront. Stay docked for sequential installation and delivery. Keep stock available for later steps.'),
+    sharedAction(v,'Start chain · cap '+budget.toLocaleString()+' ISK','chain-start',{station:f.system,asset:q.asset,quantity:q.runs,budget},
+    ()=>('Buy missing local NPC materials for up to '+budget.toLocaleString()+' ISK and install the chain for '+q.runs+' × '+q.asset+'?'),blocked||v.development.chain?.status==='active'));
+  }
   report.append(el('p',(!q.owned?'Final blueprint required. ':'')+(!q.trained?'Training required. ':'')+'Estimate uses station stock and original research. No items or job slots reserved.'));
  });
  function describeJob(){resetPlan();const o=f.industry.offers.find(x=>x.asset===select.value),originalJobs=o?f.industry.jobs.filter(j=>!j.copy&&j.asset===o.asset&&j.station===f.system):[];
@@ -1628,6 +1635,10 @@ function liveEncounter(v){
   return (n,max)=>{bar.max=max;bar.value=n;text.textContent=name+' · '+n+' / '+max;};
  }
  const hull=gauge('Boss health'),shield=gauge('Team shield'),power=gauge('Capacitor');
+ const difficulty=el('select'),phase=el('p');
+ difficulty.setAttribute('aria-label','Raid difficulty');
+ for(const name of ['Standard','Veteran','Elite'])difficulty.append(el('option',name));
+ difficulty.onchange=()=>{request++;current=null;feedback.textContent='';buttons.forEach(b=>b.disabled=true);update();};
  const commands=[['strike','Strike',4],['expose','Expose',3],['restore','Restore',3]];
  let pending=false,timer,current,request=0;
  const buttons=commands.map(([kind,label,cost])=>{
@@ -1636,7 +1647,7 @@ function liveEncounter(v){
    if(pending||!current)return;
    pending=true;request++;buttons.forEach(x=>x.disabled=true);
    try{
-    const result=await economyAction('raid-turn',{pilot:v.pilot,period:current.period,ship:v.flight.activeShip,kind});
+    const result=await economyAction('raid-turn',{pilot:v.pilot,period:current.period,tier:difficulty.selectedIndex,ship:v.flight.activeShip,kind});
     feedback.textContent=result.hit?'Hit · '+result.hit+' damage':'Restored '+result.repair+' shield';
    }catch(error){feedback.textContent=error.message;}
    finally{pending=false;update();}
@@ -1648,13 +1659,15 @@ function liveEncounter(v){
   if(!box.open||!box.isConnected||pending)return;
   const token=++request;
   try{
-   const b=await economyAction('live-boss',{pilot:v.pilot});
+   const b=await economyAction('live-boss',{pilot:v.pilot,tier:difficulty.selectedIndex});
    if(token!==request||!box.isConnected)return;
    current=b;
    heading.textContent='Live boss · '+b.name;
+   const multiplier=difficulty.selectedIndex+1;
+   phase.textContent=(['','I · Assault','II · Armour halves strikes unless exposed','III · Overload · +10 strike damage at 60+ shield'][b.phase||1])+' · Victory rewards '+multiplier+' core'+(multiplier>1?'s':'')+' and '+20*multiplier+' renown';
    hull(b.hp,b.max);shield(b.shield,100);power(Math.floor(b.power.charge),b.power.cap);
    const wait=b.me.ready-b.now;
-   const block=!b.hp?(b.me.damage||b.me.repair?'Victory · 1 core and 20 renown awarded':'Boss defeated'):v.flight.docked?'Undock to join':v.flight.travel||v.readyAt?'Finish travel or mining':wait>0?'Ready in '+remainingTime(wait):'Ready';
+   const block=!b.hp?(b.me.damage||b.me.repair?'Victory · Rewards delivered':'Boss defeated'):v.flight.docked?'Undock to join':v.flight.travel||v.readyAt?'Finish travel or mining':wait>0?'Ready in '+remainingTime(wait):'Ready';
    info.textContent=block+' · '+b.participants+' pilots · Reset in '+remainingTime(b.ends-b.now);
    stats.textContent='Your damage '+b.me.damage+' · Repairs '+b.me.repair+(b.exposed>b.now?' · Double strike '+remainingTime(b.exposed-b.now):'');
    buttons.forEach((button,i)=>{button.disabled=block!=='Ready'||b.power.charge<commands[i][2]||(i===2?b.shield===100:!b.shield);});
@@ -1662,7 +1675,7 @@ function liveEncounter(v){
   finally{if(token===request&&box.open&&box.isConnected)timer=setTimeout(update,2000);}
  }
  box.ontoggle=()=>{clearTimeout(timer);if(box.open)update();else request++;};
- box.append(heading,stage,info,stats,actions,feedback,el('p','Expose doubles team strikes for 10 seconds. Restore shields to keep attacking. Below half health the boss hits harder. Every contributor earns 1 core and 20 renown on victory. A new boss appears every 30 minutes.'));
+ box.append(heading,difficulty,phase,stage,info,stats,actions,feedback,el('p','Expose doubles team strikes for 10 seconds. Restore shields to keep attacking. Each phase increases retaliation. Each difficulty has a separate shared boss. A new boss appears every 30 minutes.'));
  return box;
 }
 function stationServices(v,box,watch){
@@ -1720,6 +1733,94 @@ function diplomacyPanel(v,box){
   box.append(row);
  }
 }
+function socialHub(v){
+ const hub=el('details'),chat=el('section'),board=el('section'),log=el('div'),input=el('input'),send=el('button','Send'),notice=el('small'),role=el('select'),posts=el('div');
+ hub.className='community-panel social-hub';log.className='chat-log';log.setAttribute('role','log');notice.setAttribute('role','status');
+ input.type='text';input.maxLength=300;input.placeholder='Message corporation';input.setAttribute('aria-label',input.placeholder);
+ send.type='button';role.setAttribute('aria-label','Recruitment activity');
+ chat.append(el('h4','Corporation chat'),log,input,send);
+ board.append(el('h4','Fleet recruitment'),role,posts);
+ hub.append(el('summary','Social hub · Chat and recruitment'),notice,chat,board);
+ let timer,data,revision=0,sending=false;
+ function command(text,action,args){
+  const b=el('button',text);b.type='button';b.onclick=()=>write(action,args);return b;
+ }
+ async function write(action,args){
+  if(sending)return;
+  sending=true;notice.textContent='';
+  try{
+   await economyAction(action,{pilot:v.pilot,...args});
+   if(action==='chat-send')input.value='';
+   notice.textContent=action==='fleet-invite'?'Invitation sent':'Updated';
+  }catch(error){notice.textContent=error.message;}
+  finally{sending=false;refresh();}
+ }
+ send.onclick=()=>{if(data?.corp&&input.value.trim())write('chat-send',{corporation:data.corp,message:input.value.trim()});};
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();send.click();}};
+ async function refresh(){
+  clearTimeout(timer);if(!hub.open||!hub.isConnected)return;
+  const token=++revision;
+  try{
+   const next=await economyAction('social-hub',{pilot:v.pilot});
+   if(token!==revision||!hub.open)return;
+   if(!data||next.corp!==data.corp||next.messages.at(-1)?.seq!==data.messages.at(-1)?.seq){
+    if(next.corp!==data?.corp)input.value='';
+    input.disabled=send.disabled=!next.corp;
+    log.replaceChildren();
+    if(!next.messages.length)log.append(el('p',next.corp?'No messages yet.':'Join a corporation to chat.'));
+    for(const m of next.messages){
+     const row=el('p');row.append(el('small',m.name+' · '+new Date(m.posted).toLocaleTimeString()),el('span',m.body));log.append(row);
+    }
+    log.scrollTop=log.scrollHeight;
+   }
+   if(!role.children.length)for(const name of next.roles)role.append(el('option',name));
+   role.hidden=!next.leader;
+   if(!data||JSON.stringify([data.posts,data.requests,data.leader,data.joined])!==JSON.stringify([next.posts,next.requests,next.leader,next.joined])){
+    posts.replaceChildren();
+    if(next.leader){
+     const post=el('button','Recruit for one hour');post.type='button';
+     post.onclick=()=>write('recruit-post',{fleet:next.leader,kind:role.value});posts.append(post);
+     for(const x of next.requests)posts.append(el('strong',x.name),command('Invite','fleet-invite',{fleet:next.leader,target:x.id}),command('Decline application','recruit-decline',{fleet:next.leader,target:x.id}));
+    }else posts.append(el('small','Use Fleets to create a group or accept an invitation.'));
+    if(!next.posts.length)posts.append(el('p','No active listings.'));
+    for(const x of next.posts){
+     const row=el('article');row.append(el('strong',x.name+' · '+x.role),el('small',x.captain+' · '+x.system+' · '+x.members+'/8 · Until '+new Date(x.expires).toLocaleTimeString()));
+     if(next.leader===x.fleet)row.append(command('Close listing','recruit-close',{fleet:x.fleet}));
+     else if(!next.joined)row.append(x.applied?el('b','Applied'):x.members>=8?el('b','Full'):command('Apply to fleet','recruit-apply',{fleet:x.fleet}));
+     posts.append(row);
+    }
+   }
+   data=next;
+  }catch(e){notice.textContent=e.message;}
+  finally{if(token===revision&&hub.open&&hub.isConnected)timer=setTimeout(refresh,4000);}
+ }
+ hub.ontoggle=()=>{clearTimeout(timer);revision++;if(hub.open)refresh();};
+ return hub;
+}
+function advancedStation(v,base,watch){
+ const d=v.development,b=d.base,station=v.flight.system,away=!v.flight.docked;
+ base.append(el('h4','Station level '+b.level));
+ if(b.ready){
+  const time=el('small');base.append(time);watch(time,now=>{time.textContent=now<b.ready?'Construction · '+remainingTime(b.ready-now):'Construction complete · Refresh';return now<b.ready;});
+ }else if(b.level<3){
+  const price=(25000*b.level).toLocaleString()+' ISK';
+  base.append(sharedAction(v,'Upgrade · '+price+' · '+10*b.level+' min','base-upgrade',{station,grade:b.level},()=>('Start construction for '+price+'?'),away));
+ }
+ base.append(el('small','Powered upgrades shorten local manufacturing by 5% per level above one. No automatic charges.'));
+ if(b.powered)base.append(el('b','Power until '+new Date(b.paid).toLocaleString()));
+ else if(b.level>1&&!b.ready)base.append(sharedAction(v,'Power for 24 hours · 2,000 ISK','base-power',{station,grade:b.level},()=>('Prepay 2,000 ISK for one day of accelerated manufacturing?'),away));
+}
+function equipmentSets(v,box){
+ const d=v.development;
+ box.append(el('p','Craft both parts at your workshop. Each part consumes the listed station item and 2 salvage cores. One set can be active.'));
+ for(const [kind,set] of Object.entries(d.sets)){
+  const card=el('article');card.append(el('strong',kind),el('small',set.effect));
+  const built=d.parts.filter(p=>p.name===kind);
+  for(const asset of set.items)card.append(built.some(p=>p.part===asset)?el('span','✓ '+asset):sharedAction(v,'Craft · '+asset,'set-craft',{station:v.flight.system,kind,asset},()=>('Consume one '+asset+' and 2 cores?'),!v.flight.docked||!v.settlements.services.includes('workshop')));
+  if(built.length===2)card.append(d.active===kind?el('b','Equipped'):sharedAction(v,'Equip '+kind,'set-equip',{station:v.flight.system,kind},()=>('Switch to '+kind+'?'),!v.flight.docked));
+  box.append(card);
+ }
+}
 function frontierPanels(v,watch){
  const f=v.flight,x=v.frontier,hub=el('div'),station=f.system;
  const local=x.bases.find(b=>b.station===station);
@@ -1755,6 +1856,7 @@ function frontierPanels(v,watch){
   base.append(sharedAction(v,name+' · '+cost,'construct',{station,kind:key},()=>('Spend '+cost+' on '+name+' in '+station+'?'),!f.docked||v.wallet<x.prices[key]));
  }
  for(const b of x.bases.filter(b=>b!==local))base.append(el('small',b.station+(b.relay?' · Relay':'')+(b.extractor?' · Extractor':'')));
+ if(local&&v.development)advancedStation(v,base,watch);
  if(local&&v.settlements)stationServices(v,base,watch);
  const zone=panel('Regional control · '+influence.region+' · '+(influence.holder?influence.list[0].ticker:'Contested'));
  zone.append(el('p','Mining collections and industrial deliveries earn 1 influence each. Patrol victories earn 3. The sole leader with 10 or more earns +3% regional ore laser yield. Resets Monday UTC.'));
@@ -1769,8 +1871,17 @@ function frontierPanels(v,watch){
   const text=rarity+' · '+label+' '+power+'%';
   mods.append(sharedAction(v,(relic.chosen===kind?'Equipped · ':'Equip · ')+text,'attune',{station,kind},()=>('Replace your active modifier with '+text+'?'),!f.docked||relic.chosen===kind));
  }
+ if(v.development){
+  const sets=el('details');sets.className='community-panel';sets.append(el('summary','Rare equipment sets · '+(v.development.active||'None equipped')));equipmentSets(v,sets);hub.append(sets);
+ }
  const queues=panel('Automation · '+x.queue.length+' active');
  queues.append(el('p','Queues settle every 30 seconds and catch up on restart. Refresh to see results.'));
+ const chain=v.development?.chain;
+ if(chain){
+  queues.append(el('h4','Production chain · '+chain.status),el('small',chain.station+' · '+chain.spent.toLocaleString()+' ISK spent · '+chain.plan.length+' remaining'));
+  for(const step of chain.plan)queues.append(el('span',step.quantity+' × '+step.asset));
+  if(chain.status==='active')queues.append(sharedAction(v,'Stop production chain','chain-stop',{target:chain.job},()=>('Stop automation? Purchased goods and installed jobs remain.')));
+ }
  const refresh=el('button','Refresh operations');refresh.type='button';refresh.onclick=()=>run(()=>refreshEconomy());queues.append(refresh);
  for(const q of x.queue){
   const card=el('article'),clock=el('small'),cargo=q.payload;
@@ -2068,7 +2179,7 @@ function pilotBridge(v,state,watch){
    block.append(button);
   }
  }
- bridge.append(banner,capacity,commandCentre(v,state,bridge,watch),universeMap(v,bridge),nav);
+ bridge.append(banner,capacity,commandCentre(v,state,bridge,watch),universeMap(v,bridge),socialHub(v),nav);
  return bridge;
 }
 

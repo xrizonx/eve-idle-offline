@@ -27,15 +27,18 @@ function open(db){
  function debit(id,k,station,n){
   if(!deduct.run(n,id,k,station,n).changes)throw Error('Insufficient '+k);
  }
- function battle(id,now=Date.now()){
-  const period=Math.floor(now/PERIOD),f=loc.get(id);
-  const b=boss.get(period)||{period,hp:MAX,shield:100,exposed:0,last_hit:0};
+ function battle(id,now=Date.now(),tier=0){
+  if(![0,1,2].includes(tier))throw Error('Choose a difficulty');
+  const window=Math.floor(now/PERIOD),period=tier?-(window*3+tier):window,f=loc.get(id),max=MAX*(tier+1);
+  const b=boss.get(period)||{period,hp:max,shield:100,exposed:0,last_hit:0};
   const roster=db.prepare('SELECT COUNT(*) n,MAX(ready) last FROM live_crew WHERE period=?').get(period);
-  return {...b,now,max:MAX,name:bosses[period%3],ends:(period+1)*PERIOD,participants:roster.n,
+  const phase=b.hp>max*2/3?1:b.hp>max/3?2:3;
+  const guardian=db.prepare("SELECT 1 FROM active_sets WHERE pilot=? AND name='Guardian'").get(id);
+  return {...b,now,max,tier,phase,guardian:!!guardian,name:bosses[window%3],ends:(window+1)*PERIOD,participants:roster.n,
    me:crew.get(period,id)||{damage:0,repair:0,ready:0},power:weapons.capacitor(f),ship:f.ship};
  }
  function turn(p,a){
-  const id=p.id,b=battle(id),f=loc.get(id),now=b.now;
+  const id=p.id,b=battle(id,Date.now(),a.tier),f=loc.get(id),now=b.now;
   if(a.period!==b.period||!b.hp||b.me.ready>now||f.ship!==a.ship||f.docked||f.arrival_at||p.cycle_ready)
    throw Error('Check boss window, ship, cooldown and flight status');
   if(db.prepare('SELECT 1 FROM world_exploration_ops WHERE pilot=? UNION ALL SELECT 1 FROM world_gas_runs WHERE pilot=?').get(id,id))throw Error('Finish exploration before joining combat');
@@ -47,11 +50,13 @@ function open(db){
   }else{
    if(!['strike','expose'].includes(a.kind)||!b.shield)throw Error('Restore the team shield first');
    const grade=db.prepare("SELECT grade FROM world_grades WHERE pilot=? AND kind='weapons'").get(id)?.grade||0;
-   hit=a.kind==='expose'?8:20+grade*2;
+   hit=a.kind==='expose'?8:20+grade*2+(b.guardian?5:0);
    if(a.kind==='expose')b.exposed=now+10000;
    else if(b.exposed>now)hit*=2;
+   else if(b.phase===2)hit=Math.ceil(hit/2);
+   if(b.phase===3&&a.kind==='strike'&&b.shield>=60)hit+=10;
    hit=Math.min(hit,b.hp);b.hp-=hit;
-   b.shield=Math.max(0,b.shield-(b.hp<=MAX/2?22:12));
+   b.shield=Math.max(0,b.shield-([0,12,16,22][b.phase]+b.tier*3));
    b.last_hit=now;
   }
   weapons.spend(f,a.kind==='strike'?4:3);
@@ -59,8 +64,8 @@ function open(db){
   db.prepare('INSERT INTO live_crew VALUES(?,?,?,?,?) ON CONFLICT DO UPDATE SET damage=damage+excluded.damage,repair=repair+excluded.repair,ready=excluded.ready')
    .run(b.period,id,hit,repair,now+4000);
   if(!b.hp){
-   db.prepare('INSERT INTO world_crystals(pilot,cores) SELECT pilot,1 FROM live_crew WHERE period=? ON CONFLICT DO UPDATE SET cores=cores+1').run(b.period);
-   db.prepare('INSERT INTO world_profiles(pilot,points) SELECT pilot,20 FROM live_crew WHERE period=? ON CONFLICT DO UPDATE SET points=points+20').run(b.period);
+   db.prepare('INSERT INTO world_crystals(pilot,cores) SELECT pilot,? FROM live_crew WHERE period=? ON CONFLICT DO UPDATE SET cores=cores+excluded.cores').run(b.tier+1,b.period);
+   db.prepare('INSERT INTO world_profiles(pilot,points) SELECT pilot,? FROM live_crew WHERE period=? ON CONFLICT DO UPDATE SET points=points+excluded.points').run(20*(b.tier+1),b.period);
   }
   return {hit,repair,hp:b.hp};
  }

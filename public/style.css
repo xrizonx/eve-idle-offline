@@ -509,3 +509,51 @@ header{background:#111d2a}.card,#status,.kpi{border-color:var(--border)}.card>h3
 @media(max-width:540px){.patrol-vitals{grid-template-columns:1fr}.patrol-vitals>div{grid-template-columns:1fr auto}.patrol-vitals progress{grid-column:1/-1}}
 
 .patrol-vitals .patrol-energy{grid-column:1/-1;grid-template-columns:1fr}.patrol-energy progress{accent-color:#79d6bc}
+
+/* Shared operations */
+.combat-console,.industry-console{container-type:inline-size;font-variant-numeric:tabular-nums}
+.combat-console .patrol-vitals{gap:7px;grid-template-columns:repeat(3,minmax(0,1fr));padding:12px;background:linear-gradient(135deg,#0c2235,#07121e);border:1px solid #294459;border-radius:12px}
+.patrol-heading,.patrol-profile{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px}
+.patrol-heading{justify-content:space-between;padding:3px 2px 8px;border-bottom:1px solid #264056;font-size:12px}
+.patrol-heading>strong:first-child,.patrol-profile b,.pilot-metrics dt,.combat-console h4{letter-spacing:.09em;text-transform:uppercase;font-size:11px;color:#9ab4cb}
+.patrol-heading:has(.patrol-risk)>strong:first-child{color:#ffb698}
+.combat-console .patrol-vitals>div{background:#091624;border:0;border-radius:7px;padding:9px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;font-size:13px;min-width:0}
+.combat-console .patrol-vitals progress{grid-column:1/-1;height:6px;--bar:#68baff}
+.patrol-vitals .patrol-armor progress{--bar:#f1c779}
+.patrol-vitals .patrol-hull progress{--bar:#c3b5ff}
+.patrol-vitals .patrol-energy progress{--bar:#42daca}
+.patrol-vitals .patrol-target progress,.patrol-vitals .critical progress{--bar:#ff817a}
+.combat-console .patrol-energy{grid-row:3;grid-column:1/-1}
+.patrol-vitals .critical strong,.patrol-vitals .patrol-target strong{color:#ffaaa1}
+.patrol-profile{padding:5px 3px;font-size:12px}
+.patrol-profile span{display:flex;gap:5px;align-items:center}
+.patrol-profile span:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--tone)}
+.damage-strip{display:flex;flex:1 0 100%;height:5px;gap:2px;border-radius:4px;overflow:hidden}
+.damage-strip i{background:var(--tone)}
+.damage-0{--tone:#76caff}.damage-1{--tone:#ff797c}.damage-2{--tone:#bbabff}.damage-3{--tone:#f5be69}
+.pilot-metrics{display:flex;flex-wrap:wrap;gap:1px;background:#233b50;border:1px solid #233b50;border-radius:9px;overflow:hidden;margin:12px 0}
+.pilot-metrics>div{flex:1 0 90px;background:#0a1a29;padding:9px 12px}
+.pilot-metrics dd{margin:3px 0 0;font-size:18px;font-weight:650;color:#e5f5ff}
+.pilot-metrics>div:last-child dd{color:#62dac9}
+.electronic-rack{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:7px;margin:8px 0}
+.electronic-rack button{margin:0;text-align:left;min-height:46px}
+.industry-console .industry-job{border-left:3px solid #6bbaff;padding:10px;background:#0b1e2f;border-radius:6px;margin:6px 0}
+.industry-job[data-phase=queued]{border-color:#f1c779}
+.industry-job[data-phase=ready]{border-color:#42daca}
+@container(min-width:541px){
+ .combat-console .patrol-vitals{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .combat-console .patrol-vitals>div:not(.patrol-target,.patrol-energy){grid-column:span 2}
+ .combat-console .patrol-vitals>.patrol-target{grid-column:span 3}
+}
+@container(max-width:540px){
+ .combat-console .patrol-vitals{padding:8px;gap:5px}
+ .combat-console .patrol-vitals>div{padding:7px;font-size:12px}
+ .combat-console .patrol-vitals>div:not(.patrol-target){grid-template-columns:minmax(0,1fr)}
+ .patrol-vitals strong{overflow-wrap:anywhere}
+ .patrol-profile{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+ .patrol-profile b,.damage-strip{grid-column:1/-1}
+ .pilot-metrics>div{flex-basis:40%;padding:7px}
+ .industry-console .pilot-metrics>div{flex-basis:25%}
+ .pilot-metrics dt{font-size:10px;letter-spacing:.04em}
+ .pilot-metrics dd{font-size:15px}
+}

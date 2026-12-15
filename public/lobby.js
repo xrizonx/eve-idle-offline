@@ -31,24 +31,36 @@ let fleetHistoryOpen=false,economyDronesOpen=false,economyCatalogLoaded=false,ec
 // One local timer for the currently displayed pilot. No polling or automatic claims.
 function patrolVitals({health,maxHealth,patrol}){
  const panel=el('div');panel.className='patrol-vitals';
+ const heading=el('section');heading.className='patrol-heading';
+ heading.append(el('strong',patrol?.status==='active'?'In combat':'Ship status'));
+ panel.append(heading);
  function gauge(key,title,value,limit){
   const row=el('div');row.className='patrol-'+key;
   const bar=el('progress');bar.max=Math.max(1,limit);bar.value=value;bar.setAttribute('aria-label',title);
-  row.append(el('span',title),el('strong',value+' / '+limit),bar);
+  const reading=el('strong',value.toLocaleString()+' / '+limit.toLocaleString());
+  if(value>0&&value<=limit*.25&&key!=='target')row.classList.add('critical');
+  row.append(el('span',title),reading,bar);
   panel.append(row);
  }
  for(const key of ['shield','armor','hull'])gauge(key,key[0].toUpperCase()+key.slice(1),health[key],maxHealth[key]);
  if(patrol?.status==='active'){
   gauge('target',patrol.name,patrol.hp,patrol.maxHp);
-  if(patrol.escort!=null)gauge('target',patrol.escort?'Escort · destroy to reduce return fire 30%':'Escort down · return fire −30%',patrol.escort,10);
+  if(patrol.escort!=null)gauge('target',patrol.escort?'Escort':'Escort down · −30% return fire',patrol.escort,10);
   if(patrol.damageProfile){
    const names=['EM','Thermal','Kinetic','Explosive'];
-   const mix=patrol.damageProfile.flatMap((n,i)=>n?[names[i]+' '+Math.round(100*n)+'%']:[]);
-   const profile=el('span','Incoming damage · '+mix.join(' · '));
-   profile.style.gridColumn='1 / -1';panel.append(profile);
+   const profile=el('section');profile.className='patrol-profile';
+   const strip=el('div');strip.className='damage-strip';strip.setAttribute('aria-hidden','true');
+   profile.append(el('b','Incoming damage'),strip);
+   patrol.damageProfile.forEach((n,i)=>{
+    if(!n)return;
+    const part=el('i'),key=el('span',names[i]+' '+Math.round(100*n)+'%');
+    part.style.flexGrow=n;part.className=key.className='damage-'+i;
+    strip.append(part);profile.append(key);
+   });
+   panel.append(profile);
   }
-  const label=el('strong',(patrol.waves>1?'Wave '+patrol.wave+' / '+patrol.waves+' · Final reward':patrol.risk?'Hull at risk':'Standard patrol')+' · '+patrol.bounty.toLocaleString()+' ISK bounty');
-  label.className=patrol.risk?'patrol-risk':'patrol-reward';panel.append(label);
+  const label=el('strong',(patrol.waves>1?'Wave '+patrol.wave+' / '+patrol.waves+' · Final bounty':patrol.risk?'Bounty':'Standard patrol')+' · '+patrol.bounty.toLocaleString()+' ISK');
+  label.className=patrol.risk?'patrol-risk':'patrol-reward';heading.append(label);if(patrol.risk)heading.firstChild.textContent='Hull at risk';
  }
  return panel;
 }
@@ -208,7 +220,19 @@ watch(fire,now=>{
  return now<until||(poweredAt!==Infinity&&now<poweredAt);
 });
 weapons.append(line);}const weaponRefresh=el('button','Refresh weapon status');weaponRefresh.type='button';weaponRefresh.onclick=()=>run(()=>refreshEconomy());weapons.append(weaponRefresh);state.append(weapons);
-const combat=el('details');combat.open=economyCombatOpen||inCombat;combat.ontoggle=()=>{economyCombatOpen=combat.open;};const combatState=f.combat,patrol=combatState.patrol;combat.append(el('summary','NPC patrol · '+(patrol?.status||'Available')),patrolVitals(combatState),el('p','Opt-in turn-based patrol. NPC retaliates on nonlethal shots; no offline attacks. Standard patrol defeat leaves 1 hull HP. Deployed combat drones take return fire. Standard patrols recall them at 1 HP. Loss-enabled patrols can destroy drones and destroy the hull and return you to station in an empty Corvette; recover wreck items within 24 hours.'));if(patrol?.groupSize)combat.append(el('p','Group patrol · '+patrol.groupSize+' pilots · Damage '+patrol.contributed+' · Repairs '+patrol.repaired+' · Electronic assists '+(patrol.jams||0)));
+const combat=el('details');combat.open=economyCombatOpen||inCombat;combat.ontoggle=()=>{economyCombatOpen=combat.open;};const combatState=f.combat,patrol=combatState.patrol;combat.classList.add('combat-console');
+combat.append(el('summary','NPC patrol · '+(patrol?.status||'Available')),patrolVitals(combatState));
+const rules=el('details');
+rules.append(el('summary','Patrol rules and loss risks'),el('p','Each nonlethal attack triggers a response. Destroying the escort cuts return fire by 30%. There are no offline attacks. Standard defeat leaves 1 hull HP and drones recall at 1 HP. Loss-enabled patrols can destroy drones and your hull. You return in an empty Corvette and have 24 hours to recover the wreck.'));
+combat.append(rules);
+function metrics(entries){
+ const strip=el('dl');strip.className='pilot-metrics';
+ for(const [title,value] of entries){
+  const cell=el('div');cell.append(el('dt',title),el('dd',String(value)));strip.append(cell);
+ }
+ return strip;
+}
+if(patrol?.groupSize)combat.append(metrics([['Pilots',patrol.groupSize],['Damage',patrol.contributed],['Repairs',patrol.repaired],['EW assists',patrol.jams||0]]));
 if(combatState.capacitor){
  const {charge,cap,recharge}=combatState.capacitor,stamp=v.now;
  const bar=el('progress'),status=el('span'),row=el('div');
@@ -269,14 +293,16 @@ if(inCombat){
  if(patrol.paint||patrol.web)combat.append(el('p','Fleet bonus +'+(patrol.paint||patrol.web)+'% on the next '+(patrol.paint?'primary hit':'hit')));
  if(!neutralized&&!patrol.tackle&&patrol.wave>=2&&patrol.escort>0){
   const interval=patrol.wave===3?2:3;
-  combat.append(el('p',patrol.surge?(patrol.disruption==='tracking'||patrol.signal>=patrol.signalMax?'Surge countered':'Surge next · +50% return fire. Jam, disrupt tracking or destroy the escort.'):'Escort surge in '+(interval-patrol.turns%interval)+' turns · +50% return fire'));
+  combat.append(el('p',patrol.surge?(patrol.disruption==='tracking'||patrol.signal>=patrol.signalMax?'Surge countered':'Surge next · +50% return fire. Jam, disrupt tracking or destroy the escort.'):'Escort surge in '+(interval-(patrol.turns??0)%interval)+' turns · +50% return fire'));
  }
  if(!neutralized&&!patrol.tackle&&patrol.escortRepair&&patrol.disruption!=='guidance'&&patrol.signal<patrol.signalMax)combat.append(el('p','Escort repair next · Up to '+patrol.escortRepair+' HP, capped at half the primary hit. Jam, disrupt guidance or destroy the escort.'));
  if(patrol.disruption)combat.append(el('p',neutralized?'Neutralized · Escort abilities blocked this turn':patrol.disruption==='tracking'?'Tracking disrupted · Surge blocked':'Guidance disrupted · Repair and siphon blocked'));
  if(!neutralized&&!patrol.tackle&&patrol.siphon&&(!patrol.dampen||patrol.disruption==='tracking')&&patrol.signal<patrol.signalMax)combat.append(el('p','Escort siphon next · Up to '+(patrol.siphonLimit||8)+' capacitor. Jam, dampen, disrupt guidance or destroy the escort to block it.'));
  if(patrol.sensor)combat.append(el('p','Sensor boost · +'+patrol.sensor+'% on your next primary hit or interception'));
+ const electronics=el('div');electronics.className='electronic-rack';
+ if(patrol.electronic?.length)combat.append(el('h4','Electronic warfare'),electronics);
  for(const m of patrol.electronic||[]){
-  const b=el('button');b.type='button';combat.append(b);
+  const b=el('button');b.type='button';electronics.append(b);
   watch(b,now=>{
    const cap=combatState.capacitor;
    const short=Math.min(cap.cap,cap.charge+Math.max(0,now-v.now)*cap.recharge/1000)<m.cost;
@@ -597,7 +623,18 @@ if(pending){training.append(el('p',pending.skill+' '+pending.target+' · ready '
  });
  claim.onclick=()=>run(async()=>{await economyAction('claim-skill');await refreshEconomy();});cancel.onclick=()=>{if(confirm('Cancel active training and clear all queued levels? Current progress is lost.'))run(async()=>{await economyAction('cancel-skill');await refreshEconomy();});};training.append(claim,cancel);const queue=f.skills.queue||[];training.append(el('h4','Queued training ('+queue.length+'/'+f.skills.queueLimit+')'));for(const t of queue)training.append(el('p',t.skill+' '+t.target+' · ready '+new Date(t.readyAt).toLocaleString()));const qs=el('select');qs.setAttribute('aria-label','Queue eligible skill');for(const s of f.skills.offers.filter(x=>x.queueEligible)){const o=el('option',s.skill+' '+s.queueTarget+' · '+Math.ceil(s.queueSeconds/60)+' min');o.value=s.skill;qs.append(o);}const add=el('button','Queue next level'),clear=el('button','Clear waiting queue');add.type=clear.type='button';add.disabled=!qs.options.length||queue.length>=f.skills.queueLimit;clear.disabled=!queue.length;add.onclick=()=>run(async()=>{await economyAction('queue-skill',{skill:qs.value});await refreshEconomy();});clear.onclick=()=>{if(confirm('Remove waiting levels? Active training is retained.'))run(async()=>{await economyAction('clear-training-queue');await refreshEconomy();});};training.append(qs,add,clear);}else{const sel=el('select');sel.setAttribute('aria-label','Eligible skill');for(const s of f.skills.offers.filter(x=>x.eligible)){const o=el('option',s.skill+' '+(s.level+1)+' · '+Math.ceil(s.seconds/60)+' min');o.value=s.skill;sel.append(o);}const b=el('button','Start training');b.type='button';b.disabled=!sel.options.length;b.onclick=()=>run(async()=>{await economyAction('train-skill',{skill:sel.value});await refreshEconomy();});training.append(sel,b);}training.classList.add('pilot-queue');state.append(training);
 
-const industry=el('details');industry.open=economyIndustryOpen;industry.ontoggle=()=>{economyIndustryOpen=industry.open;};industry.append(el('summary','Manufacturing & research · '+f.industry.jobs.filter(j=>j.starts<=v.now&&v.now<j.readyAt).length+'/'+f.industry.limit+' active · '+f.industry.jobs.filter(j=>j.starts>v.now).length+' queued'),el('p',f.industry.offers.length+' catalog recipes; station-local originals. Materials are reserved on installation. Research locks the original until delivery or cancellation.'));
+const industry=el('details');industry.open=economyIndustryOpen;industry.ontoggle=()=>{economyIndustryOpen=industry.open;};industry.append(el('summary','Manufacturing & research'),el('p',f.industry.offers.length+' recipes · Originals stay at their station. Materials are reserved on installation. Research locks the original until delivery or cancellation.'));
+industry.classList.add('industry-console');
+const jobCounts=metrics([['Active',0],['Queued',0],['Ready',0]]);
+industry.querySelector('summary').after(jobCounts);
+watch(jobCounts,now=>{
+ const jobs=f.industry.jobs,ready=jobs.filter(j=>j.readyAt<=now).length,queued=jobs.filter(j=>j.starts>now).length;
+ const values=[(jobs.length-ready-queued)+' / '+f.industry.limit,queued,ready];
+ const title='Manufacturing & research'+(ready?' · '+ready+' ready':'');
+ if(industry.firstChild.textContent!==title)industry.firstChild.textContent=title;
+ jobCounts.querySelectorAll('dd').forEach((node,i)=>{if(node.textContent!==String(values[i]))node.textContent=values[i];});
+ return ready<jobs.length;
+});
 const readyJobs=f.industry.jobs.filter(j=>j.station===f.system&&v.now>=j.readyAt);
  if(f.docked&&readyJobs.length>1){
   const collect=el('button','Deliver '+readyJobs.length+' completed jobs here');collect.type='button';
@@ -612,10 +649,10 @@ const readyJobs=f.industry.jobs.filter(j=>j.station===f.system&&v.now>=j.readyAt
   const train=el('button',skill+' '+next+' · +1 slot');train.type='button';
   train.onclick=()=>state.querySelector('.skill-library').showPlan(skill,{[skill]:next});slotHelp.append(train);
  }
-for(const j of f.industry.jobs){const r=el('div');r.className='lobby-archive-row';r.append(el('span',(j.kind==='invent'?j.asset+' · Invention':j.kind==='copy'?j.asset+' · Copy · '+j.runs+' runs':j.kind==='manufacture'?j.runs+' × '+j.asset+(j.copy?' · using copy':''):j.asset+' · '+j.kind.toUpperCase()+' '+j.target)+' · '+j.station+' · '+(v.now>=j.readyAt?'Ready':v.now<j.starts?'Queued · starts '+new Date(j.starts).toLocaleString():'Finishes '+new Date(j.readyAt).toLocaleString())));if(f.docked&&j.station===f.system){const b=el('button');b.type='button';let ready=false;
+for(const j of f.industry.jobs){const r=el('div');r.className='lobby-archive-row industry-job';r.dataset.phase=v.now>=j.readyAt?'ready':v.now<j.starts?'queued':'active';r.append(el('span',(j.kind==='invent'?j.asset+' · Invention':j.kind==='copy'?j.asset+' · Copy · '+j.runs+' runs':j.kind==='manufacture'?j.runs+' × '+j.asset+(j.copy?' · using copy':''):j.asset+' · '+j.kind.toUpperCase()+' '+j.target)+' · '+j.station+' · '+(v.now>=j.readyAt?'Ready':v.now<j.starts?'Queued · starts '+new Date(j.starts).toLocaleString():'Finishes '+new Date(j.readyAt).toLocaleString())));if(f.docked&&j.station===f.system){const b=el('button');b.type='button';let ready=false;
  const timing=el('small');r.append(timing);
  watch(b,now=>{
-  ready=now>=j.readyAt;b.textContent=ready?'Deliver':'Cancel…';
+  ready=now>=j.readyAt;r.dataset.phase=ready?'ready':now<j.starts?'queued':'active';b.textContent=ready?'Deliver':'Cancel…';
   timing.textContent=ready?'Ready for delivery':now<j.starts?'Starts in '+remainingTime(j.starts-now):'Remaining '+remainingTime(j.readyAt-now);
   return !ready;
  });
@@ -1098,6 +1135,7 @@ function skillLibrary(skills,now){
 let shipFilter={};
 function idleSymbol(group,key){
  const icon=el('img');icon.alt='';icon.loading='lazy';icon.className='idle-symbol';
+ icon.onerror=()=>icon.remove();
  icon.src='/idle-art/'+group+'/'+encodeURIComponent(key)+'.svg';
  return icon;
 }

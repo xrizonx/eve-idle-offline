@@ -1,3 +1,6 @@
+## v0.3G-dev261
+Refresh shared patrol vitals, damage profiles, fleet metrics, electronic controls and industry job status.
+
 ## v0.3G-dev260
 Convert a partial single-contributor ECM charge into one defensive effect in advanced fleet encounters.
 

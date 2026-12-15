@@ -1,4 +1,4 @@
-# EvE-Offline-IDLEL3S v0.3G-dev260 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev261 — release roadmap
 
 ## Shared mission progression and industry
 

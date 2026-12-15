@@ -1,3 +1,6 @@
+## v0.3G-dev270
+Add persistent outposts, corporate influence, rare modifiers, automated operations and daily cooperative raids.
+
 ## v0.3G-dev269
 Expand equipment grades, corporation facilities, courier and exchange contracts, regional encounters and the live gate map.
 

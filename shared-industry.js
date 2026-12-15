@@ -138,7 +138,7 @@ function open(db,fitting,perks=()=>({})){
  const r=source||levels(f,k);
  const {reserved,duration:baseTime}=manufacturing(l,recipes[k],runs,2*r.me,2*r.te,construction);
  const boosts=perks(f.pilot);
- const duration=Math.ceil(baseTime*(100-2*(boosts.industry||0)-(hull&&boosts.shipyard?10:0))/100);
+ const duration=Math.ceil(baseTime*(100-(boosts.forge||0)-2*(boosts.industry||0)-(hull&&boosts.shipyard?10:0))/100);
  const terms={station:f.system,asset:k,runs,reserved,duration,...(construction?{construction}:{}),me:r.me,te:r.te},missing=Object.fromEntries(Object.entries(reserved).filter(([a,n])=>amt(f,a)<n).map(([a,n])=>[a,n-amt(f,a)])),has=!!bp.get(f.pilot,f.system,k),active=jobs.all(f.pilot);if(source)terms.copy=source.id;terms.starts=schedule(f,k,active,duration,copy);const path=(exclusive.has(k)||source?.invented)&&advanced.get(k);
  const trained=!path||(l.Industry>=5&&path.science.every(x=>l[x]>=1));
  return {...terms,missing,trained,owned:has,available:trained&&(has||!!source)&&terms.starts!==null&&Object.keys(missing).length===0,quote:digest(terms)};}

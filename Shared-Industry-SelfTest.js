@@ -54,6 +54,14 @@ pass('researched originals quote equivalent batches across offline and shared mo
  }finally{db.exec('ROLLBACK TO batch_parity; RELEASE batch_parity');}
 });
 pass('module manufacturing applies researched inputs and delivery',()=>{const q=act('industry-quote',{asset,quantity:2});for(const [a,k] of Object.entries(q.reserved))fund(a,k);job=install(asset,2);for(const a of Object.keys(q.reserved))assert.equal(stock(a),0);ready(job);act('deliver-job',{job});assert.equal(stock(asset),2);});
+pass('factory automation delivers reserved jobs once after reopen',()=>{
+ const q=act('industry-quote',{asset,quantity:1});
+ for(const [k,n] of Object.entries(q.reserved))fund(k,n);
+ const before=stock(asset),id=install(asset,1);
+ ready(id);act('factory-queue',{station:'Jita'});
+ reopen();e.sweepQueues();e.sweepQueues();
+ assert.equal(stock(asset),before+1);assert.equal(view().frontier.queue.length,0);
+});
 pass('manufacturing hull yields package, not owned ship',()=>{buy(pack);const q=act('industry-quote',{asset:pack,quantity:1});for(const [a,k] of Object.entries(q.reserved))fund(a,k);job=install(pack,1);ready(job);act('deliver-job',{job});assert.equal(stock(pack),1);assert.equal(view().flight.ships.length,1);});
 pass('packaged hull trades through normal escrow',()=>{act('place',{side:'sell',item:pack,quantity:1,price:30000});assert.equal(stock(pack),0);const r=act('place',{side:'buy',item:pack,quantity:1,price:31000},'q');assert.equal(r.status,'filled');assert.equal(stock(pack,'q'),1);assert.equal(view('q').flight.ships.length,1);assert.equal(view('q').wallet,70000);});
 pass('assembly consumes one package atomically and is replay safe',()=>{const r={asset:pack,requestId:'assemble-hull-replay-1'};act('assemble-ship',r,'q');assert(act('assemble-ship',r,'q').replayed);assert.equal(stock(pack,'q'),0);assert.equal(view('q').flight.ships.length,2);assert(view('q').flight.ships.some(x=>x.hull==='Venture'&&!x.active));assert.throws(()=>act('assemble-ship',{asset:pack},'q'));assert.throws(()=>act('assemble-ship',{asset:'Venture'},'q'));});

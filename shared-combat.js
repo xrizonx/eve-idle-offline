@@ -165,8 +165,8 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources,perks=()=>({})){
  const levels=id=>Object.fromEntries(trained.all(id).map(x=>[x.skill,x.level]));
  const max=(f,skills=levels(f.pilot))=>{const limits=require('./defense').sharedLimits(
   f.hull,SHIPS[f.hull],skills,fitted.all(f.ship).map(x=>x.asset),MODULES);
-  const grade=perks(f.pilot).shields;
-  return grade?{...limits,shield:Math.ceil(limits.shield*(1+.05*grade))}:limits;
+  const {shields=0,barrier=0}=perks(f.pilot),grade=5*shields+barrier;
+  return grade?{...limits,shield:Math.ceil(limits.shield*(1+grade/100))}:limits;
  };
  const hp=(f,m=max(f))=>{const d=damage.get(f.ship);return d?Object.fromEntries(Object.keys(m).map(k=>[k,Math.min(m[k],d[k])])):m;};
  const spec=(faction,wave=1)=>factions.patrolSpec(faction,wave,false);

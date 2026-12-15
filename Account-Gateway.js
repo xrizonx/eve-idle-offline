@@ -47,6 +47,7 @@ if(url.startsWith('/api/')&&req.headers['x-pilot-context']!==s.selection)return 
 }catch(e){if(!res.headersSent&&!res.destroyed)json(res,400,{error:e.message});else if(!res.destroyed)res.destroy();}};
 const server=tls?https.createServer(tls,handler):http.createServer(handler);
 const sweep=setInterval(()=>{
+ try{economy.sweepQueues();}catch(error){console.error('Queue settlement failed',error.message);}
  try{economy.sweepNpc();}catch(error){console.error('NPC order settlement failed',error.message);}
  const now=Date.now();for(const [k,s] of sessions)if(s.exp<now)sessions.delete(k);for(const [k,l] of limits)if(now-l.start>60000)limits.delete(k);for(const w of workers.values())if(now-w.last>idle)stopWorker(w);},30000).unref();
 async function shutdown(){if(stopping)return;stopping=true;clearInterval(sweep);server.close();server.closeIdleConnections();const pending=[...workers.values()].map(w=>new Promise(resolve=>{w.child.once('exit',resolve);stopWorker(w);}));await Promise.all(pending);store.db.close();unlock();process.exit(0);}

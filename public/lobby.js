@@ -1618,6 +1618,78 @@ const careerPaths=[
  ['missions','Contracts','contracts claimed','Collect rewards from issuing agents.',[1,5,25,100,500],['Freelancer','Contractor','Specialist','Envoy','Trusted Agent'],'Visit agents','.pilot-missions']
 ];
 const careerRanks=new Map(),lastCores=new Map();
+function frontierPanels(v,watch){
+ const f=v.flight,x=v.frontier,hub=el('div'),station=f.system;
+ const local=x.bases.find(b=>b.station===station);
+ const panel=(name)=>{
+  const box=el('details');box.className='community-panel frontier-panel';box.append(el('summary',name));hub.append(box);return box;
+ };
+ function choice(label,values){
+  const field=el('select');field.setAttribute('aria-label',label);
+  for(const value of values)field.append(el('option',String(value)));
+  return field;
+ }
+ const meter=(value,max,name)=>{
+  const bar=el('progress');bar.max=max;bar.value=value;bar.setAttribute('aria-label',name);return bar;
+ };
+ const {boss,influence,relic}=x;
+ const raid=panel('Universe raid · '+boss.name+' · '+Math.max(0,boss.life-boss.total)+' HP');
+ const timer=el('small'),done=boss.total>=boss.life;
+ const join=sharedAction(v,'Join raid','enlist',{period:boss.day},()=>('Join the assault on '+boss.name+'?'),done);
+ raid.append(el('strong',boss.pilots+' enlisted · Your damage '+(boss.mine||0)),meter(boss.life-boss.total,boss.life,'Boss health'),
+  el('p','Enlist and win bounty patrols anywhere. Each victory deals 2 damage plus 1 per additional enlisted pilot, up to 5. Defeat the boss for 2 cores and 50 renown per contributor.'),timer);
+ if(done)raid.append(el('b',boss.mine?'Victory · Reward delivered':'Boss defeated'));
+ else if(boss.mine===null)raid.append(join);
+ else raid.append(el('b','Enlisted · Win a solo or fleet patrol to strike'));
+ watch(timer,now=>{timer.textContent=now>=boss.ends?'Raid ended · Refresh': 'Daily reset in '+remainingTime(boss.ends-now);if(now>=boss.ends)join.disabled=true;return now<boss.ends;});
+ const base=panel('Outposts · '+x.bases.length+' owned · '+station);
+ base.append(el('strong',local?'Your station · '+station:'Build a personal station at '+station),
+  el('p','An outpost unlocks a freight relay and a local ore extractor. Installations are permanent. Dock here to build.'));
+ for(const [key,name] of [['outpost','Outpost'],['relay','Freight relay'],['extractor','Extractor · +5% local laser yield']]){
+  if(!local&&key!=='outpost')continue;
+  if(local&&(key==='outpost'||local[key])){base.append(el('small',name+' · Online'));continue;}
+  const cost=x.prices[key].toLocaleString()+' ISK';
+  base.append(sharedAction(v,name+' · '+cost,'construct',{station,kind:key},()=>('Spend '+cost+' on '+name+' in '+station+'?'),!f.docked||v.wallet<x.prices[key]));
+ }
+ for(const b of x.bases.filter(b=>b!==local))base.append(el('small',b.station+(b.relay?' · Relay':'')+(b.extractor?' · Extractor':'')));
+ const zone=panel('Regional control · '+influence.region+' · '+(influence.holder?influence.list[0].ticker:'Contested'));
+ zone.append(el('p','Mining collections and industrial deliveries earn 1 influence each. Patrol victories earn 3. The sole leader with 10 or more earns +3% regional ore laser yield. Resets Monday UTC.'));
+ for(const row of influence.list)zone.append(el('strong',row.ticker+' · '+row.points),meter(row.points,Math.max(10,influence.list[0].points),row.ticker+' influence'));
+ if(!influence.list.length)zone.append(el('small','No corporation has scored here this week.'));
+ const mods=panel('Recovered modifiers · '+(relic.chosen||'None equipped'));
+ mods.append(el('p','Every patrol victory rolls for a modifier. A drop is guaranteed by the eighth win. Keep the highest rarity per type. Equip one while docked.'));
+ for(const [kind,label] of [['laser','Ore laser yield'],['forge','Manufacturing speed'],['barrier','Shield capacity']]){
+  const power=relic[kind],rarity={2:'Rare',4:'Epic',6:'Legendary'}[power];
+  if(!power){mods.append(el('small',label+' · Undiscovered'));continue;}
+  const text=rarity+' · '+label+' '+power+'%';
+  mods.append(sharedAction(v,(relic.chosen===kind?'Equipped · ':'Equip · ')+text,'attune',{station,kind},()=>('Replace your active modifier with '+text+'?'),!f.docked||relic.chosen===kind));
+ }
+ const queues=panel('Automation · '+x.queue.length+' active');
+ queues.append(el('p','The shared server checks queues every 30 seconds while running. Refresh to see settled results.'));
+ const refresh=el('button','Refresh operations');refresh.type='button';refresh.onclick=()=>run(()=>refreshEconomy());queues.append(refresh);
+ for(const q of x.queue){
+  const card=el('article'),clock=el('small'),cargo=q.payload;
+  card.append(el('strong',q.kind==='freight'?cargo.units+' '+cargo.asset+' · '+q.station+' → '+cargo.to:q.kind+' · '+q.remaining+' remaining'),clock,
+   sharedAction(v,'Stop '+q.kind,'stop-queue',{target:q.id},()=>q.kind==='freight'?'Return the minerals to origin? Dispatch fees are spent.':'Stop automatic settlement? Existing cycles and installed jobs remain.'));
+  watch(clock,now=>{clock.textContent=now<q.due?'Next in '+remainingTime(q.due-now):'Due · Refresh operations';return now<q.due;});
+  queues.append(card);
+ }
+ for(const row of x.recent)queues.append(el('small',row.kind+' · '+row.station+' · '+row.status));
+ const cycles=choice('Automatic mining collections',[1,3,5,10,20]);
+ queues.append(el('h4','Mining'),el('small','Start a ship cycle, then choose how many collections to run on that asteroid. Stops on depletion or insufficient hold space.'),cycles,
+  sharedAction(v,'Queue mining','mine-queue',()=>({quantity:Number(cycles.value),period:v.readyAt}),a=>'Collect up to '+a.quantity+' mining cycles including the current one?',!v.readyAt||x.queue.some(q=>q.kind==='mining')));
+ const jobs=f.industry.jobs.filter(j=>j.kind==='manufacture'&&j.station===station);
+ queues.append(el('h4','Manufacturing'),el('small','Install jobs in Industry. Remain docked here for automatic delivery. Research and invention stay manual.'),
+  sharedAction(v,'Auto-deliver '+jobs.length+' manufacturing jobs','factory-queue',{station},()=>('Deliver installed production jobs automatically at '+station+'?'),!f.docked||!jobs.length||x.queue.some(q=>q.kind==='factory')));
+ queues.append(el('h4','Logistics'));
+ if(local?.relay){
+  const item=choice('Shipment mineral',x.materials),dest=choice('Shipment station',f.links.filter(k=>v.commerce.destinations.includes(k))),amount=el('input');
+  amount.type='number';amount.min=1;amount.max=10000;amount.placeholder='Units · 1 to 10,000';amount.setAttribute('aria-label','Shipment units');
+  queues.append(el('small','Five minutes per dispatch, up to five queued. Stock is reserved immediately. Cancellation returns minerals only.'),item,dest,amount,
+   sharedAction(v,'Dispatch · 500 ISK','dispatch',()=>({station,asset:item.value,destination:dest.value,quantity:amount.valueAsNumber}),a=>'Pay 500 ISK to send '+a.quantity+' '+a.asset+' to '+a.destination+'?',!f.docked||!dest.value));
+ }else queues.append(el('small','Build a local freight relay to dispatch minerals to adjacent stations.'));
+ return hub;
+}
 function pilotLife(v,paths,watch,track){
  const life=v.life,box=el('div'),profile=el('details'),board=el('details'),grid=el('div');
  box.className='pilot-life';grid.className='objective-grid';
@@ -1662,7 +1734,7 @@ function pilotLife(v,paths,watch,track){
  }
  const refresh=el('button','Refresh objectives');refresh.type='button';refresh.onclick=()=>run(()=>refreshEconomy());
  board.append(el('p','UTC resets daily at midnight, weekly on Monday and every six hours for shared events. All contributors earn the event reward when the goal is met. Rewards settle automatically.'),refresh);
- box.append(profile,board);if(v.community)box.append(careerDirectory(v,paths));
+ box.append(profile,board);if(v.frontier)box.append(frontierPanels(v,watch));if(v.community)box.append(careerDirectory(v,paths));
  if(report){
   const count=(n,name)=>n+' '+name+(n===1?'':'s');
   const log=el('details'),net=(report.net>0?'+':'')+report.net.toLocaleString()+' ISK';
@@ -1817,7 +1889,7 @@ function universeMap(v,bridge){
   viewport.dataset.selected=target.name;viewport.replaceChildren(chart);
   if(changed)centreDestination();
   const info=target.invasion?'Pirate invasion · Repel in Patrol':target.discovery?'Resource discovery · '+target.remaining+' caches · Visit Asteroid survey':'No active regional event';
-  detail.replaceChildren(el('strong',target.name+' · '+target.region+' · '+target.sec.toFixed(1)+' security'),el('span',target.ore+' · '+info),
+  detail.replaceChildren(el('strong',target.name+' · '+target.region+' · '+target.sec.toFixed(1)+' security'),el('span',target.ore+' · '+info),el('span','Regional control · '+(target.controller||'Contested')),
    el('span',target.pilots+' recent pilots · '+target.fights+' patrols · '+target.orders+' open orders'),
    el('b',path.length?(path.length-1)+(path.length===2?' jump · ':' jumps · ')+path.join(' → '):'No station gate route from '+origin));
   if(path.length>1){

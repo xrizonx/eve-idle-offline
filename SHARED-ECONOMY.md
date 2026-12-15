@@ -1,4 +1,4 @@
-# Shared economy — dev269
+# Shared economy — dev270
 
 ## Shared mission progression and industry
 
@@ -355,3 +355,13 @@ Pilot-bound weapon, shield and combat drone quality grants 5% per grade. Industr
 A courier issuer reserves goods and ISK. Pickup reserves physical space on one ship for 24 hours, blocking loss patrols and ship changes. Deliver at the chosen station before expiry. After expiry the issuer can reclaim both goods and reward. Material exchanges settle both sides at the original station. Contracts use NPC-stocked items.
 
 The universe map shows the 50 station systems, static gates, open orders and recent pilot and patrol counts. It polls every 15 seconds while open. Temporary wormholes remain in navigation. Regional events rotate every three hours. Invasion patrols are optional solo battles with 50% more enemy health, 20% more damage and double bounty. A discovery has 20 caches of 10 local ore each per system, limited to one per pilot per window.
+
+## Frontier operations (dev270)
+
+Build personal outposts at existing stations for 50,000 ISK. Local extractors cost 30,000 and add 5% ore laser yield. Freight relays cost 20,000 and send project minerals to adjacent stations. Each shipment reserves stock and charges 500 ISK. Cancellation returns the stock only. Up to five dispatches are scheduled five minutes apart.
+
+Logged-in and offline pilots use the same 30-second gateway sweep. Mining automation starts on an existing cycle and attempts up to 20 collections on that rock while the hold permits. Factory automation delivers installed manufacturing jobs while docked at the original station. Stopping automation leaves pending cycles and jobs in place. A stopped gateway does not simulate extra mining cycles.
+
+Corporations earn one regional point per successful ship collection and industrial delivery action and three per bounty patrol victory. A sole leader at ten points gains 3% regional ore laser yield. Influence resets Monday UTC. Patrol victories can drop a rare, epic or legendary equipment modifier. The best of each kind is kept and one can be equipped at a time.
+
+Enlist daily to pool patrol victories against the universe boss. Its 30 HP are shared. Each victory deals 2–5 damage depending on enlistment. On defeat, contributing pilots receive two salvage cores and 50 renown. Joining without contributing earns no payout. Raid progress resets at midnight UTC.

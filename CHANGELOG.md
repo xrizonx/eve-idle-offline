@@ -1,3 +1,6 @@
+## v0.3G-dev260
+Convert a partial single-contributor ECM charge into one defensive effect in advanced fleet encounters.
+
 ## v0.3G-dev259
 Persist the eight most recent fleet combat and electronic support actions across waves.
 

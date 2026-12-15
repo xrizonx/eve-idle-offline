@@ -402,6 +402,22 @@ check('siege binds three-wave consent, persists each wave and pays contributors 
    assert.equal(pilot('p').jamCrew,1);
    assert(act('q','fire-patrol',{...fire,encounter:target.id}).combatResult.jammed);
    assert.equal(pilot('p').escort,5);
+   db.exec('UPDATE world_ship_energy SET updated=updated-10000; UPDATE world_weapon_magazines SET ready_at=0; UPDATE world_npc_patrols SET ewar_ready=0; UPDATE world_ship_damage SET shield=300,armor=300,hull=300');
+   act('q','ewar-patrol',allyPulse);
+   const convert={ship:ship('q'),encounter:target.id,signal:4,requestId:'partial-ecm-release-260'};
+   assert.equal(pilot('q').conversion,40);assert.equal(pilot('p').conversion,0);
+   assert.throws(()=>act('p','convert-signal',{ship:carrier,encounter:pilot('p').id,signal:4}));
+   assert.throws(()=>act('q','convert-signal',{...convert,signal:3}));
+   const assists=pilot('q').jams;
+   assert.equal(act('q','convert-signal',convert).combatResult.dampen,40);
+   db.close();start();reopen();
+   assert(act('q','convert-signal',convert).replayed);
+   assert.throws(()=>act('q','convert-signal',{...convert,signal:3}));
+   assert.equal(pilot('p').signal,0);assert.equal(pilot('p').dampen,40);
+   assert.equal(pilot('p').events[0].action,'convert-signal');
+   const reduced=act('q','fire-patrol',{...fire,encounter:target.id}).combatResult;
+   assert(reduced.shot.surge);assert.equal(reduced.shot.dampened,40);
+   assert.equal(pilot('p').dampen,0);assert.equal(pilot('q').jams,assists+1);
   }
   if(wave===3){
    db.exec('UPDATE world_ship_energy SET updated=updated-10000');
@@ -422,6 +438,17 @@ check('siege binds three-wave consent, persists each wave and pays contributors 
    const blocked=act('q','fire-patrol',{...fire,encounter:target.id}).combatResult.shot;
    assert.equal(blocked.dampened,45);assert.equal(blocked.drained,undefined);
    assert.equal(pilot('p').jams,2);
+   db.exec('UPDATE world_npc_patrols SET ewar_ready=0; UPDATE world_combat_drones SET ready_at=0; UPDATE world_ship_energy SET updated=updated-10000');
+   const unit=v('p').flight.drones.units.find(x=>x.ecm);
+   act('p','drone-strike',{ship:carrier,unit:unit.id,target:'jam',encounter:pilot('p').id});
+   assert.equal(pilot('p').conversion,0);
+   act('q','ewar-patrol',{ship:ship('q'),asset:jammer,encounter:target.id});
+   const shared=pilot('q');
+   assert.equal(shared.jamCrew,2);assert(shared.signal>=3.5&&shared.signal<7);
+   for(const id of ['p','q']){
+    assert.equal(pilot(id).conversion,0);
+    assert.throws(()=>act(id,'convert-signal',{ship:ship(id),encounter:pilot(id).id,signal:shared.signal}),/shared/);
+   }
   }
   db.exec('UPDATE world_npc_patrols SET hp=1; UPDATE world_weapon_magazines SET ready_at=0');
   const cmd={...fire,encounter:target.id,requestId:'siege-final-shot-'+wave};

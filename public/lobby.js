@@ -233,6 +233,7 @@ if(patrol?.events?.length){
   if(e.damage!=null)parts.push((e.target==='escort'?'Escort':'Primary')+' −'+e.damage+' HP');
   if(e.bonus)parts.push('Includes +'+e.bonus+' bonus');
   if(e.signal)parts.push('ECM '+e.signal);
+  if(e.action==='convert-signal')parts.push('Converted ECM charge');
   if(e.dampen)parts.push('Dampening '+e.dampen+'%');
   if(e.web||e.paint)parts.push('Fleet bonus +'+(e.web||e.paint)+'%');
   if(e.tackle)parts.push('Escort suppressed × '+e.tackle);
@@ -309,6 +310,13 @@ if(inCombat){
    const crew=patrol.jamCrew||0;
    combat.append(el('p',crew+' ECM contributors · '+(full?(crew>=2?'Next block also removes '+Math.min(5,patrol.escort)+' escort HP':'Single-pilot jam'):'Combine signals from two active pilots to remove up to 5 escort HP on a full block.')));
   }
+  if(patrol.conversion){
+   const convert=el('button','Spend '+patrol.signal+' ECM · Reduce next hit by '+patrol.conversion+'%');
+   convert.type='button';
+   convert.onclick=()=>run(async()=>{await economyAction('convert-signal',{ship:f.activeShip,encounter:patrol.id,signal:patrol.signal});await refreshEconomy();});
+   combat.append(convert);
+  }
+  if(patrol.wave>=2&&patrol.signal&&!full)combat.append(el('p','At half charge a single contributor can spend the signal to dampen one hit. Shared charges require a full jam.'));
   if(jammer&&!ecmWing.length)combat.append(el('p','Electronic Warfare levels III–V each add 10% ECM strength.'));
   if(ecmWing.length)combat.append(el('p','Dampen reduces one hit by 20% per strength (max 50%). Electronic Warfare above II adds 10% strength per level. Choose one mode per charge.'));
   for(const d of ecmWing){

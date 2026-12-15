@@ -1,4 +1,4 @@
-# EvE-Offline-IDLEL3S v0.3G-dev259 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev260 — release roadmap
 
 ## Shared mission progression and industry
 
@@ -81,6 +81,10 @@ For each missing input the planner checks reachable stations in the current regi
 ## Shared encounter history
 
 The fleet panel shows the latest action and seven earlier entries for the current encounter. It records combat, electronic warfare, support, wave transitions and outcomes. The history survives restarts. Defeated and withdrawn pilots retain the entries they witnessed.
+
+## Partial ECM conversion
+
+From wave two, if only one active pilot has contributed to the charge, that pilot may spend a half-full or stronger partial signal to dampen the next retaliation. The reduction is half the percentage charged, rounded down. A full jam still blocks the entire retaliation. Multiple active contributors must finish the jam together.
 
 ## Siege and electronic warfare
 

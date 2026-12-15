@@ -1,4 +1,4 @@
-# Shared economy — dev265
+# Shared economy — dev266
 
 ## Shared mission progression and industry
 
@@ -329,3 +329,9 @@ For a shared-mode pilot, fit a compatible weapon, load ammunition, wait for relo
 - Victory in a loss-enabled patrol creates a single NPC wreck with three Burned Logic Circuit components. Recover a selected stack or partial quantity while undocked in its system; current ship capacity and ownership enforced. Wrecks expire after 24 hours; expired or empty wrecks are cleaned on the next loss-enabled patrol start. At most 32 nonempty unexpired wrecks per pilot. No background processing. The full recovery of surviving equipment is a simplified development rule, not the final probabilistic loot-drop balance.
 - New `world_wrecks` and `world_wreck_items` tables and `shared-wrecks.js`. Shot, damage, loss, wreck custody, recovery ship, bounty/mission effects and receipt share one SQLite transaction. Loot claim and receipt are atomic; replay returns the original result. No JSON saves, new dependencies or polling. Run `node Shared-Wrecks-SelfTest.js`.
 - Insurance, salvage modules, public wreck access, loot drop balance, clone/pod recovery, capacitor/defensive modules, full tactical and cooperative combat, and full shared-world parity remain outstanding. Standard mode is not removed. Native Windows, browser/mobile UI, physical power-loss and endurance testing remain outstanding.
+
+## Pilot careers (dev266)
+
+The shared command centre awards five cosmetic titles per path. Pinning a path is a per-pilot browser preference. Totals persist in the shared database. They count ore claimed from ship cycles, bounty-eligible patrol victories, delivered jobs including research and invention attempts, nonempty exploration claims, gross direct NPC sales and claimed agent contracts. Order fills, private trades and drone-only mining are outside these counters.
+
+The first startup imports eligible receipts once. Historical group combat can identify only the finishing pilot. New victories credit all bounty recipients, including support pilots. No additional currency or items are issued.

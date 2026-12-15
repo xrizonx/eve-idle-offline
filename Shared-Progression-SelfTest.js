@@ -65,5 +65,12 @@ pass('Procurer requires equipment and scales with Mining Barge',()=>{
  q('undock');
  assert.equal(q('start-mining').plannedYield,185);
 });
+pass('career receipts survive migration, replay and restart without crossing pilots',()=>{
+ assert.equal(v().careers.mining,130);
+ assert.deepEqual(a('view',{},'q','b').careers,{});
+ db.exec('DELETE FROM world_career_totals; DELETE FROM world_career_migrations');
+ e=open(db);assert.equal(v().careers.mining,130);
+ e=open(db);assert.equal(v().careers.mining,130);
+});
 pass('database integrity and foreign keys',()=>{assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

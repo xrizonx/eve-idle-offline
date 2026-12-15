@@ -1010,7 +1010,7 @@ const rocks=el('select');rocks.setAttribute('aria-label','Target asteroid');
  }
  rocks.value=v.miningTarget||f.belt.asteroids.find(x=>x.remaining)?.id||'rock-1';
  rocks.disabled=!!v.readyAt||!f.belt.remaining;
- state.append(el('h3','Asteroid survey'),rocks);
+ const survey=el('h3','Asteroid survey');survey.className='pilot-survey';survey.tabIndex=-1;state.append(survey,rocks);
  state.append(el('p','Shared asteroid belt: '+f.belt.remaining.toLocaleString()+' / '+f.belt.capacity.toLocaleString()+' '+f.belt.ore+(f.belt.respawnAt?' · Respawns '+new Date(f.belt.respawnAt).toLocaleTimeString():'')),el('p',(v.readyAt?'Planned collection: '+v.yield+' units':'Mining yield: '+v.yield+' units / 60s')+' · fitted bonus '+Math.round(v.miningPlan.equipment*100)+'% · skill bonus '+Math.round(v.miningPlan.skills*100)+'% · laser multiplier ×'+Number(v.miningPlan.factor.toFixed(3))+' · drones +'+v.miningPlan.droneYield+(v.miningPlan.reason&&!v.miningPlan.droneYield?' · '+v.miningPlan.reason:'')));const mining=el('button',v.readyAt?(v.readyAt<=v.now?'Claim mined ore':'Check mining progress'):'Mine '+f.ore+' (60 seconds)');mining.type='button';mining.disabled=f.docked||!!f.travel||inCombat||!!f.exploration.pending||(!v.readyAt&&(!f.belt.remaining||!v.miningPlan.quantity));if(v.readyAt)watch(mining,now=>{
   mining.disabled=now<v.readyAt;
   mining.textContent=mining.disabled?'Mining · '+remainingTime(v.readyAt-now):'Claim mined ore';return mining.disabled;
@@ -1471,6 +1471,77 @@ function trainingStrip(skills,watch){
  return section;
 }
 
+// Career titles derive from settled, pilot-specific totals. Only the pinned goal is local.
+const careerPaths=[
+ ['mining','Mining','ore units','Claim ship mining cycles.',[100,5000,50000,500000,5000000],['Prospector','Rock Cutter','Strip Miner','Belt Foreman','Mining Magnate'],'Survey belt','.pilot-survey'],
+ ['combat','Combat','patrol victories','Earn a solo or fleet patrol bounty.',[1,10,50,250,1000],['Defender','Interceptor','Veteran','Wing Commander','Fleet Marshal'],'Open patrol','.pilot-patrol'],
+ ['industry','Industry','jobs delivered','Deliver production, copying, invention or research jobs.',[1,10,50,250,1000],['Apprentice','Technician','Engineer','Foundry Chief','Industrial Tycoon'],'Open workshop','.pilot-industry'],
+ ['exploration','Exploration','site recoveries','Claim a site with a nonempty yield.',[1,10,75,300,1500],['Scout','Surveyor','Pathfinder','Cartographer','Deep Space Pioneer'],'Explore sites','.pilot-sites'],
+ ['trade','Trading','ISK in direct NPC sales','Sell to NPCs at the station. Gross sales count before tax.',[1000,50000,500000,5000000,50000000],['Vendor','Merchant','Broker','Commodore of Trade','Market Mogul'],'Open trading','.pilot-commerce'],
+ ['missions','Contracts','contracts claimed','Collect rewards from issuing agents.',[1,5,25,100,500],['Freelancer','Contractor','Specialist','Envoy','Trusted Agent'],'Visit agents','.pilot-missions']
+];
+const careerRanks=new Map();
+function commandCentre(v,state,bridge){
+ const centre=el('section'),heading=el('div'),focus=el('div'),catalog=el('details'),grid=el('div');
+ centre.className='career-centre';heading.className='career-heading';focus.className='career-focus';grid.className='career-grid';
+ const key='eve-career:'+v.pilot;
+ let selected;
+ try{selected=localStorage.getItem(key);}catch{}
+ const paths=careerPaths.map(([id,name,unit,hint,goals,titles,action,selector])=>{
+  const value=v.careers?.[id]||0,rank=goals.filter(n=>value>=n).length;
+  return {id,name,unit,hint,goals,titles,action,selector,value,rank};
+ });
+ const earned=paths.reduce((n,x)=>n+x.rank,0);
+ heading.append(el('strong','Command centre'),el('small',earned+' / '+paths.length*5+' achievements'));
+ catalog.append(el('summary','Career paths and achievements'),grid);
+ centre.append(heading,focus,catalog);
+ const previous=careerRanks.get(v.pilot);
+ if(previous){
+  const unlocked=paths.flatMap((path,i)=>path.titles.slice(previous[i],path.rank));
+  if(unlocked.length){
+   const news=el('p','★ Earned · '+unlocked.join(' · '));
+   news.className='career-news';news.setAttribute('role','status');heading.after(news);
+  }
+ }
+ careerRanks.set(v.pilot,paths.map(path=>path.rank));
+ const buttons=new Map();
+ function pin(path){
+  const {name,rank,titles,value,unit,goals,action,selector}=path;
+  const target=goals[rank],meter=el('progress'),info=el('div'),go=el('button',action);
+  info.append(el('small',name+' · '+(titles[rank-1]||'Unranked')),el('strong',target?'Next · '+titles[rank]:'Career mastered'));
+  meter.max=target||goals.at(-1);meter.value=value;meter.setAttribute('aria-label',name+' career progress');
+  info.append(meter,el('span',value.toLocaleString()+(target?' / '+target.toLocaleString():'')+' '+unit));
+  go.type='button';go.onclick=()=>{
+   const shortcut=bridge.querySelector('[data-section="'+selector+'"]');
+   if(shortcut)return shortcut.click();
+   const survey=state.querySelector(selector);
+   if(survey){survey.focus();survey.scrollIntoView({block:'start'});}
+   else bridge.querySelector('[data-section=".flight-routes"]').click();
+  };
+  focus.replaceChildren(info,go);
+  for(const [id,b] of buttons)b.setAttribute('aria-pressed',String(id===path.id));
+ }
+ for(const path of paths){
+  const card=el('article'),pick=el('button','Track '+path.name),list=el('ol');
+  pick.type='button';pick.onclick=()=>{
+   try{localStorage.setItem(key,path.id);}catch{}
+   pin(path);focus.scrollIntoView({block:'nearest'});
+  };
+  buttons.set(path.id,pick);
+  path.titles.forEach((title,i)=>{
+   const row=el('li'),won=i<path.rank;
+   row.append(el('span',(won?'✓ ':'')+title),el('b',path.goals[i].toLocaleString()));
+   if(won)row.className='earned';
+   list.append(row);
+  });
+  const singular={mining:'ore unit',combat:'patrol victory',industry:'job delivered',exploration:'site recovery',missions:'contract claimed'};
+  const unit=path.value===1?singular[path.id]||path.unit:path.unit;
+  card.append(el('strong',path.name+' · '+path.rank+'/5'),el('small',path.value.toLocaleString()+' '+unit),el('p',path.hint),list,pick);
+  grid.append(card);
+ }
+ pin(paths.find(x=>x.id===selected)||paths.find(x=>x.rank<5)||paths[0]);
+ return centre;
+}
 function pilotBridge(v,state){
  const f=v.flight,bridge=el('section'),banner=el('div'),identity=el('div'),funds=el('div');
  bridge.className='pilot-bridge';banner.className='bridge-banner';
@@ -1512,7 +1583,7 @@ function pilotBridge(v,state){
    block.append(button);
   }
  }
- bridge.append(banner,capacity,nav);
+ bridge.append(banner,capacity,commandCentre(v,state,bridge),nav);
  return bridge;
 }
 

@@ -92,8 +92,10 @@ pass('skill slots, atomic batch delivery and replay',()=>{
  assert.equal(view(pilot).flight.industry.jobs.length,2);
  ready(second);
  assert.throws(()=>act('deliver-ready-jobs',batch,'p'));
+ const priorJobs=view(pilot).careers.industry||0;
  assert.equal(act('deliver-ready-jobs',batch,pilot).industryResult.delivered.length,2);
  assert.ok(act('deliver-ready-jobs',batch,pilot).replayed);
+ assert.equal(view(pilot).careers.industry,priorJobs+2);
  assert.throws(()=>act('deliver-ready-jobs',{...batch,jobs:[first]},pilot));
  assert.equal(offer(keys[0],pilot).me,1);assert.equal(offer(keys[1],pilot).te,1);
  db.exec("INSERT INTO world_pilot_skills VALUES('q','Production Management',4),('q','Advanced Mass Production',3)");

@@ -1,3 +1,6 @@
+## v0.3G-dev266
+Add a shared command centre, six persistent pilot careers and thirty cosmetic achievements.
+
 ## v0.3G-dev265
 Update corporation management, contract deadlines, blueprint library and docked station overview.
 

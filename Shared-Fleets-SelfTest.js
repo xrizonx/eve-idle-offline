@@ -192,6 +192,7 @@ check('two-wave assault requires separate consent, shares escort and carries pil
  assert.throws(()=>f('p','patrol',{plan}));
  f('p','assault',{plan});
  const before=['p','q'].map(id=>v(id).wallet);
+ const wins=['p','q'].map(id=>v(id).careers.combat||0);
  const cmd={ship:carrier,unit:v('p').flight.drones.units[0].id,encounter:pilot('p').id,target:'escort'};
  act('p','drone-strike',cmd);
  assert.equal(pilot('q').escort,pilot('p').escort);assert.ok(pilot('q').escort<10);
@@ -247,7 +248,7 @@ check('two-wave assault requires separate consent, shares escort and carries pil
  assert(act('q','fire-patrol',final).combatResult.victory);
  assert(act('q','fire-patrol',final).replayed);
  for(const [i,id] of ['p','q'].entries()){
-  assert.equal(v(id).wallet,before[i]+720);act(id,'dock');
+  assert.equal(v(id).careers.combat,wins[i]+1);assert.equal(v(id).wallet,before[i]+720);act(id,'dock');
  }
  for(const m of db.prepare('SELECT asset,slot,position FROM world_ship_modules WHERE ship=?').all(carrier))act('p','unfit-module',{ship:carrier,...m});
  act('p','select-ship',{ship:original});

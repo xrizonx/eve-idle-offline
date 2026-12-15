@@ -5,7 +5,7 @@ const {SHIPS,SYSTEMS,ITEMS,MARKET_DIRECTORY,REFINE}=require('./game');
 const {batches}=require('./gas-sites');
 const STARTER='Corvette', MINER='Venture', TRAVEL_MS=10000, MAX_SHIPS=16, MAX_AMOUNT=1000000000000000;
 const milli=v=>{const n=Math.round(v*1000);if(!Number.isSafeInteger(n)||n<1)throw Error('Invalid volume');return n;};
-function open(db){
+function open(db,creditVictory=()=>{}){
  // Retire the dev133 single-hull representation atomically, including existing experimental databases.
  db.exec('BEGIN IMMEDIATE');try{
  db.exec(`CREATE TABLE IF NOT EXISTS world_flight_pilots(pilot TEXT PRIMARY KEY REFERENCES world_ledger_accounts(id),system TEXT NOT NULL,docked INTEGER NOT NULL CHECK(docked IN(0,1)),active_ship TEXT REFERENCES world_owned_ships(id),destination TEXT,arrival_at INTEGER NOT NULL DEFAULT 0);
@@ -36,7 +36,7 @@ function open(db){
  const wrecks=require('./shared-wrecks').open(db,add);
 
  const resources=require('./shared-resources').open(db,fitting), industry=require('./shared-industry').open(db,fitting);
- const combat=require('./shared-combat').open(db,weapons,missions.victory,wrecks,resources);
+ const combat=require('./shared-combat').open(db,weapons,f=>{missions.victory(f);creditVictory(f.pilot);},wrecks,resources);
  const exploration=require('./shared-exploration').open(db,fitting,add,(f,asset)=>{
   const hold=holdFor(f,asset);
   return {hold,free:Math.max(0,Math.floor((limits(f)[hold]-Number(used(f,hold)))/volume(asset)))};

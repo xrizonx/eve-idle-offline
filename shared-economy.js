@@ -3,6 +3,46 @@
 const crypto=require('node:crypto');
 const MARKET=require('./shared-market');
 const START_ISK=100000, STATION='Jita', ORE='Veldspar', YIELD=100, CYCLE=60000;
+// Credit settled outcomes inside the same transaction as their receipts.
+function openCareers(db){
+ db.exec('CREATE TABLE IF NOT EXISTS world_career_totals(pilot TEXT NOT NULL,track TEXT NOT NULL,total INTEGER NOT NULL,PRIMARY KEY(pilot,track))');
+ const add=db.prepare('INSERT INTO world_career_totals VALUES(?,?,?) ON CONFLICT(pilot,track) DO UPDATE SET total=total+excluded.total');
+ const rows=db.prepare('SELECT track,total FROM world_career_totals WHERE pilot=?');
+ function credit(pilot,action,result){
+  switch(action){
+   case 'claim-mining': if(result.yield>0)add.run(pilot,'mining',result.yield);break;
+   case 'npc-sell': if(result.value>0)add.run(pilot,'trade',result.value);break;
+   case 'deliver-job': if(result.industryResult)add.run(pilot,'industry',1);break;
+   case 'deliver-ready-jobs': {
+    const count=result.industryResult?.delivered?.length;
+    if(count)add.run(pilot,'industry',count);
+    break;
+   }
+   case 'claim-exploration': if(result.explorationResult?.quantity>0)add.run(pilot,'exploration',1);break;
+   case 'claim-mission': if(result.missionResult?.status==='claimed')add.run(pilot,'missions',1);break;
+  }
+ }
+ function victory(pilot){add.run(pilot,'combat',1);}
+ function backfill(){
+  db.exec('SAVEPOINT career_history');
+  try{
+   db.exec('CREATE TABLE IF NOT EXISTS world_career_migrations(version INTEGER PRIMARY KEY)');
+   if(db.prepare('INSERT OR IGNORE INTO world_career_migrations VALUES(1)').run().changes){
+    for(const row of db.prepare("SELECT pilot,result FROM world_economy_mining_receipts WHERE action='claim-mining'").iterate())
+     credit(row.pilot,'claim-mining',JSON.parse(row.result));
+    // Legacy group receipts identify the finishing pilot only.
+    const history=db.prepare("SELECT pilot,json_extract(request,'$[0]') AS kind,result FROM world_flight_receipts WHERE json_extract(request,'$[0]') IN ('npc-sell','claim-mission','claim-exploration','deliver-job','deliver-ready-jobs','fire-patrol','drone-strike')");
+    for(const row of history.iterate()){
+     const result=JSON.parse(row.result);
+     if(result.combatResult?.victory)victory(row.pilot);
+     else credit(row.pilot,row.kind,result);
+    }
+   }
+   db.exec('RELEASE career_history');
+  }catch(error){db.exec('ROLLBACK TO career_history; RELEASE career_history');throw error;}
+ }
+ return {credit,victory,backfill,state:pilot=>Object.fromEntries(rows.all(pilot).map(r=>[r.track,r.total]))};
+}
 function open(db){
  const active=db.prepare('SELECT 1 FROM pilots p JOIN accounts a ON a.id=p.account_id WHERE p.id=? AND a.suspended=0');
  // Ensure social schema exists in standalone economy self-tests as well as the gateway.
@@ -12,7 +52,9 @@ function open(db){
  db.exec(`CREATE TABLE IF NOT EXISTS world_economy_pilots(id TEXT PRIMARY KEY REFERENCES world_ledger_accounts(id),station TEXT NOT NULL,cycle_ready INTEGER NOT NULL DEFAULT 0);
  CREATE TABLE IF NOT EXISTS world_economy_mining_receipts(id TEXT PRIMARY KEY,pilot TEXT NOT NULL,action TEXT NOT NULL,result TEXT NOT NULL);`);
  if(!db.prepare('PRAGMA table_info(world_economy_pilots)').all().some(c=>c.name==='cycle_quantity'))db.exec('ALTER TABLE world_economy_pilots ADD COLUMN cycle_quantity INTEGER NOT NULL DEFAULT 100 CHECK(cycle_quantity BETWEEN 1 AND 10000)');
- const flight=require('./shared-flight').open(db);
+ const careers=openCareers(db);
+ const flight=require('./shared-flight').open(db,careers.victory);
+ careers.backfill();
  const commerce=require('./shared-commerce').open(db,{saleTax:treasury.sale});
 
  if(!db.prepare('PRAGMA table_info(world_economy_pilots)').all().some(c=>c.name==='cycle_target'))
@@ -32,7 +74,7 @@ function open(db){
  function view(p,a){const item=typeof a.item==='string'&&Object.hasOwn(require('./game').MARKET_DIRECTORY,a.item)?a.item:ORE;
  const orders=db.prepare(`SELECT o.id,o.side,o.asset,o.price,o.remaining,p.name,o.owner=? AS mine FROM world_market_orders o JOIN pilots p ON p.id=o.owner JOIN accounts u ON u.id=p.account_id WHERE o.location=? AND o.asset=? AND o.status='open' AND u.suspended=0 ORDER BY o.side,CASE WHEN o.side='buy' THEN -o.price ELSE o.price END,o.priority LIMIT 48`).all(p.id,p.station,item);
  const mine=db.prepare("SELECT id,side,asset,price,remaining,location,EXISTS(SELECT 1 FROM world_npc_routes WHERE player_order=world_market_orders.id) AS standingNpc FROM world_market_orders WHERE owner=? AND status='open' ORDER BY id LIMIT 16").all(p.id);
- return {pilot:p.id,name:p.name,station:p.station,item,wallet:market.balance(p.id,'ISK','global'),inventory:db.prepare("SELECT asset,amount FROM world_ledger_balances WHERE owner=? AND location=? AND amount>0 ORDER BY asset").all(p.id,p.station),orders,mine,npcFills:db.prepare('SELECT * FROM world_npc_fills WHERE owner=? ORDER BY filled_at DESC LIMIT 10').all(p.id),commerce:commerce.state(p,item),fleets:fleets.state(p.id),treasury:treasury.state(p.id),flight:flight.state(p.id),readyAt:p.cycle_ready,miningTarget:p.cycle_target,now:Date.now(),cycleMs:CYCLE,yield:p.cycle_ready?p.cycle_quantity:flight.miningPlan(p.id).quantity,miningPlan:flight.miningPlan(p.id),gasBatches:require('./gas-sites').batches,refinable:Object.keys(require('./game').REFINE).filter(k=>require('./game').MARKET_DIRECTORY[k]?.path?.[1]&&['Ore','Ice'].includes(require('./game').MARKET_DIRECTORY[k]?.path?.[1])).concat(Object.keys(require('./gas-sites').batches))};}
+ return {pilot:p.id,careers:careers.state(p.id),name:p.name,station:p.station,item,wallet:market.balance(p.id,'ISK','global'),inventory:db.prepare("SELECT asset,amount FROM world_ledger_balances WHERE owner=? AND location=? AND amount>0 ORDER BY asset").all(p.id,p.station),orders,mine,npcFills:db.prepare('SELECT * FROM world_npc_fills WHERE owner=? ORDER BY filled_at DESC LIMIT 10').all(p.id),commerce:commerce.state(p,item),fleets:fleets.state(p.id),treasury:treasury.state(p.id),flight:flight.state(p.id),readyAt:p.cycle_ready,miningTarget:p.cycle_target,now:Date.now(),cycleMs:CYCLE,yield:p.cycle_ready?p.cycle_quantity:flight.miningPlan(p.id).quantity,miningPlan:flight.miningPlan(p.id),gasBatches:require('./gas-sites').batches,refinable:Object.keys(require('./game').REFINE).filter(k=>require('./game').MARKET_DIRECTORY[k]?.path?.[1]&&['Ore','Ice'].includes(require('./game').MARKET_DIRECTORY[k]?.path?.[1])).concat(Object.keys(require('./gas-sites').batches))};}
  function act(account,a){const p=owned(account,a);if(a.action==='view')return view(p,a);if(a.action==='regional-book')return commerce.regional(p,a.item,a.region);if(a.action==='npc-board')return commerce.board(p);if(a.action==='fit-preview')return flight.fitPreview(p.id,a.ship,a.asset);if(a.action==='refine-quote')return flight.refineQuote(p.id,a.asset,a.quantity);if(a.action==='invention-quote')return flight.inventQuote(p.id,a);if(a.action==='copy-quote')return flight.copyQuote(p.id,a.asset,a.quantity);if(a.action==='industry-quote'){
    const q=flight.industryQuote(p.id,a.asset,a.quantity,a.copy);
    q.plan.sourcing=commerce.sourceCosts(p,q.plan.sources);
@@ -45,14 +87,14 @@ function open(db){
    db.exec('BEGIN IMMEDIATE');try{const req=JSON.stringify([a.action,a.asset??null,a.quantity??null,a.quote??null,a.target??null,a.giveAsset??null,a.giveQty??null,a.wantAsset??null,a.wantQty??null,a.trade??null,...(a.action.startsWith('corp-')?[a.corporation??null,a.rate??null]:[])]);
     const old=db.prepare('SELECT request,result FROM world_flight_receipts WHERE id=?').get(rid);if(old){if(old.request!==req)throw Error('Receipt conflict');db.exec('COMMIT');return {...JSON.parse(old.result),replayed:true};}
     if(db.prepare('SELECT 1 FROM world_market_receipts WHERE id=?').get(rid)||db.prepare('SELECT 1 FROM world_economy_mining_receipts WHERE id=?').get(rid))throw Error('Receipt conflict');
-    const result=a.action.startsWith('corp-')?treasury.act(p,a,rid):commerce.act(p,a,rid);db.prepare('INSERT INTO world_flight_receipts VALUES(?,?,?,?)').run(rid,p.id,req,JSON.stringify(result));db.exec('COMMIT');return result;
+    const result=a.action.startsWith('corp-')?treasury.act(p,a,rid):commerce.act(p,a,rid);careers.credit(p.id,a.action,result);db.prepare('INSERT INTO world_flight_receipts VALUES(?,?,?,?)').run(rid,p.id,req,JSON.stringify(result));db.exec('COMMIT');return result;
    }catch(e){db.exec('ROLLBACK');throw e;}
   }
   const flightActions=['undock','dock','jump','upgrade-venture','buy-ship','assemble-ship','repackage-ship','select-ship','arrive','load','unload','buy-module','fit-module','unfit-module','train-skill','claim-skill','claim-ready-skills','cancel-skill','queue-skill','clear-training-queue','refine-ore','buy-drone','load-drone','unload-drone','recall-drone','deploy-drone','launch-wing','secure-wing','collect-wing','abort-wing','buy-blueprint','install-job','transfer-original','transfer-copy','install-copy','install-invention','install-research','deliver-job','deliver-ready-jobs','cancel-job','load-ammo','unload-ammo','practice-fire','start-patrol','start-risk-patrol','support-patrol','ewar-patrol','convert-signal','fire-patrol','drone-strike','retreat-patrol','repair-ship','loot-wreck','redeem-loyalty','deliver-mission','request-mission','accept-mission','decline-mission','abandon-mission','claim-mission','expire-mission','hack-exploration','start-exploration','claim-exploration','cancel-exploration'];
   if(flightActions.includes(a.action)){
    db.exec('BEGIN IMMEDIATE');try{const fields=[a.action,a.system??null,a.asset??null,a.quantity??null,a.hold??null];if(['buy-ship','select-ship','repackage-ship'].includes(a.action))fields.push(a.hull??null,a.ship??null);if(['buy-module','fit-module','unfit-module','train-skill','claim-skill','claim-ready-skills','cancel-skill','queue-skill','clear-training-queue'].includes(a.action))fields.push(a.price??null,a.slot??null,a.position??null,a.skill??null,a.ship??null);if(a.action==='claim-ready-skills')fields.push(a.readyAt??null);if(a.action==='refine-ore')fields.push(a.quote??null);if(['buy-drone','load-drone','unload-drone','recall-drone','deploy-drone'].includes(a.action))fields.push(a.price??null,a.ship??null);if(['buy-blueprint','install-job','transfer-original','transfer-copy','install-copy','install-invention','install-research','deliver-job','deliver-ready-jobs','cancel-job'].includes(a.action))fields.push(a.price??null,a.quote??null,a.job??null);if(a.action.endsWith('-wing'))fields.push(a.ship,a.target,a.flight);if(a.action==='launch-wing'&&a.targets!=null)fields.push(a.targets);if(a.action==='collect-wing'&&a.slot!=null)fields.push(a.slot);if(a.unit!=null&&['recall-drone','deploy-drone'].includes(a.action))fields.push(a.unit);if(a.action==='fire-patrol'&&a.target!==undefined)fields.push(a.target);if(a.action==='convert-signal')fields.push(a.signal);if(a.action==='drone-strike')fields.push(a.unit,a.target);if(a.action==='support-patrol'){fields.push(a.target,a.layer);if(a.unit!=null)fields.push(a.unit);}if(a.action==='transfer-original')fields.push(a.target,a.me,a.te);if(a.action==='transfer-copy')fields.push(a.copy,a.target);if(a.action==='install-invention')fields.push(a.copy,a.decryptor??false);if(a.action==='install-job'&&a.copy!=null)fields.push(a.copy);if(a.action==='deliver-ready-jobs')fields.push(a.jobs);if(a.action==='install-research')fields.push(a.kind??null);if(['load-ammo','unload-ammo','practice-fire'].includes(a.action))fields.push(a.ship??null,a.slot??null,a.position??null,a.weapon??null,a.source??null);if(['start-patrol','start-risk-patrol','support-patrol','ewar-patrol','convert-signal','fire-patrol','drone-strike','retreat-patrol','repair-ship'].includes(a.action))fields.push(a.ship??null,a.slot??null,a.position??null,a.weapon??null,a.encounter??null,a.price??null);if(a.action==='loot-wreck')fields.push(a.ship??null,a.wreck??null);if(a.action==='hack-exploration')fields.push(a.attempt,a.turn,a.move);if(a.action.endsWith('-exploration'))fields.push(a.ship??null,a.kind??null);if(a.action==='redeem-loyalty')fields.push(a.offer,a.price);if(a.action.endsWith('-mission'))fields.push(a.agent??null,a.mission??null);if(a.action==='deliver-mission'&&a.stop!=null)fields.push(a.stop);const req=JSON.stringify(fields);const old=db.prepare('SELECT request,result FROM world_flight_receipts WHERE id=?').get(rid);if(old){if(old.request!==req)throw Error('Receipt conflict');db.exec('COMMIT');return {...JSON.parse(old.result),replayed:true};}
    if(db.prepare('SELECT 1 FROM world_market_receipts WHERE id=?').get(rid)||db.prepare('SELECT 1 FROM world_economy_mining_receipts WHERE id=?').get(rid))throw Error('Receipt conflict');
-   fleets.invalidate(p.id);const result=flight.act(p,a);db.prepare('INSERT INTO world_flight_receipts VALUES(?,?,?,?)').run(rid,p.id,req,JSON.stringify(result));db.exec('COMMIT');return result;
+   fleets.invalidate(p.id);const result=flight.act(p,a);careers.credit(p.id,a.action,result);db.prepare('INSERT INTO world_flight_receipts VALUES(?,?,?,?)').run(rid,p.id,req,JSON.stringify(result));db.exec('COMMIT');return result;
    }catch(e){db.exec('ROLLBACK');throw e;}
   }
   if(db.prepare('SELECT 1 FROM world_flight_receipts WHERE id=?').get(rid))throw Error('Receipt conflict');
@@ -61,7 +103,7 @@ function open(db){
    db.exec('BEGIN IMMEDIATE');try{const old=db.prepare('SELECT action,result FROM world_economy_mining_receipts WHERE id=?').get(rid);if(old){if(old.action!==a.action||(JSON.parse(old.result).requestedTarget??null)!==(a.target??null))throw Error('Receipt conflict');db.exec('COMMIT');return {...JSON.parse(old.result),replayed:true};}
     if(db.prepare('SELECT 1 FROM world_market_receipts WHERE id=?').get(rid))throw Error('Receipt conflict');
     fleets.invalidate(p.id);const now=Date.now();let readyAt=p.cycle_ready,quantity=p.cycle_quantity,target=p.cycle_target;if(a.action==='start-mining'){if(readyAt)throw Error('Mining cycle already pending');const plan=flight.planCycle(p,flight.miningPlan(p.id).quantity,a.target);quantity=plan.planned;target=plan.target;readyAt=now+CYCLE;}else if(a.action==='cancel-mining'){if(!readyAt)throw Error('No pending mining cycle');readyAt=0;}else{if(!readyAt||now<readyAt)throw Error('Mining cycle not ready');quantity=flight.mine(p,quantity).quantity;readyAt=0;}
-    db.prepare('UPDATE world_economy_pilots SET cycle_ready=?,cycle_quantity=?,cycle_target=? WHERE id=?').run(readyAt,Math.max(1,quantity),readyAt?target:null,p.id);const result={readyAt,target,requestedTarget:a.target??null,yield:a.action==='claim-mining'?quantity:0,plannedYield:readyAt?quantity:0};db.prepare('INSERT INTO world_economy_mining_receipts VALUES(?,?,?,?)').run(rid,p.id,a.action,JSON.stringify(result));db.exec('COMMIT');return result;
+    db.prepare('UPDATE world_economy_pilots SET cycle_ready=?,cycle_quantity=?,cycle_target=? WHERE id=?').run(readyAt,Math.max(1,quantity),readyAt?target:null,p.id);const result={readyAt,target,requestedTarget:a.target??null,yield:a.action==='claim-mining'?quantity:0,plannedYield:readyAt?quantity:0};careers.credit(p.id,a.action,result);db.prepare('INSERT INTO world_economy_mining_receipts VALUES(?,?,?,?)').run(rid,p.id,a.action,JSON.stringify(result));db.exec('COMMIT');return result;
    }catch(e){db.exec('ROLLBACK');throw e;}
   }
   if(db.prepare('SELECT 1 FROM world_economy_mining_receipts WHERE id=?').get(rid))throw Error('Receipt conflict');

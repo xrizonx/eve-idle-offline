@@ -641,3 +641,24 @@ details[open]>.station-quote strong:before{content:'▾ '}
 @media(max-width:600px){.station-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #economy-state .copy-library label{min-height:44px;cursor:pointer}
 #economy-state .copy-library label input[type=checkbox]{flex:0 0 20px;width:20px;min-height:20px;height:20px;margin:0;accent-color:#62dac9}
+
+/* Shared pilot careers */
+.career-centre{margin-top:15px;padding:14px;background:linear-gradient(115deg,#102e42,#091724 85%);border:1px solid #30526a;border-radius:10px;font-variant-numeric:tabular-nums}
+.career-heading,.career-focus,.career-grid li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.career-heading strong{font-size:17px}
+.career-heading small,.career-grid .earned{color:#64e6cd}
+.career-focus{margin:14px 0;gap:16px}
+.career-focus>div{display:grid;gap:6px;flex:1 1 220px;min-width:0}
+.career-focus small,.career-grid small{color:#a2c8e5}
+.career-focus strong{font-size:19px;color:#f3cf86}
+.career-focus progress{width:100%;min-width:0;height:8px;--bar:#63dfca}
+.career-focus span,.career-grid li{font-size:13px}
+.career-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px;margin-top:10px}
+.career-grid article{display:flex;flex-direction:column;min-width:0;gap:6px;padding:12px;border:1px solid #30526a;border-radius:8px;background:#081725;overflow-wrap:anywhere}
+.career-grid ol{padding:0;margin:auto 0 8px}
+.career-grid li{border-top:1px solid #233949;color:#aac0d5;padding:6px 0}
+#economy-state .career-centre button{margin:0;min-height:44px}
+#economy-state .career-grid button[aria-pressed=true]{background:#13433f;color:#91ffdf;border-color:#62dac9}
+@media(max-width:480px){.career-centre{padding:9px}.career-grid article{padding:8px}.career-focus button{width:100%}}
+
+.career-centre .career-news{color:#ffe0a3;background:#372e21;border-left:3px solid #f3cf86;padding:9px;overflow-wrap:anywhere}

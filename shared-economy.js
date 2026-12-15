@@ -138,6 +138,7 @@ function openPilotLife(db){
  CREATE TABLE IF NOT EXISTS world_profiles(pilot TEXT PRIMARY KEY,title TEXT,specialty TEXT,points INTEGER NOT NULL DEFAULT 0);
  CREATE TABLE IF NOT EXISTS world_objectives(kind TEXT,period INTEGER,pilot TEXT,progress INTEGER NOT NULL,PRIMARY KEY(kind,period,pilot));
  CREATE TABLE IF NOT EXISTS world_visits(pilot TEXT PRIMARY KEY,seen INTEGER,wallet INTEGER,report TEXT);
+ CREATE INDEX IF NOT EXISTS world_recent_visits ON world_visits(seen,pilot);
  `);
  const profile=db.prepare('SELECT * FROM world_profiles WHERE pilot=?');
  const advance=db.prepare('INSERT INTO world_objectives VALUES(?,?,?,?) ON CONFLICT DO UPDATE SET progress=progress+excluded.progress RETURNING progress');
@@ -286,7 +287,8 @@ function open(db){
  function view(p,a){const item=typeof a.item==='string'&&Object.hasOwn(require('./game').MARKET_DIRECTORY,a.item)?a.item:ORE;
  const orders=db.prepare(`SELECT o.id,o.side,o.asset,o.price,o.remaining,p.name,o.owner=? AS mine FROM world_market_orders o JOIN pilots p ON p.id=o.owner JOIN accounts u ON u.id=p.account_id WHERE o.location=? AND o.asset=? AND o.status='open' AND u.suspended=0 ORDER BY o.side,CASE WHEN o.side='buy' THEN -o.price ELSE o.price END,o.priority LIMIT 48`).all(p.id,p.station,item);
  const mine=db.prepare("SELECT id,side,asset,price,remaining,location,EXISTS(SELECT 1 FROM world_npc_routes WHERE player_order=world_market_orders.id) AS standingNpc FROM world_market_orders WHERE owner=? AND status='open' ORDER BY id LIMIT 16").all(p.id);
- const snapshot={pilot:p.id,careers:careers.state(p.id),name:p.name,station:p.station,item,wallet:market.balance(p.id,'ISK','global'),inventory:db.prepare("SELECT asset,amount FROM world_ledger_balances WHERE owner=? AND location=? AND amount>0 ORDER BY asset").all(p.id,p.station),orders,mine,npcFills:db.prepare('SELECT * FROM world_npc_fills WHERE owner=? ORDER BY filled_at DESC LIMIT 10').all(p.id),commerce:commerce.state(p,item),fleets:fleets.state(p.id),treasury:treasury.state(p.id),flight:flight.state(p.id),readyAt:p.cycle_ready,miningTarget:p.cycle_target,now:Date.now(),cycleMs:CYCLE,yield:p.cycle_ready?p.cycle_quantity:flight.miningPlan(p.id).quantity,miningPlan:flight.miningPlan(p.id),gasBatches:require('./gas-sites').batches,refinable:Object.keys(require('./game').REFINE).filter(k=>require('./game').MARKET_DIRECTORY[k]?.path?.[1]&&['Ore','Ice'].includes(require('./game').MARKET_DIRECTORY[k]?.path?.[1])).concat(Object.keys(require('./gas-sites').batches))};
+ const plan=flight.miningPlan(p.id);
+ const snapshot={pilot:p.id,careers:careers.state(p.id),name:p.name,station:p.station,item,wallet:market.balance(p.id,'ISK','global'),inventory:db.prepare("SELECT asset,amount FROM world_ledger_balances WHERE owner=? AND location=? AND amount>0 ORDER BY asset").all(p.id,p.station),orders,mine,npcFills:db.prepare('SELECT * FROM world_npc_fills WHERE owner=? ORDER BY filled_at DESC LIMIT 10').all(p.id),commerce:commerce.state(p,item),fleets:fleets.state(p.id),treasury:treasury.state(p.id),flight:flight.state(p.id),readyAt:p.cycle_ready,miningTarget:p.cycle_target,now:Date.now(),cycleMs:CYCLE,yield:p.cycle_ready?p.cycle_quantity:plan.quantity,miningPlan:plan,gasBatches:require('./gas-sites').batches,refinable:Object.keys(require('./game').REFINE).filter(k=>require('./game').MARKET_DIRECTORY[k]?.path?.[1]&&['Ore','Ice'].includes(require('./game').MARKET_DIRECTORY[k]?.path?.[1])).concat(Object.keys(require('./gas-sites').batches))};
  snapshot.life=careers.life.state(p.id,snapshot.careers,snapshot.now);
  snapshot.region=regions.local(p.id,snapshot.flight.system,snapshot.now);
  snapshot.development=development.state(p.id,snapshot.flight.system);
@@ -296,7 +298,32 @@ function open(db){
  snapshot.life.report=careers.life.visit(snapshot);
  return snapshot;
  }
- function act(account,a){const p=owned(account,a);if(a.action==='view')return view(p,a);if(a.action==='social-hub')return development.social(p.id);if(a.action==='live-boss')return settlements.battle(p.id,Date.now(),a.tier);if(a.action==='universe-map'){
+
+ db.exec("CREATE INDEX IF NOT EXISTS world_open_owner ON world_market_orders(owner,id) WHERE status='open'");
+ const prices=db.prepare(`SELECT asset,station,npc,
+  SUM(CASE WHEN day<?1 THEN value ELSE 0 END) pv,SUM(CASE WHEN day<?1 THEN volume ELSE 0 END) pq,
+  SUM(CASE WHEN day>=?1 THEN value ELSE 0 END) cv,SUM(CASE WHEN day>=?1 THEN volume ELSE 0 END) cq
+  FROM world_market_history WHERE asset IN ('Veldspar','Scordite','Tritanium','Pyerite','Mexallon')
+  AND day>=?2 AND day<?3 GROUP BY asset,station,npc`);
+ let pulse;
+ function economyPulse(){
+  const now=Date.now(),day=Math.floor(now/86400000);
+  if(pulse?.day===day)return pulse;
+  const groups=[new Map(),new Map()];
+  for(const r of prices.all({'?1':day-7,'?2':day-14,'?3':day})){
+   if(!(r.pq>0&&r.cq>0&&r.pv>0&&r.cv>0))continue;
+   const group=groups[r.npc],values=group.get(r.asset)||[];
+   values.push(Math.log((r.cv/r.cq)/(r.pv/r.pq)));
+   group.set(r.asset,values);
+  }
+  const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+  const series=groups.map(group=>{
+   const changes=[...group.values()].map(mean);
+   return {materials:changes.length,percent:changes.length>=3?Math.round(Math.expm1(mean(changes))*1000)/10:null};
+  });
+  return pulse={day,series};
+ }
+ function act(account,a){const p=owned(account,a);if(a.action==='economy-pulse')return economyPulse();if(a.action==='view')return view(p,a);if(a.action==='social-hub')return development.social(p.id);if(a.action==='live-boss')return settlements.battle(p.id,Date.now(),a.tier);if(a.action==='universe-map'){
   const data=regions.map(p.id),areas=new Map();
   for(const system of data.systems){
    if(!areas.has(system.region))areas.set(system.region,frontier.territory(system.name,data.now));

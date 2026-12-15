@@ -126,6 +126,12 @@ pass('regional depth combines public station levels and preserves physical custo
  assert.equal(hub.limit,quote('p','Arkonor').limit);
  assert.equal(local.discount,10);assert.equal(quote('q','Pyerite').discount,5);assert.equal(hub.discount,0);
  const prices=act('regional-book',{item:'Scordite'},'q').rows;
+ const mineral=quote('q','Tritanium');
+ assert.equal(mineral.discount,5);
+ db.prepare('INSERT OR REPLACE INTO world_npc_vendor_usage(station,asset,day,sold,bought) VALUES(?,?,?,0,?)').run('Perimeter','Tritanium',mineral.day,mineral.availableToSell);
+ const soft=quote('q','Tritanium');
+ assert.equal(soft.bidDiscount,13);assert.equal(mineral.nextBid.price,soft.sellPrice);
+ db.exec("DELETE FROM world_npc_vendor_usage WHERE station='Perimeter' AND asset='Tritanium'");
  const benchmark=prices.find(x=>x.station==='Jita'),mine=prices.find(x=>x.station==='Perimeter');
  assert.equal(mine.ask.price,local.buyPrice);assert.equal(mine.bid.price,local.sellPrice);
  assert.ok(mine.ask.price<benchmark.ask.price&&mine.ask.price>benchmark.bid.price);
@@ -258,5 +264,15 @@ pass('courier reserves hold, restores expired escrow and requires original ship 
  assert.equal(view('q').flight.holds.cargo.used,before);
 });
 pass('restart persists completed state, quota and foreign keys',()=>{const avail=quote().availableToBuy;reopen();assert.equal(quote().availableToBuy,avail);assert.equal(db.prepare('SELECT status FROM world_direct_trades WHERE id=?').get(trade).status,'completed');assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});
+pass('weekly matched basket separates counterparties and ignores incomplete days',()=>{
+ const add=require('./shared-market').history(db),day=Math.floor(Date.now()/86400000);
+ for(const asset of ['Veldspar','Tritanium','Mexallon']){
+  for(const [age,price] of [[14,10],[7,11],[0,100]])add(asset,'Jita',0,10,price,(day-age)*86400000);
+  add(asset,'Perimeter',0,10,99,(day-2)*86400000);
+  add(asset,'Jita',1,10,30,(day-10)*86400000);
+ }
+ assert.deepEqual(act('economy-pulse').series,[{materials:3,percent:10},{materials:0,percent:null}]);
+ assert.throws(()=>e.act('a',{action:'economy-pulse',pilot:'q'}));
+});
 console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

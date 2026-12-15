@@ -719,3 +719,13 @@ details[open]>.station-quote strong:before{content:'▾ '}
 .chat-log p{display:grid;gap:4px}
 #economy-state .social-hub [hidden]{display:none}
 .live-encounter p:first-of-type{color:#efcc90}
+
+.market-pulse{padding:12px;border:1px solid #31556b;border-radius:10px;background:#0b1b2b;overflow-wrap:anywhere}
+.market-pulse summary{cursor:pointer;font-weight:650;color:#97e8db}
+.market-pulse>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px}
+.market-pulse article{display:grid;gap:5px;background:#122e42;border-left:3px solid #56cabb;padding:12px}
+.market-pulse strong{font-size:1.16rem;color:#ffdb96}
+.market-pulse small,.market-pulse span,.market-pulse p{color:#bfd6e6;line-height:1.5}
+.market-pulse>div>small{grid-column:1/-1}
+.pilot-bridge :focus-visible,[data-flight-action]:focus-visible{outline:2px solid #82f5dc;outline-offset:3px}
+.career-focus small{line-height:1.5;overflow-wrap:anywhere}

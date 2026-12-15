@@ -149,7 +149,12 @@ pass('reject unmet requirements and foreign pilot',()=>{
  assert.throws(()=>a('train-skill',{skill:'Engineering'},'q','a'));
 });
 pass('project prerequisite and accelerated queue dates',()=>{
+ const before=a('view',{},'q','b').flight.skills;
  a('train-skill',{skill:'Engineering'});
+ const other=a('view',{},'q','b').flight.skills;
+ assert.equal(other.training,null);
+ assert.deepEqual(other.offers,before.offers);
+ assert.notDeepEqual(v().flight.skills.offers,other.offers);
  a('queue-skill',{skill:'Engineering'});
  a('queue-skill',{skill:key});
  a('queue-skill',{skill:'Mining'});

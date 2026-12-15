@@ -158,7 +158,7 @@ async function refreshEconomy(slot){if(!economyCatalogLoaded){const c=await api(
 const inCombat=f.combat?.patrol?.status==='active';const controls=el('section'),routes=el('div');
 controls.className='flight-routes';routes.className='route-list';
 controls.append(el('h3',f.travel?'In transit · '+f.travel.destination:'Navigation · '+f.system));
-function button(label,action,extra={},disabled=false){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=()=>run(async()=>{await economyAction(action,extra);await refreshEconomy();});(action==='jump'?routes:controls).append(b);return b;}
+function button(label,action,extra={},disabled=false){const b=el('button',label);b.type='button';b.dataset.flightAction=action;b.disabled=disabled;b.onclick=()=>run(async()=>{await economyAction(action,extra);await refreshEconomy();});(action==='jump'?routes:controls).append(b);return b;}
 if(f.travel){controls.append(el('p','Travelling to '+f.travel.destination+' · Arrival: '+new Date(f.travel.readyAt).toLocaleTimeString()));const arrive=button('Complete arrival','arrive');
  watch(arrive,now=>{
   const left=f.travel.readyAt-now;arrive.disabled=left>0;
@@ -1657,6 +1657,7 @@ function liveEncounter(v){
  async function update(){
   clearTimeout(timer);
   if(!box.open||!box.isConnected||pending)return;
+  if(document.hidden){timer=setTimeout(update,2000);return;}
   const token=++request;
   try{
    const b=await economyAction('live-boss',{pilot:v.pilot,tier:difficulty.selectedIndex});
@@ -1759,6 +1760,7 @@ function socialHub(v){
  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();send.click();}};
  async function refresh(){
   clearTimeout(timer);if(!hub.open||!hub.isConnected)return;
+  if(document.hidden){timer=setTimeout(refresh,4000);return;}
   const token=++revision;
   try{
    const next=await economyAction('social-hub',{pilot:v.pilot});
@@ -2003,6 +2005,23 @@ function commandCentre(v,state,bridge,watch){
   info.append(el('small',name+' · '+(titles[rank-1]||'Unranked')),el('strong',target?'Next · '+titles[rank]:'Career mastered'));
   meter.max=target||goals.at(-1);meter.value=value;meter.setAttribute('aria-label',name+' career progress');
   info.append(meter,el('span',value.toLocaleString()+(target?' / '+target.toLocaleString():'')+' '+unit));
+  const f=v.flight,first=rank===0;
+  const launch=path.id==='mining'&&f.docked&&!f.travel;
+  const instructions={
+   mining:f.travel?'Complete your jump before mining.':launch?'Undock, select a rock in Asteroid survey, then start a cycle.':v.readyAt?'Claim your ore when the timer ends. Dock to unload and trade.':'Select a rock with remaining ore. Start a cycle and claim it when ready.',
+   combat:'Fit a compatible weapon or deploy a combat drone. Undock and finish a patrol.',
+   industry:'Choose a recipe, check missing materials and install a job. Return to deliver it.',
+   exploration:'Fit a probe launcher and load probes. Undock, scan a site and recover its yield.',
+   trade:'Dock with stock at this station. Compare the NPC bid and available volume before selling.',
+   missions:'Accept an agent contract. Complete each objective and return to claim the reward.'
+  };
+  info.append(el('small',(first?'First milestone · ':target?(target-value).toLocaleString()+' '+unit+' to go · ':'')+instructions[path.id]));
+  if(launch){
+   const find=el('button','Find undock controls');find.type='button';info.append(find);find.onclick=()=>{
+   const control=launch&&state.querySelector('[data-flight-action="undock"]');
+   if(control){control.focus({preventScroll:true});control.scrollIntoView({block:'center'});return;}
+   };
+  }
   go.type='button';go.onclick=()=>{
    const shortcut=bridge.querySelector('[data-section="'+selector+'"]');
    if(shortcut)return shortcut.click();
@@ -2118,6 +2137,7 @@ function universeMap(v,bridge){
  }
  async function update(){
   if(busy||!panel.open||!panel.isConnected)return;
+  if(document.hidden){timer=setTimeout(update,5000);return;}
   busy=true;
   try{
    data=await economyAction('universe-map',{pilot:v.pilot});
@@ -2136,6 +2156,28 @@ function universeMap(v,bridge){
   el('small','Station gates · Red invasion · Green discovery · Blue calm · Dots indicate patrols or orders. Larger systems show more pilots seen in five minutes. Refreshes every 15 seconds.'));
  panel.ontoggle=()=>{clearTimeout(timer);resize.disconnect();if(panel.open){resize.observe(viewport);update();}};
  return panel;
+}
+function marketPulse(v){
+ const box=el('details'),body=el('div'),status=el('p');
+ box.className='market-pulse';status.setAttribute('role','status');
+ box.append(el('summary','Market pulse · Weekly price trends'),status,body);
+ let busy=false;
+ box.ontoggle=async()=>{
+  if(!box.open||busy)return;
+  busy=true;body.replaceChildren();status.textContent='Checking settled trades…';
+  try{
+   const {day,series}=await economyAction('economy-pulse',{pilot:v.pilot});
+   status.textContent='Seven days ending '+new Date((day-1)*86400000).toISOString().slice(0,10)+' UTC vs the preceding week. Same stations and materials, at least three matches required.';
+   series.forEach(({materials,percent},i)=>{
+    const card=el('article');
+    card.append(el('small',i?'NPC trades':'Player trades'),el('strong',percent==null?'Insufficient history':(percent>0?'+':'')+percent+'%'),el('span',materials+' / 5 materials matched'));
+    body.append(card);
+   });
+   body.append(el('small','Veldspar, Scordite, Tritanium, Pyerite and Mexallon. This tracks material prices only. Thin trading can distort the result.'));
+  }catch(e){status.textContent='Prices unavailable. Close and reopen to retry.';}
+  finally{busy=false;}
+ };
+ return box;
 }
 function pilotBridge(v,state,watch){
  const f=v.flight,bridge=el('section'),banner=el('div'),identity=el('div'),funds=el('div');
@@ -2179,7 +2221,7 @@ function pilotBridge(v,state,watch){
    block.append(button);
   }
  }
- bridge.append(banner,capacity,commandCentre(v,state,bridge,watch),universeMap(v,bridge),socialHub(v),nav);
+ bridge.append(banner,capacity,commandCentre(v,state,bridge,watch),marketPulse(v),universeMap(v,bridge),socialHub(v),nav);
  return bridge;
 }
 

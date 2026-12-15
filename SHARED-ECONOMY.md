@@ -1,4 +1,10 @@
-# Shared economy — dev272
+# Shared economy — dev273
+
+## Market pulse and demand
+
+The authenticated economy-pulse action returns the UTC day and two aggregate series in player, NPC order. It compares days −7 through −1 with −14 through −8. For each of five materials, compare volume-weighted prices at stations with trades in both windows. Use the geometric mean of station ratios within each material, then the geometric mean across matched materials. Fewer than three materials yields a null change. Each server process caches the aggregate until UTC midnight. No pilot balances are exposed. A change in trade direction, thin volume or coordinated trades can move the indicator. Do not use it alone to adjust payouts.
+
+After NPC purchases reach 75% of local refined mineral quota, the bid discount increases from 5 to 13 percentage points, previously 10. This reduces the incentive to sell bulk surplus into saturated stations. The first tranche, raw ore, hub prices, taxes and player trades are unchanged. Integer rounding may leave low-value bids unchanged. Review volumes and station spreads after two full weeks.
 
 ## Shared mission progression and industry
 

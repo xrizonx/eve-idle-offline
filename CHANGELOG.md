@@ -1,3 +1,6 @@
+## v0.3G-dev273
+Guide career milestones, compare weekly material prices, tune saturated bids and reduce shared view overhead.
+
 ## v0.3G-dev272
 Add phased boss tiers, bounded procurement chains, powered station upgrades, rare sets and the multiplayer social hub.
 

@@ -145,7 +145,9 @@ function open(db,{saleTax=()=>null,surge=()=>false,deliveryRoom}={}){
   const limit=Math.floor(baseLimit*(100+quotaBonus)/100);
   const u=byAsset?byAsset.get(asset):usage.get(p.station,asset),sold=u?.day===day?u.sold:0,bought=u?.day===day?u.bought:0;
   const saturated=discount>0&&bought*4>=limit*3;
-  const bidDiscount=discount+(saturated?5:0);
+  // Reduce the final tranche of local refined mineral payouts after heavy selling.
+  const pressure=discount===5?8:5;
+  const bidDiscount=discount+(saturated?pressure:0);
   const bidAt=d=>Math.max(1,Math.floor(base*(100-d)/100*(100-margin)/100));
   const sellPrice=bidAt(bidDiscount);
   const scarce=discount>0&&sold*4>=limit*3;
@@ -156,7 +158,7 @@ function open(db,{saleTax=()=>null,surge=()=>false,deliveryRoom}={}){
   const threshold=Math.ceil(limit*3/4);
   const askLimit=discount&&!scarce?threshold:limit,bidLimit=discount&&!saturated?threshold:limit;
   const nextAsk=askLimit<limit?{price:askAt(discount/2),amount:limit-askLimit}:null;
-  const nextBid=bidLimit<limit?{price:bidAt(discount+5),amount:limit-bidLimit}:null;
+  const nextBid=bidLimit<limit?{price:bidAt(discount+pressure),amount:limit-bidLimit}:null;
   const terms={station:p.station,asset,day,buyPrice,sellPrice,limit};return {...terms,nextAsk,nextBid,sold,bought,discount,askDiscount,bidDiscount,saturated,scarce,quotaBonus,availableToBuy:Math.max(0,askLimit-sold),availableToSell:Math.max(0,bidLimit-bought),quote:hash(terms),resetAt:(day+1)*DAY};
  }
  function state(p,item){const now=Date.now();const nearby=db.prepare(`SELECT p.id,p.name FROM pilots p JOIN accounts a ON a.id=p.account_id JOIN world_flight_pilots f ON f.pilot=p.id WHERE p.account_id<>? AND a.suspended=0 AND f.system=? AND f.docked=1 AND f.arrival_at=0 ORDER BY p.name,p.id LIMIT 128`).all(active.get(p.id)?.account_id,p.station);

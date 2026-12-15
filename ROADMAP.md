@@ -1,4 +1,25 @@
-# EvE-Offline-IDLEL3S v0.3G-dev272 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev273 — release roadmap
+
+## Shared-world audit
+
+Dev273 reviews the goal.md gates. Earlier entries below are historical. A passing subsystem test covers its assertions only.
+
+| Gate | Evidence and outstanding checks |
+| --- | --- |
+| G01–03 Persistence, access, settlement | Release-Recovery exercises synthetic SQLite recovery. Market and Matching suites cover escrow and concurrent fills. Repeat account login, slot isolation and crash recovery against a deployed gateway before release. |
+| G04 and G11 One world and migration | The gateway still creates shared and isolated pilots. Keep both stores until a migration rehearsal reconciles assets, hull identities, outstanding jobs and order escrow. |
+| G05 Flight and custody | Flight, Repackage and Frontier cover travel, active ships and infrastructure. Repeat interrupted travel with several live clients and verify station and cargo custody. |
+| G06 Mining | Resources and Flight cover depletion, drones and extraction. Compare long offline runs with online cycles under contested belt demand. |
+| G07 Ships and training | Academy, Fitting and Weapons exercise eligibility, effects and queues. Forecasts are shared only for matching learned and projected levels. Timers remain per pilot. Exhaustive hull and module combinations remain unverified. |
+| G08 Production and PvE | Industry, Missions, Exploration and Progression cover shared workflows. Isolated game.js references abyssal, directional-scan, combat-probes and belt-threats without corresponding direct imports in shared modules. Trace equivalent actions and outcomes before declaring parity. |
+| G09 Economy | Commerce, Treasury, Matching and Market cover NPC demand, contracts, taxes and custody. Check the material index against live volume before further tuning. It cannot measure money supply or general inflation. |
+| G10 Combat and cooperation | Fleets, Combat, Wrecks and Frontier cover encounters, damage, loss, recovery and raids. Concurrent raid disconnects and settlement across server restarts need live verification. |
+| G12 Interface and scale | Headless Edge with fixture responses exercises desktop and narrow layouts. Physical mobile, simultaneous LAN sessions and the 24-hour run in LIVE-TEST.md remain open. |
+| G13 Delivery | Run Release-Integrity and Release-Audit on the release tree. Optional artwork cache and deployment qualification are separate. |
+
+A local warm microbenchmark initialized 102 pilots in memory and serialized 50 successive full views for different fresh pilots. Mean elapsed time went from 7.39 to 6.03 ms in one comparison. This favors identical skill plans and excludes network, disk and browser time. Repeat with diverse trained pilots and concurrent clients before estimating capacity. Background tabs skip boss, chat and map requests until visible.
+
+To repeat the regression suite in PowerShell, run `node --test --test-concurrency=4 (Get-ChildItem *SelfTest.js -Name)` and `node Release-Recovery.js`.
 
 ## Shared mission progression and industry
 

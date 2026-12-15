@@ -1,4 +1,8 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev272
+# EvE-Offline-IDLEL3S — v0.3G-dev273
+
+## First flight
+
+In a shared pilot's Command centre, open Career paths and achievements and track a career. For mining, use Find undock controls, undock and follow Survey belt. Start a cycle, claim the ore and dock. Move your ore to station stock, then open Trade to check the bid before selling. The Academy and Queue shortcuts let you train while working on the next title. Market pulse compares two completed weeks of trades. See [the parity review](ROADMAP.md#shared-world-audit) for test coverage and limitations.
 
 ## Shared mission progression and industry
 

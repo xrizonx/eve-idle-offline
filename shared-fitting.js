@@ -28,7 +28,20 @@ function open(db){
    percent:Math.round(100*(masteryFactor(levels,asset)-1))};
  }
  function fitState(f,includeCatalog=true){const l=levels(f.pilot),mods=fitted.all(f.ship),h=SHIPS[f.hull],used=validateSharedFit(f.hull,mods.map(m=>m.asset),l),stock=includeCatalog?Object.fromEntries(db.prepare("SELECT asset,amount FROM world_ledger_balances WHERE owner=? AND location=? AND amount>0").all(f.pilot,f.system).map(r=>[r.asset,r.amount])):{};return {modules:mods.map(m=>({...m,mastery:mastery(m.asset,l)})),used,capacity:{...h.slots,cpu:h.cpu*(1+.05*(l['CPU Management']||0)),grid:h.grid*(1+.05*(l['Power Grid Management']||0)+.03*(l['Capacitor Systems']||0))},offers:includeCatalog?Object.entries(MODULES).filter(([asset,m])=>ITEMS[asset]&&Number.isSafeInteger(ITEMS[asset].price)&&ITEMS[asset].price>0).map(([asset,m])=>({asset,mastery:mastery(asset,l),slot:m[0],cpu:m[1],grid:m[2],requires:m[3],eligible:reqMet(l,m[3]),price:ITEMS[asset].price,stock:Object.hasOwn(stock,asset)?stock[asset]:0})):[]};}
- function skillState(id,includeCatalog=true){const l=levels(id),q=queue.all(id),future=projected(id);return {levels:l,training:training.get(id)||null,queue:q,queueLimit:10,offers:includeCatalog?Object.entries(SKILL_DATA).map(([skill,d])=>({skill,category:d.category,description:d.description,effectPreview:skillPreview(l,d,skill),level:l[skill]||0,requires:d.requires||{},eligible:(l[skill]||0)<5&&reqMet(l,d.requires),seconds:(l[skill]||0)<5?seconds(skill,(l[skill]||0)+1,l):0,queueEligible:(future[skill]||0)<5&&reqMet(future,d.requires),queueTarget:(future[skill]||0)+1,queueSeconds:(future[skill]||0)<5?seconds(skill,(future[skill]||0)+1,future):0})):[]};}
+ const forecasts=new Map();
+ function skillState(id,includeCatalog=true){const l=levels(id),q=queue.all(id),current=training.get(id)||null,future={...l};
+  for(const t of [current,...q])if(t)future[t.skill]=t.target;
+  const state={levels:l,training:current,queue:q,queueLimit:10,offers:[]};
+  if(!includeCatalog)return state;
+  // Forecasts depend only on settled and projected skills. Never cache pilot timers.
+  const key=JSON.stringify([l,future]);
+  if(!forecasts.has(key)){
+   if(forecasts.size>=16)forecasts.delete(forecasts.keys().next().value);
+   forecasts.set(key,Object.freeze(Object.entries(SKILL_DATA).map(([skill,d])=>({skill,category:d.category,description:d.description,effectPreview:skillPreview(l,d,skill),level:l[skill]||0,requires:d.requires||{},eligible:(l[skill]||0)<5&&reqMet(l,d.requires),seconds:(l[skill]||0)<5?seconds(skill,(l[skill]||0)+1,l):0,queueEligible:(future[skill]||0)<5&&reqMet(future,d.requires),queueTarget:(future[skill]||0)+1,queueSeconds:(future[skill]||0)<5?seconds(skill,(future[skill]||0)+1,future):0})).map(Object.freeze)));
+  }
+  state.offers=forecasts.get(key);
+  return state;
+ }
  function moduleBonus(f,effect,mods=fitted.all(f.ship)){
   return mods.reduce((sum,{asset})=>{
    const m=MODULES[asset];

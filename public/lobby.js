@@ -18,7 +18,8 @@ let worldData=null;
 async function refreshWorld(data){const w=data||await api('world');worldData=w;const list=$('world-list'),slots=$('world-slot'),corps=$('world-corp');list.replaceChildren();slots.replaceChildren();corps.replaceChildren();if(!w.corporations.length)list.append(el('p','No corporations yet.'));for(const c of w.corporations){list.append(el('p',`${c.ticker} · ${c.name} · ${c.members}/32 members · ${w.recruitment.find(r=>r.id===c.id)?.recruiting?'Open':'Closed'}`));const o=el('option',`${c.ticker} — ${c.name}`);o.value=c.id;corps.append(o);}for(const p of w.pilots){const o=el('option',`${p.name} · ${p.ticker||'No corporation'}${p.role?' ('+p.role+')':''}`);o.value=String(p.slot);slots.append(o);}$('world-form').querySelector('button:not([type=button])').disabled=!slots.options.length;renderMembers();}
 $('world-refresh').onclick=()=>run(()=>refreshWorld());$('world-panel').ontoggle=()=>{if($('world-panel').open)run(()=>refreshWorld());};$('world-form').onsubmit=e=>{e.preventDefault();const a=Object.fromEntries(new FormData(e.currentTarget));a.slot=Number(a.slot);a.ticker=a.ticker.toUpperCase();if(['open','close'].includes(a.action)){a.open=a.action==='open';a.action='recruitment';}if(['kick','transfer','disband','ban'].includes(a.action)&&!confirm('Confirm '+a.action+'?'))return;run(async()=>{await refreshWorld(await api('world',a));status.textContent='Corporation updated.';});};
 
-function renderMembers(){const invitations=$('world-invitations');invitations.replaceChildren();$('recruit-results').replaceChildren();for(const i of worldData?.invitations||[]){const row=el('div');row.className='lobby-archive-row';row.append(el('strong',`${i.ticker} invitation · Slot ${i.slot}`));for(const [action,label] of [['join','Accept'],['decline','Decline']]){const b=el('button',label);b.type='button';b.onclick=()=>run(async()=>{await refreshWorld(await api('world',{action,slot:i.slot,corporation:i.corporation}));});row.append(b);}invitations.append(row);}const details=$('world-details'),target=$('world-target');details.replaceChildren();target.replaceChildren();const pilot=worldData?.pilots.find(p=>p.slot===Number($('world-slot').value));const corp=worldData?.details.find(c=>c.id===pilot?.corporation);if(!corp)return;details.append(el('h3',corp.ticker+' roster'));for(const m of corp.roster){details.append(el('p',`${m.name} · ${m.role}${m.active?'':' · archived'}`));const opt=el('option',`${m.name} · ${m.role}`);opt.value=m.id;target.append(opt);}for(const [label,entries] of [['Pending invitations',corp.pending||[]],['Banned pilots',corp.bans||[]]]){if(!entries.length)continue;details.append(el('h4',label));for(const m of entries){details.append(el('p',m.name));const opt=el('option',`${m.name} · ${label}`);opt.value=m.id;target.append(opt);}}const audit=el('details');audit.append(el('summary','Recent member activity'));for(const a of corp.audit)audit.append(el('p',`${new Date(a.at).toLocaleString()} · ${a.actor} · ${a.action} ${a.target}`));details.append(audit);}
+function renderMembers(){const invitations=$('world-invitations');invitations.replaceChildren();$('recruit-results').replaceChildren();for(const i of worldData?.invitations||[]){const row=el('div');row.className='lobby-archive-row';row.append(el('strong',`${i.ticker} invitation · Slot ${i.slot}`));for(const [action,label] of [['join','Accept'],['decline','Decline']]){const b=el('button',label);b.type='button';b.onclick=()=>run(async()=>{await refreshWorld(await api('world',{action,slot:i.slot,corporation:i.corporation}));});row.append(b);}invitations.append(row);}const details=$('world-details'),target=$('world-target');details.replaceChildren();target.replaceChildren();const pilot=worldData?.pilots.find(p=>p.slot===Number($('world-slot').value));const corp=worldData?.details.find(c=>c.id===pilot?.corporation);if(!corp)return;const members=el('div');members.className='corp-members';
+ details.append(el('h3',corp.ticker+' roster · '+corp.roster.filter(m=>m.active).length+' active'),members);for(const m of corp.roster){const member=el('div');member.append(el('strong',m.name),el('small',m.role+(m.active?'':' · archived')));members.append(member);const opt=el('option',`${m.name} · ${m.role}`);opt.value=m.id;target.append(opt);}for(const [label,entries] of [['Pending invitations',corp.pending||[]],['Banned pilots',corp.bans||[]]]){if(!entries.length)continue;details.append(el('h4',label));for(const m of entries){details.append(el('p',m.name));const opt=el('option',`${m.name} · ${label}`);opt.value=m.id;target.append(opt);}}const audit=el('details');audit.append(el('summary','Recent member activity'));for(const a of corp.audit)audit.append(el('p',`${new Date(a.at).toLocaleString()} · ${a.actor} · ${a.action} ${a.target}`));details.append(audit);}
 $('world-slot').onchange=renderMembers;
 $('recruit-search').onclick=()=>run(async()=>{const slot=Number($('world-slot').value),results=await api('recruit-search',{slot,query:$('recruit-query').value.trim()}),list=$('recruit-results');list.replaceChildren();if(!results.length)list.append(el('p','No eligible pilots.'));for(const p of results){const row=el('div');row.className='lobby-archive-row';row.append(el('span',p.name+' · '+p.id.slice(0,8)));const b=el('button','Invite');b.type='button';b.onclick=()=>run(async()=>{await refreshWorld(await api('world',{action:'invite',slot,target:p.id}));status.textContent='Invitation sent.';});row.append(b);list.append(row);}});
 let noticeCatalog=null,noticeData=null,noticePage=0;const noticePageSize=24;
@@ -132,7 +133,28 @@ async function refreshEconomy(slot){if(!economyCatalogLoaded){const c=await api(
  }
  stockSearch.oninput=drawStock;drawStock();
  inventory.append(el('summary','Inventory · '+f.system),stockSearch,stores);
- state.append(pilotBridge(v,state),inventory);
+ const bridge=pilotBridge(v,state);
+ if(f.docked){
+  const overview=el('div');overview.className='station-overview';
+  const tiles=[['Stock lines','.pilot-stock'],['Jobs ready','.pilot-industry'],['Incoming trades','.pilot-commerce'],['Contract','.pilot-missions']];
+  const values=tiles.map(([label,selector])=>{
+   const tile=el('button'),value=el('strong');tile.type='button';
+   tile.append(el('small',label),value);
+   tile.onclick=()=>bridge.querySelector('[data-section="'+selector+'"]')?.click();
+   overview.append(tile);return value;
+  });
+  bridge.querySelector('nav').before(overview);
+  const jobs=f.industry.jobs.filter(j=>j.station===f.system),offers=v.commerce.pending.filter(t=>t.recipient===v.pilot&&t.station===f.system),contract=f.missions.current;
+  watch(overview,now=>{
+   const ready=jobs.filter(j=>j.readyAt<=now).length,incoming=offers.filter(t=>t.expires>now).length;
+   const expired=contract&&(contract.expired||contract.expires<=now);
+   [v.inventory.length,ready,incoming,contract?expired?'Expired':contract.status:'Browse'].forEach((value,i)=>{
+    if(values[i].textContent!==String(value))values[i].textContent=String(value);
+   });
+   return ready<jobs.length||incoming>0||!!(contract?.expires&&!expired);
+  });
+ }
+ state.append(bridge,inventory);
 const inCombat=f.combat?.patrol?.status==='active';const controls=el('section'),routes=el('div');
 controls.className='flight-routes';routes.className='route-list';
 controls.append(el('h3',f.travel?'In transit · '+f.travel.destination:'Navigation · '+f.system));
@@ -595,7 +617,8 @@ const missions=el('details');missions.open=!!f.missions.current;missions.append(
  }else guide.append(el('b','Circuit complete · All five assignments claimed'));
  missions.append(guide);
  let declinePenalty=false;
- function missionButton(label,action,args,disabled){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=()=>run(async()=>{if(action==='decline-mission'&&declinePenalty&&!confirm('Declining again within four hours reduces agent, corporation and faction standings. Continue?'))return;await economyAction(action,args);await refreshEconomy();});missions.append(b);}if(m){const local=f.docked&&!f.travel&&f.system===m.system;
+ const contractActions=el('div');contractActions.className='contract-actions';
+ function missionButton(label,action,args,disabled){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=()=>run(async()=>{if(action==='decline-mission'&&declinePenalty&&!confirm('Declining again within four hours reduces agent, corporation and faction standings. Continue?'))return;await economyAction(action,args);await refreshEconomy();});(m?contractActions:missions).append(b);}if(m){const local=f.docked&&!f.travel&&f.system===m.system;
  const assignment=el('section'),progress=el('progress'),amount=m.kind==='mining'?m.available:m.progress;
  assignment.className='mission-card';
  progress.max=m.target;progress.value=amount;progress.setAttribute('aria-label','Mission objective');
@@ -603,16 +626,16 @@ const missions=el('details');missions.open=!!f.missions.current;missions.append(
   metrics([['Objective',amount+' / '+m.target],['Reward',m.reward.toLocaleString()+' ISK'],['Loyalty',m.lp+' LP']]),
   el('span',m.kind==='mining'?m.asset+' in station':objective[m.kind]),progress);
  missions.querySelector('summary').after(assignment);
- if(m.status==='offered'&&m.bonusLP)missions.append(el('p','Claim within 6 hours of acceptance for +'+m.bonusLP+' LP.'));
- if(m.status==='active'&&m.bonus_until){
-  const timer=el('p');missions.append(timer);
+ if(!m.expired&&m.status==='offered'&&m.bonusLP)contractActions.append(el('p','Claim within 6 hours of acceptance for +'+m.bonusLP+' LP.'));
+ if(!m.expired&&m.status==='active'&&m.bonus_until){
+  const timer=el('p');contractActions.append(timer);
   watch(timer,now=>{
    timer.textContent=now<m.bonus_until?'Early claim +'+m.bonusLP+' LP · '+remainingTime(m.bonus_until-now):'Early bonus ended · Base reward unchanged';
    return now<m.bonus_until;
   });
  }
- if(m.status==='offered'&&m.declineUntil>v.now){
-  const warning=el('p');missions.append(warning);
+ if(!m.expired&&m.status==='offered'&&m.declineUntil>v.now){
+  const warning=el('p');contractActions.append(warning);
   watch(warning,now=>{
    declinePenalty=now<m.declineUntil;
    warning.textContent=declinePenalty?'Declining costs 0.05 agent standing · Penalty ends in '+remainingTime(m.declineUntil-now):'No decline penalty';
@@ -626,7 +649,20 @@ const missions=el('details');missions.open=!!f.missions.current;missions.append(
    (m.route.ship&&m.route.ship!==f.activeShip?' · Board the original ship':' ')));
   if(m.status==='active'&&!m.expired&&m.progress<m.target)missionButton('Deliver sealed freight','deliver-mission',{mission:m.id,stop:m.progress},!f.docked||f.system!==m.route.destination||m.route.ship!==f.activeShip);
  }
- if(m.expired)missionButton('Close expired mission','expire-mission',{mission:m.id},!local);else if(m.status==='offered'){missionButton('Accept','accept-mission',{mission:m.id},!local);missionButton('Decline','decline-mission',{mission:m.id},!local);}else{missionButton('Claim reward','claim-mission',{mission:m.id},!local||(m.kind!=='mining'?m.progress<m.target:m.available<m.target));missionButton('Abandon','abandon-mission',{mission:m.id},!local);}}else for(const a of f.missions.agents){missions.append(el('p','Level '+a.level+' · '+a.name+' · '+a.specialization+' · '+(a.route?'':a.target+' ')+(a.route?a.route.volume+' m³ to '+(a.route.stops?.join(' → ')||a.route.destination):a.asset||objective[a.specialization])+' · '+a.reward.toLocaleString()+' ISK + '+a.lp+' LP · Standing '+a.standing.toFixed(2)+(a.level>1?' / '+a.required:' ')));
+ if(m.expired)missionButton('Close expired mission','expire-mission',{mission:m.id},!local);else if(m.status==='offered'){missionButton('Accept','accept-mission',{mission:m.id},!local);missionButton('Decline','decline-mission',{mission:m.id},!local);}else{missionButton('Claim reward','claim-mission',{mission:m.id},!local||(m.kind!=='mining'?m.progress<m.target:m.available<m.target));missionButton('Abandon','abandon-mission',{mission:m.id},!local);}
+ missions.append(contractActions);
+ if(m.expires&&!m.expired){
+  const deadline=el('small');assignment.append(deadline);
+  watch(deadline,now=>{
+   const left=m.expires-now;
+   if(left>0){deadline.textContent='Contract expires in '+remainingTime(left);return true;}
+   assignment.firstChild.textContent=m.kind+' · '+m.system+' · expired';
+   deadline.textContent=local?'Contract expired':'Return to '+m.system+' to close';
+   contractActions.replaceChildren();missionButton('Close expired mission','expire-mission',{mission:m.id},!local);
+   return false;
+  });
+ }
+ }else for(const a of f.missions.agents){missions.append(el('p','Level '+a.level+' · '+a.name+' · '+a.specialization+' · '+(a.route?'':a.target+' ')+(a.route?a.route.volume+' m³ to '+(a.route.stops?.join(' → ')||a.route.destination):a.asset||objective[a.specialization])+' · '+a.reward.toLocaleString()+' ISK + '+a.lp+' LP · Standing '+a.standing.toFixed(2)+(a.level>1?' / '+a.required:' ')));
  missionButton(a.id===arc.next?.id?'Request circuit mission':'Request mission','request-mission',{agent:a.id},!f.docked||!!f.travel||!a.eligible);
  if(!a.eligible&&(f.skills.levels.Connections||0)<5){
   const path=el('button','Train Connections');path.type='button';
@@ -818,7 +854,11 @@ if(f.docked){const search=el('input'),select=el('select'),desc=el('p'),buy=el('b
  if(o){
   const ownership=o.owned?'Original owned · ME '+o.me+' · TE '+o.te:o.invented?'Requires an invented copy':o.price.toLocaleString()+' ISK for original';
   desc.append(idleSymbol('blueprints',o.asset),el('strong',ownership));
-  desc.append(el('span','Base per run · '+Object.entries(o.materials).map(([a,n])=>n.toLocaleString()+' '+a).join(' · ')));
+  const inputs=el('div');inputs.className='blueprint-inputs';
+  for(const [asset,n] of Object.entries(o.materials)){
+   const item=el('div');item.append(el('span',asset),el('b','× '+n.toLocaleString()));inputs.append(item);
+  }
+  desc.append(el('small','Base materials per run'),inputs);
   if(f.industry.paths[o.asset])desc.append(el('span','Copy to invent '+f.industry.paths[o.asset].product));
   if(!o.owned&&!o.invented&&v.wallet<o.price)desc.append(el('small','Short by '+(o.price-v.wallet).toLocaleString()+' ISK'));
   if(blocked)desc.append(el('small','Original reserved · deliver or cancel its research or copy job first.'));
@@ -861,9 +901,23 @@ if(f.docked){const search=el('input'),select=el('select'),desc=el('p'),buy=el('b
   };
   transfer.append(recipient,gift);
  }
- const library=el('details');library.append(el('summary','Station blueprint copies · '+f.industry.copies.length));
+ const library=el('details'),copies=f.industry.copies,filter=el('input'),available=el('input'),label=el('label'),empty=el('p','No matching copies');
+ library.className='copy-library';library.append(el('summary','Station blueprint copies · '+copies.length));
+ filter.type='search';filter.placeholder='Find blueprint copy';filter.setAttribute('aria-label',filter.placeholder);
+ available.type='checkbox';label.append(available,el('span','Available copies only'));
+ function filterCopies(){
+  const term=filter.value.trim().toLowerCase();let count=0;
+  library.querySelectorAll('.copy-card').forEach((row,i)=>{
+   row.hidden=!copies[i].asset.toLowerCase().includes(term)||(available.checked&&!!copies[i].job);
+   if(!row.hidden)count++;
+  });
+  empty.hidden=count>0;
+ }
+ filter.oninput=available.onchange=filterCopies;
+ if(copies.length)library.append(metrics([['Available',copies.filter(c=>!c.job).length],['In use',copies.filter(c=>c.job).length],['Available runs',copies.reduce((n,c)=>n+(c.job?0:c.runs),0)]]),filter,label,empty);
+ else library.append(el('p','Copy an original blueprint to manufacture from a limited number of runs.'));
  for(const c of f.industry.copies){
-  const row=el('div'),use=el('button',c.job?'In use':'Manufacture…');row.className='lobby-archive-row';
+  const row=el('div'),use=el('button',c.job?'In use':'Manufacture…');row.className='copy-card';
   use.type='button';use.disabled=!!c.job;
   use.onclick=()=>{
    const quantity=Number(prompt('Manufacturing runs · '+c.runs+' available','1'));if(!quantity)return;
@@ -915,7 +969,7 @@ if(f.docked){const search=el('input'),select=el('select'),desc=el('p'),buy=el('b
    row.append(start);
   }
  }
- industry.append(library);}industry.classList.add('pilot-industry');state.append(industry);
+ filterCopies();industry.append(library);}industry.classList.add('pilot-industry');state.append(industry);
 if(f.docked){const refine=el('details');refine.append(el('summary','Station refining · Ore, ice and gas'),el('p','Uses catalog reference prices for service fees, not live market quotes.'));for(const i of v.inventory.filter(x=>v.refinable.includes(x.asset))){const batch=v.gasBatches?.[i.asset]||1;
  const b=el('button',batch>1?'Process '+i.asset+' · '+batch+' per batch…':'Refine '+i.asset+'…');
  b.type='button';b.disabled=i.amount<batch;b.onclick=()=>{const qty=prompt(batch>1?'Gas units in multiples of '+batch+' · Refining improves condensate output':'Quantity to refine',String(Math.floor(Math.min(i.amount,100)/batch)*batch));if(qty===null)return;run(async()=>{const q=await economyAction('refine-quote',{asset:i.asset,quantity:Number(qty)});if(!q.affordable)throw Error('Insufficient stock or ISK for this quote');if(confirm('Refine '+q.quantity+' '+q.asset+' for '+q.fee+' ISK? Receive '+Object.entries(q.outputs).map(([k,n])=>n+' '+k).join(', ')+' into station inventory. Processing bonus +'+q.processing.percent+'% · '+q.processing.skill+'.')){await economyAction('refine-ore',{asset:i.asset,quantity:q.quantity,quote:q.quote});await refreshEconomy();}});};refine.append(b);}state.append(refine);for(const i of v.inventory){const b=el('button','Load '+i.asset+'…');b.type='button';b.onclick=()=>{const q=prompt('Quantity to load',String(Math.min(i.amount,100)));if(q!==null)run(async()=>{await economyAction('load',{asset:i.asset,quantity:Number(q)});await refreshEconomy();});};state.append(b);}for(const i of f.cargo){const b=el('button','Unload '+i.amount+' '+i.asset);b.type='button';b.onclick=()=>run(async()=>{await economyAction('unload',{asset:i.asset,quantity:i.amount,hold:i.hold});await refreshEconomy();});state.append(b);}}
@@ -936,10 +990,18 @@ commerce.append(el('h4','Direct trade offers'));for(const t of c.pending){const 
  });
  commerce.append(r);}
 if(f.docked&&c.nearby.length){const form=el('form'),target=el('select');for(const p of c.nearby){const opt=el('option',p.name+' · '+p.id.slice(0,8));opt.value=p.id;target.append(opt);}function field(label,kind,def){const l=el('label',label),i=el('input');i.type=kind;i.required=true;i.value=def;if(kind==='number'){i.min='1';i.max='1000000000';i.step='1';}else{i.maxLength=120;i.setAttribute('list','economy-items');}l.append(i);form.append(l);return i;}const l=el('label','Docked recipient');l.append(target);form.append(l);const give=field('You give (catalog item or ISK)','text',v.item),gq=field('Quantity you give','number','1'),want=field('You receive (catalog item or ISK)','text','ISK'),wq=field('Quantity you receive','number','1'),b=el('button','Send confirmed offer…');form.append(b);form.onsubmit=e=>{e.preventDefault();if(confirm('Offer '+gq.value+' '+give.value+' for '+wq.value+' '+want.value+'? No assets are reserved until acceptance.'))run(async()=>{await economyAction('trade-offer',{target:target.value,giveAsset:give.value.trim(),giveQty:Number(gq.value),wantAsset:want.value.trim(),wantQty:Number(wq.value)});await refreshEconomy();});};commerce.append(form);}else commerce.append(el('p','No eligible docked recipient at this station.'));state.append(commerce);
-const treasury=el('details');treasury.open=economyTreasuryOpen;treasury.ontoggle=()=>{economyTreasuryOpen=treasury.open;};treasury.append(el('summary','Corporation treasury'));const tr=v.treasury;
-if(!tr)treasury.append(el('p','Join a player corporation to access its shared treasury.'));else{treasury.append(el('p',tr.ticker+' · '+tr.balance.toLocaleString()+' ISK · Sales tax '+(tr.taxBps/100).toFixed(2)+'%'),el('p','Tax applies to completed player-market and NPC sales, not deposits, direct trades, or refunds. Only the current corporation owner may withdraw or change tax.'));
-for(const action of ['corp-deposit',...(tr.owner?['corp-withdraw','corp-tax']:[])]){const b=el('button',{'corp-deposit':'Deposit ISK…','corp-withdraw':'Withdraw ISK…','corp-tax':'Set sales tax…'}[action]);b.type='button';b.onclick=()=>{const raw=prompt(action==='corp-tax'?'Tax percent (0–20, up to two decimal places)':'Whole ISK amount',action==='corp-tax'?String(tr.taxBps/100):'1000');if(raw===null)return;const value=Number(raw);if(!raw.trim()||!Number.isFinite(value)||value<0)return;if(!confirm('Confirm '+b.textContent.replace('…','')+' for '+tr.ticker+'?'))return;run(async()=>{await economyAction(action,{corporation:tr.id,...(action==='corp-tax'?{rate:Math.round(value*100)}:{quantity:value})});await refreshEconomy();});};treasury.append(b);}
-for(const h of tr.history){treasury.append(el('p',new Date(h.at).toLocaleString()+' · '+h.kind+' · '+h.amount.toLocaleString()+' ISK · pilot '+h.actor.slice(0,8)));}}state.append(treasury);
+const treasury=el('details');treasury.className='pilot-treasury';treasury.open=economyTreasuryOpen;treasury.ontoggle=()=>{economyTreasuryOpen=treasury.open;};treasury.append(el('summary','Corporation treasury'));const tr=v.treasury;
+if(!tr)treasury.append(el('p','Join a player corporation to access its shared treasury.'));else{treasury.append(metrics([['Corporation',tr.ticker],['Balance',tr.balance.toLocaleString()+' ISK'],['Sales tax',(tr.taxBps/100).toFixed(2)+'%'],['Access',tr.owner?'Owner':'Member']]),el('p','Tax applies to completed player-market and NPC sales, not deposits, direct trades, or refunds. Only the current corporation owner may withdraw or change tax.'));
+for(const action of ['corp-deposit',...(tr.owner?['corp-withdraw','corp-tax']:[])]){const b=el('button',{'corp-deposit':'Deposit ISK…','corp-withdraw':'Withdraw ISK…','corp-tax':'Set sales tax…'}[action]);b.type='button';b.onclick=()=>{const raw=prompt(action==='corp-tax'?'Tax percent (0–20, up to two decimal places)':'Whole ISK amount',action==='corp-tax'?String(tr.taxBps/100):'1000');if(raw===null)return;const value=Number(raw);const tax=action==='corp-tax';
+ if(tax?!/^\d+(?:\.\d{1,2})?$/.test(raw.trim())||value>20:!Number.isSafeInteger(value)||value<1){
+  alert(tax?'Enter 0 to 20 with up to two decimal places.':'Enter a positive whole ISK amount.');return;
+ }
+ if(!confirm(b.textContent.replace('…','')+' · '+(tax?value.toFixed(2)+'%':value.toLocaleString()+' ISK')+' · '+tr.ticker+'?'))return;run(async()=>{await economyAction(action,{corporation:tr.id,...(action==='corp-tax'?{rate:Math.round(value*100)}:{quantity:value})});await refreshEconomy();});};treasury.append(b);}
+const ledger=el('div');ledger.className='corp-ledger';
+ for(const h of tr.history){
+  const row=el('div');row.append(el('strong',h.kind),el('b',h.amount.toLocaleString()+' ISK'),el('small',new Date(h.at).toLocaleString()+' · pilot '+h.actor.slice(0,8)));ledger.append(row);
+ }
+ if(tr.history.length)treasury.append(el('h4','Recent transactions'),ledger);}state.append(treasury);
 
 const rocks=el('select');rocks.setAttribute('aria-label','Target asteroid');
  for(const rock of f.belt.asteroids){
@@ -1431,7 +1493,7 @@ function pilotBridge(v,state){
   ['Pilot',[['Academy','.academy'],['Skill library','.skill-library'],['Queue','.pilot-queue'],['Navigation','.flight-routes']]],
   ['Hangar',[['Ships','.pilot-ships'],['Inventory','.pilot-stock'],['Fitting','.pilot-fit'],['Drones','.pilot-drones']]],
   ['Operations',[['Missions','.pilot-missions'],['Patrol','.pilot-patrol'],['Sites','.pilot-sites'],['Fleets','.pilot-fleets']]],
-  ['Economy',[['Industry','.pilot-industry'],['Trade','.pilot-commerce'],['Prices','.regional-market']]]
+  ['Economy',[['Industry','.pilot-industry'],['Trade','.pilot-commerce'],['Prices','.regional-market'],['Treasury','.pilot-treasury']]]
  ]){
   const block=el('div');block.append(el('small',group));nav.append(block);
   for(const [label,selector] of links){
@@ -1445,6 +1507,7 @@ function pilotBridge(v,state){
    if(focus.tagName!=='SUMMARY')focus.tabIndex=-1;
    focus.focus({preventScroll:true});target.scrollIntoView({block:'start'});
   };
+   button.dataset.section=selector;
    if(selector==='.skill-library')button.className='skill-link';
    block.append(button);
   }

@@ -1,3 +1,6 @@
+## v0.3G-dev265
+Update corporation management, contract deadlines, blueprint library and docked station overview.
+
 ## v0.3G-dev264
 Modernize shared navigation, drone health, site readiness and trading with live expiry checks.
 

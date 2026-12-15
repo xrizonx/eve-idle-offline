@@ -617,3 +617,27 @@ details[open]>.station-quote strong:before{content:'▾ '}
 .npc-quotes>div:first-child strong{color:#87caff}
 .npc-quotes>div:last-child strong{color:#62dac9}
 .pilot-commerce .lobby-card>small:first-child{display:block;color:#f1c779}
+
+/* Docked services and corporation records */
+.station-overview,.corp-members,.blueprint-inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:8px;margin-top:12px}
+#economy-state .station-overview button,.corp-members>div,.corp-ledger>div,.copy-card{background:#0b1e2f;border:1px solid #294459;border-radius:8px;padding:11px;min-width:0;overflow-wrap:anywhere}
+#economy-state .station-overview button,.corp-members>div{display:grid;text-align:left;margin:0;gap:5px}
+#economy-state .station-overview button:is(:hover,:focus-visible){border-color:#62dac9;background:#15374a}
+.station-overview small,.corp-members small,.corp-ledger small{color:#a6cbe4}
+.station-overview strong,.corp-ledger b,.blueprint-inputs b{color:#62dac9;font-variant-numeric:tabular-nums;text-transform:capitalize}
+.corp-ledger,.copy-card,.contract-actions{display:grid;gap:8px;margin-block:10px}
+.corp-ledger>div,.blueprint-inputs>div{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between}
+.corp-ledger small{flex-basis:100%}
+.contract-actions,.copy-card{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))}
+.contract-actions p,.copy-card>span{grid-column:1/-1}
+.copy-card>span{font-weight:600;color:#bae4ff}
+.copy-card[hidden]{display:none!important}
+#economy-state .copy-library :is(select,button,input[type=search]){min-width:0;width:100%;margin:0;min-height:44px}
+.copy-library label{display:flex;gap:8px;align-items:center;margin:10px 0}
+.blueprint-inputs{width:100%;margin:0}
+.blueprint-inputs>div{padding:7px;background:#091624;border-radius:5px;overflow-wrap:anywhere}
+.mission-card>small{display:block;margin-top:10px;color:#f1c779}
+.pilot-treasury dd{overflow-wrap:anywhere}
+@media(max-width:600px){.station-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#economy-state .copy-library label{min-height:44px;cursor:pointer}
+#economy-state .copy-library label input[type=checkbox]{flex:0 0 20px;width:20px;min-height:20px;height:20px;margin:0;accent-color:#62dac9}

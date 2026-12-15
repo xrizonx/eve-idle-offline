@@ -1618,6 +1618,108 @@ const careerPaths=[
  ['missions','Contracts','contracts claimed','Collect rewards from issuing agents.',[1,5,25,100,500],['Freelancer','Contractor','Specialist','Envoy','Trusted Agent'],'Visit agents','.pilot-missions']
 ];
 const careerRanks=new Map(),lastCores=new Map();
+function liveEncounter(v){
+ const box=el('details'),heading=el('summary','Live boss · Shared battle'),stage=el('section'),info=el('p'),stats=el('small'),feedback=el('b'),actions=el('div');
+ box.className='community-panel live-encounter';actions.className='battle-actions';
+ feedback.setAttribute('role','status');
+ function gauge(name){
+  const label=el('label'),text=el('span'),bar=el('progress');
+  bar.setAttribute('aria-label',name);label.append(text,bar);stage.append(label);
+  return (n,max)=>{bar.max=max;bar.value=n;text.textContent=name+' · '+n+' / '+max;};
+ }
+ const hull=gauge('Boss health'),shield=gauge('Team shield'),power=gauge('Capacitor');
+ const commands=[['strike','Strike',4],['expose','Expose',3],['restore','Restore',3]];
+ let pending=false,timer,current,request=0;
+ const buttons=commands.map(([kind,label,cost])=>{
+  const b=el('button',label+' · '+cost+' GJ');b.type='button';b.disabled=true;
+  b.onclick=async()=>{
+   if(pending||!current)return;
+   pending=true;request++;buttons.forEach(x=>x.disabled=true);
+   try{
+    const result=await economyAction('raid-turn',{pilot:v.pilot,period:current.period,ship:v.flight.activeShip,kind});
+    feedback.textContent=result.hit?'Hit · '+result.hit+' damage':'Restored '+result.repair+' shield';
+   }catch(error){feedback.textContent=error.message;}
+   finally{pending=false;update();}
+  };
+  actions.append(b);return b;
+ });
+ async function update(){
+  clearTimeout(timer);
+  if(!box.open||!box.isConnected||pending)return;
+  const token=++request;
+  try{
+   const b=await economyAction('live-boss',{pilot:v.pilot});
+   if(token!==request||!box.isConnected)return;
+   current=b;
+   heading.textContent='Live boss · '+b.name;
+   hull(b.hp,b.max);shield(b.shield,100);power(Math.floor(b.power.charge),b.power.cap);
+   const wait=b.me.ready-b.now;
+   const block=!b.hp?(b.me.damage||b.me.repair?'Victory · 1 core and 20 renown awarded':'Boss defeated'):v.flight.docked?'Undock to join':v.flight.travel||v.readyAt?'Finish travel or mining':wait>0?'Ready in '+remainingTime(wait):'Ready';
+   info.textContent=block+' · '+b.participants+' pilots · Reset in '+remainingTime(b.ends-b.now);
+   stats.textContent='Your damage '+b.me.damage+' · Repairs '+b.me.repair+(b.exposed>b.now?' · Double strike '+remainingTime(b.exposed-b.now):'');
+   buttons.forEach((button,i)=>{button.disabled=block!=='Ready'||b.power.charge<commands[i][2]||(i===2?b.shield===100:!b.shield);});
+  }catch(error){feedback.textContent=error.message;buttons.forEach(b=>b.disabled=true);}
+  finally{if(token===request&&box.open&&box.isConnected)timer=setTimeout(update,2000);}
+ }
+ box.ontoggle=()=>{clearTimeout(timer);if(box.open)update();else request++;};
+ box.append(heading,stage,info,stats,actions,feedback,el('p','Expose doubles team strikes for 10 seconds. Restore shields to keep attacking. Below half health the boss hits harder. Every contributor earns 1 core and 20 renown on victory. A new boss appears every 30 minutes.'));
+ return box;
+}
+function stationServices(v,box,watch){
+ const s=v.settlements,station=v.flight.system,docked=v.flight.docked;
+ for(const [kind,label] of [['hangar','Private hangar'],['workshop','Fabrication workshop']]){
+  box.append(el('h4',label));
+  if(!s.services.includes(kind)){
+   const fee=s.prices[kind].toLocaleString()+' ISK';
+   box.append(sharedAction(v,'Install · '+fee,'install-service',{kind,station},()=>('Install '+label+' at '+station+' for '+fee+'?'),!docked||v.wallet<s.prices[kind]));
+   continue;
+  }
+  if(kind==='hangar'){
+   box.append(el('small',s.stored.reduce((n,r)=>n+r.amount,0).toLocaleString()+' / 50,000 stored · Withdraw before station use'));
+   for(const [action,label,items] of [['hangar-store','Store',v.inventory],['hangar-take','Withdraw',s.stored]]){
+    if(!items.length)continue;
+    const pick=el('select');pick.setAttribute('aria-label',label+' asset');
+    for(const item of items){const option=el('option',item.asset+' × '+item.amount.toLocaleString());option.value=item.asset;pick.append(option);}
+    box.append(pick,sharedAction(v,label,action,()=>{
+     const quantity=Number(prompt(label+' how many '+pick.value+'?','1'));
+     return quantity?{station,asset:pick.value,quantity}:null;
+    },a=>label+' '+a.quantity+' '+a.asset+' at '+station+'?',!docked));
+   }
+  }else{
+   if(s.build){
+    const clock=el('small');box.append(clock);
+    watch(clock,now=>{clock.textContent=s.build.asset+' · '+(now>=s.build.due?'Awaiting settlement':remainingTime(s.build.due-now));return now<s.build.due;});
+   }
+   const pick=el('select'),desc=el('p');pick.setAttribute('aria-label','Workshop equipment');
+   for(const k of Object.keys(s.recipes))pick.append(el('option',k));
+   const make=sharedAction(v,'Fabricate · 5 min','fabricate',()=>({station,asset:pick.value}),a=>'Consume the listed materials to build '+a.asset+'?',!docked||!!s.build);
+   const recycle=sharedAction(v,'Recycle','recycle',()=>({station,asset:pick.value}),a=>'Destroy one station '+a.asset+' for '+s.recycle[a.asset]+' Scrap?');
+   pick.onchange=()=>{
+    desc.textContent='Build · '+Object.entries(s.recipes[pick.value]).map(([k,n])=>n+' '+k).join(' · ')+' · 10 Scrap';
+    recycle.textContent='Recycle · +'+s.recycle[pick.value]+' Scrap';
+    recycle.disabled=!docked||!v.inventory.some(i=>i.asset===pick.value&&i.amount);
+   };
+   pick.onchange();box.append(pick,desc,make,recycle,el('small','Reforge a recovered modifier for 50 Scrap and 2 cores.'));
+   for(const kind of ['laser','barrier','forge']){
+    const grade=v.frontier.relic[kind];
+    if(grade&&grade<6)box.append(sharedAction(v,'Reforge '+kind+' · '+grade+'% → '+(grade+2)+'%','reforge',{station,kind,grade},()=>('Spend 50 Scrap and 2 cores to improve '+kind+'?'),!docked));
+   }
+  }
+ }
+}
+function diplomacyPanel(v,box){
+ const d=v.settlements.diplomacy;
+ box.append(el('h4','Corporation diplomacy'),el('small','One bilateral alliance per corporation. Allies pool regional scores and share control bonuses. Ending a pact restores individual standings.'));
+ if(!d){box.append(el('p','Join a corporation to participate.'));return;}
+ for(const c of d.corps){
+  const row=el('article');row.append(el('strong',c.ticker+' · '+c.name),el('small',c.status));
+  if(d.owner){
+   const options=c.status==='neutral'?[['offer','Propose alliance']]:c.status==='received'?[['accept','Accept alliance'],['end','Decline']]:[['end',c.status==='allied'?'End alliance':'Withdraw offer']];
+   for(const [kind,label] of options)row.append(sharedAction(v,label,'treaty',{kind,target:c.id,corporation:d.id},()=>label+' · '+c.ticker+'?'));
+  }
+  box.append(row);
+ }
+}
 function frontierPanels(v,watch){
  const f=v.flight,x=v.frontier,hub=el('div'),station=f.system;
  const local=x.bases.find(b=>b.station===station);
@@ -1632,6 +1734,7 @@ function frontierPanels(v,watch){
  const meter=(value,max,name)=>{
   const bar=el('progress');bar.max=max;bar.value=value;bar.setAttribute('aria-label',name);return bar;
  };
+ if(v.settlements)hub.append(liveEncounter(v));
  const {boss,influence,relic}=x;
  const raid=panel('Universe raid · '+boss.name+' · '+Math.max(0,boss.life-boss.total)+' HP');
  const timer=el('small'),done=boss.total>=boss.life;
@@ -1652,10 +1755,12 @@ function frontierPanels(v,watch){
   base.append(sharedAction(v,name+' · '+cost,'construct',{station,kind:key},()=>('Spend '+cost+' on '+name+' in '+station+'?'),!f.docked||v.wallet<x.prices[key]));
  }
  for(const b of x.bases.filter(b=>b!==local))base.append(el('small',b.station+(b.relay?' · Relay':'')+(b.extractor?' · Extractor':'')));
+ if(local&&v.settlements)stationServices(v,base,watch);
  const zone=panel('Regional control · '+influence.region+' · '+(influence.holder?influence.list[0].ticker:'Contested'));
  zone.append(el('p','Mining collections and industrial deliveries earn 1 influence each. Patrol victories earn 3. The sole leader with 10 or more earns +3% regional ore laser yield. Resets Monday UTC.'));
  for(const row of influence.list)zone.append(el('strong',row.ticker+' · '+row.points),meter(row.points,Math.max(10,influence.list[0].points),row.ticker+' influence'));
  if(!influence.list.length)zone.append(el('small','No corporation has scored here this week.'));
+ if(v.settlements)diplomacyPanel(v,zone);
  const mods=panel('Recovered modifiers · '+(relic.chosen||'None equipped'));
  mods.append(el('p','Every patrol victory rolls for a modifier. A drop is guaranteed by the eighth win. Keep the highest rarity per type. Equip one while docked.'));
  for(const [kind,label] of [['laser','Ore laser yield'],['forge','Manufacturing speed'],['barrier','Shield capacity']]){
@@ -1665,7 +1770,7 @@ function frontierPanels(v,watch){
   mods.append(sharedAction(v,(relic.chosen===kind?'Equipped · ':'Equip · ')+text,'attune',{station,kind},()=>('Replace your active modifier with '+text+'?'),!f.docked||relic.chosen===kind));
  }
  const queues=panel('Automation · '+x.queue.length+' active');
- queues.append(el('p','The shared server checks queues every 30 seconds while running. Refresh to see settled results.'));
+ queues.append(el('p','Queues settle every 30 seconds and catch up on restart. Refresh to see results.'));
  const refresh=el('button','Refresh operations');refresh.type='button';refresh.onclick=()=>run(()=>refreshEconomy());queues.append(refresh);
  for(const q of x.queue){
   const card=el('article'),clock=el('small'),cargo=q.payload;

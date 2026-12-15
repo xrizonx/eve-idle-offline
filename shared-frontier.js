@@ -21,7 +21,16 @@ function open(db){
  CREATE INDEX IF NOT EXISTS frontier_owner ON frontier_queue(pilot,status);`);
  const base=db.prepare('SELECT * FROM frontier_bases WHERE pilot=? AND station=?');
  const location=db.prepare('SELECT f.system,f.docked,f.arrival_at,f.active_ship,m.corp_id FROM world_flight_pilots f LEFT JOIN world_members m ON m.pilot_id=f.pilot WHERE f.pilot=?');
- const leaders=db.prepare('SELECT i.corp,c.ticker,i.points FROM frontier_influence i JOIN world_corps c ON c.id=i.corp WHERE period=? AND region=? ORDER BY points DESC,i.corp LIMIT 2');
+ const leaders=db.prepare(`WITH scores AS (
+  SELECT COALESCE(t.sender,c.id) corp,SUM(i.points) points
+  FROM frontier_influence i JOIN world_corps c ON c.id=i.corp
+  LEFT JOIN corp_treaties t ON t.status='allied' AND c.id IN(t.sender,t.recipient)
+  WHERE i.period=? AND i.region=? GROUP BY COALESCE(t.sender,c.id))
+  SELECT s.corp,s.points,c.ticker||COALESCE(' + '||partner.ticker,'') ticker,t.recipient ally
+  FROM scores s JOIN world_corps c ON c.id=s.corp
+  LEFT JOIN corp_treaties t ON t.sender=s.corp AND t.status='allied'
+  LEFT JOIN world_corps partner ON partner.id=t.recipient
+  ORDER BY points DESC,s.corp LIMIT 2`);
  const relic=db.prepare('SELECT * FROM frontier_relics WHERE pilot=?');
  const raid=db.prepare('SELECT COALESCE(SUM(damage),0) total,COUNT(*) pilots,MAX(CASE WHEN pilot=? THEN damage END) mine FROM frontier_raids WHERE period=?');
  const queue=db.prepare("SELECT * FROM frontier_queue WHERE pilot=? AND status='active' ORDER BY due");
@@ -37,7 +46,9 @@ function open(db){
  function perks(id){
   const f=location.get(id),r=relic.get(id);
   const bonus=r?.chosen?r[r.chosen]:0;
-  return {laser:(base.get(id,f.system)?.extractor?5:0)+(f.corp_id&&territory(f.system,Date.now()).holder===f.corp_id?3:0)+(r?.chosen==='laser'?bonus:0),
+  const zone=f.corp_id&&territory(f.system,Date.now());
+  const holds=zone?.holder&&[zone.holder,zone.list[0].ally].includes(f.corp_id);
+  return {laser:(base.get(id,f.system)?.extractor?5:0)+(holds?3:0)+(r?.chosen==='laser'?bonus:0),
    forge:r?.chosen==='forge'?bonus:0,barrier:r?.chosen==='barrier'?bonus:0};
  }
  function progress(id,track){
@@ -123,9 +134,9 @@ function open(db){
    db.prepare("INSERT INTO frontier_queue VALUES(?,?,?,?,?,?,?,'active')").run(rid,id,kind,station,due,JSON.stringify(data),n);
   }
  }
- function sweep(flight,careers,invalidate){
+ function sweep(flight,careers,invalidate,catchUp=false){
   const now=Date.now();
-  const due=db.prepare("SELECT q.* FROM frontier_queue q JOIN pilots p ON p.id=q.pilot JOIN accounts a ON a.id=p.account_id WHERE q.status='active' AND q.due<=? AND a.suspended=0 ORDER BY q.due LIMIT 100").all(now);
+  const due=db.prepare("SELECT q.* FROM frontier_queue q JOIN pilots p ON p.id=q.pilot JOIN accounts a ON a.id=p.account_id WHERE q.status='active' AND q.due<=? AND a.suspended=0 ORDER BY q.due,q.id LIMIT 100").all(now);
   for(const q of due){
    const id=q.pilot,data=JSON.parse(q.payload);
    db.exec('BEGIN IMMEDIATE');
@@ -148,7 +159,7 @@ function open(db){
      if(q.remaining>1){
       try{
        const plan=flight.planCycle(p,flight.miningPlan(id).quantity,p.cycle_target);
-       next=now+60000;
+       next=(catchUp?q.due:now)+60000;
        db.prepare('UPDATE world_economy_pilots SET cycle_ready=?,cycle_target=?,cycle_quantity=? WHERE id=?').run(next,plan.target,plan.planned,id);
       }catch(error){q.reason=error.message;}
      }
@@ -161,6 +172,7 @@ function open(db){
     else db.prepare("UPDATE frontier_queue SET status=?,due=? WHERE id=?").run('Stopped · '+error.message,now,q.id);
    }
   }
+  return due.length;
  }
  return {state,progress,perks,act,sweep,territory};
 }

@@ -1,4 +1,4 @@
-# Shared economy — dev270
+# Shared economy — dev271
 
 ## Shared mission progression and industry
 
@@ -360,8 +360,16 @@ The universe map shows the 50 station systems, static gates, open orders and rec
 
 Build personal outposts at existing stations for 50,000 ISK. Local extractors cost 30,000 and add 5% ore laser yield. Freight relays cost 20,000 and send project minerals to adjacent stations. Each shipment reserves stock and charges 500 ISK. Cancellation returns the stock only. Up to five dispatches are scheduled five minutes apart.
 
-Logged-in and offline pilots use the same 30-second gateway sweep. Mining automation starts on an existing cycle and attempts up to 20 collections on that rock while the hold permits. Factory automation delivers installed manufacturing jobs while docked at the original station. Stopping automation leaves pending cycles and jobs in place. A stopped gateway does not simulate extra mining cycles.
+Logged-in and offline pilots use the same 30-second gateway sweep. Mining automation starts on an existing cycle and attempts up to 20 collections on that rock while the hold permits. Factory automation delivers installed manufacturing jobs while docked at the original station. Stopping automation leaves pending cycles and jobs in place. Starting with dev271, the gateway catches up elapsed queued cycles on restart.
 
 Corporations earn one regional point per successful ship collection and industrial delivery action and three per bounty patrol victory. A sole leader at ten points gains 3% regional ore laser yield. Influence resets Monday UTC. Patrol victories can drop a rare, epic or legendary equipment modifier. The best of each kind is kept and one can be equipped at a time.
 
 Enlist daily to pool patrol victories against the universe boss. Its 30 HP are shared. Each victory deals 2–5 damage depending on enlistment. On defeat, contributing pilots receive two salvage cores and 50 renown. Joining without contributing earns no payout. Raid progress resets at midnight UTC.
+
+## Live encounters and settlements (dev271)
+
+The direct boss battle is separate from the daily patrol objective. The server rotates a 600 HP encounter every 30 minutes. Undocked pilots share a team shield and spend ship capacitor. Expose opens a 10-second double-strike window. Restore allows further strikes. Direct turns have a four-second per-pilot cooldown. Damage and restoration both qualify for one salvage core and 20 renown on victory. The open battle panel polls every two seconds.
+
+On startup the account gateway processes elapsed mining collections at their planned minute intervals, reserved deliveries, freight and workshop builds. Catch-up is bounded to 20 passes of up to 100 due queues. Normal sweeps continue every 30 seconds. Rewards and influence settle at processing time. There is no unqueued mining or simulated player combat while stopped.
+
+An outpost can install a private 50,000-unit hangar and a fabrication workshop. Workshops reserve recipe inputs plus 10 Scrap for a five-minute build. Recycling consumes one unfitted station item. Reforging costs 50 Scrap and two cores per rarity step. Alliance offers require approval by the other corporation owner. Each corporation may have one ally. Regional influence stays with the earning corporation and is pooled only while allied.

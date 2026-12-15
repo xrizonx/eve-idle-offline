@@ -62,6 +62,14 @@ try{
  assert.equal(view('q').careers.mining,started.plannedYield*2);
  assert.equal(view('q').frontier.queue.length,0);
  console.log('PASS two Venture cycles across reopen without duplicate collection');
+ // Catch up while the previous queue has already been settled.
+ other('start-mining');
+ other('mine-queue',{period:view('q').readyAt,quantity:3});
+ const previous=view('q').careers.mining;
+ now+=240000;e=open(db);e.sweepQueues(true);
+ assert.equal(view('q').careers.mining,previous+started.plannedYield*3);
+ e.sweepQueues(true);assert.equal(view('q').careers.mining,previous+started.plannedYield*3);
+ console.log('PASS gateway restart catches up three ship cycles once');
  const world=require('./shared-world').open(db);
  world.act('a',{slot:1,action:'create',name:'Test Colonies',ticker:'HOME'});
  const frontier=require('./shared-frontier').open(db);
@@ -87,4 +95,57 @@ try{
  assert.throws(()=>act('attune',{kind:'laser'},'q'));
  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
  console.log('PASS modifier switching, ownership and guaranteed loot');
+ const fund=(asset,n,where='Jita')=>db.prepare("INSERT OR REPLACE INTO world_ledger_balances VALUES('p',?,?,?)").run(asset,where,n);
+ fund('ISK',200000,'global');fund('Tritanium',2000);fund('Pyerite',200);fund('Mexallon',100);fund('Scrap',100);
+ act('install-service',{kind:'hangar'});act('install-service',{kind:'workshop'});
+ act('hangar-store',{asset:'Tritanium',quantity:1000});
+ assert.throws(()=>other('hangar-take',{asset:'Tritanium',quantity:1}));
+ assert.throws(()=>act('hangar-take',{asset:'Tritanium',quantity:1001}));
+ e=open(db);assert.equal(view().settlements.stored[0].amount,1000);
+ act('hangar-take',{asset:'Tritanium',quantity:1000});
+ const item={asset:'Mining Laser I'};
+ act('fabricate',item);assert.throws(()=>act('fabricate',item));
+ now+=300001;e=open(db);
+ fund(item.asset,1000000000000000);e.sweepQueues(true);
+ assert.equal(view().settlements.build.asset,item.asset);
+ fund(item.asset,0);e.sweepQueues(true);e.sweepQueues(true);
+ const stock=k=>view().inventory.find(i=>i.asset===k)?.amount||0;
+ assert.equal(stock(item.asset),1);act('recycle',item);assert.equal(stock(item.asset),0);assert.equal(stock('Scrap'),115);
+ db.exec("UPDATE frontier_relics SET barrier=4 WHERE pilot='p'");
+ act('reforge',{kind:'barrier',grade:4});assert.equal(view().frontier.relic.barrier,6);
+ assert.throws(()=>act('reforge',{kind:'barrier',grade:4}));assert.equal(stock('Scrap'),65);
+ console.log('PASS private hangar, workshop settlement, recycling and reforge');
+ world.act('b',{slot:1,action:'create',name:'Second Colony',ticker:'ALLY'});
+ const pcorp=view().treasury.id,qcorp=view('q').treasury.id;
+ act('treaty',{kind:'offer',target:qcorp,corporation:pcorp});
+ assert.throws(()=>act('treaty',{kind:'accept',target:qcorp,corporation:pcorp}));
+ other('treaty',{kind:'accept',target:pcorp,corporation:qcorp});
+ for(let i=0;i<4;i++){frontier.progress('p','mining');frontier.progress('q','mining');}
+ assert.equal(view('q').miningPlan.extra,3);
+ other('treaty',{kind:'end',target:pcorp,corporation:qcorp});
+ assert.equal(view('q').miningPlan.extra,0);
+ console.log('PASS bilateral consent, combined control and standings after withdrawal');
+ act('undock');
+ now=Math.ceil(now/1800000)*1800000+1000;
+ const raid=id=>view(id).flight.activeShip;
+ const firstShip=raid('p'),secondShip=raid('q'),raidPeriod=act('live-boss').period;
+ const turn=(who,kind,extra={})=>act('raid-turn',{period:raidPeriod,ship:who==='p'?firstShip:secondShip,kind,...extra},who);
+ const start=turn('p','expose',{requestId:'boss-opening-action-001'});
+ assert(turn('p','expose',{requestId:'boss-opening-action-001'}).replayed);
+ assert.throws(()=>turn('p','strike'));assert.equal(start.hit,8);
+ assert.equal(turn('q','strike').hit,40);
+ assert.equal(act('live-boss').hp,552);
+ now+=5000;assert(turn('q','restore').repair>0);
+ const payout=view().life.renown;
+ for(let i=0;i<60&&act('live-boss').hp;i++){
+  now+=15000;
+  const status=act('live-boss');
+  turn(i%2?'q':'p',status.shield?'strike':'restore');
+ }
+ assert.equal(act('live-boss').hp,0);
+ assert.equal(view().life.renown,payout+20);
+ assert.throws(()=>turn('q','strike'));
+ e=open(db);assert.equal(act('live-boss').hp,0);
+ now+=1800000;assert.equal(act('live-boss').hp,600);assert.throws(()=>turn('p','strike'));
+ console.log('PASS live raid state, cooperation, cooldown, payout, restart and rollover');
 }finally{Date.now=clock;db.close();}

@@ -701,3 +701,11 @@ details[open]>.station-quote strong:before{content:'▾ '}
 .frontier-panel h4{margin:16px 0 6px;color:#acdafa}
 .frontier-panel progress{--bar:#72d3ff}
 .frontier-panel:first-child progress{--bar:#f39c70}
+
+.live-encounter{background:linear-gradient(125deg,#231f32,#0a2233);border:1px solid #625477;border-radius:9px;padding:4px 11px;margin:10px 0}
+.live-encounter section{display:grid;gap:10px;margin:10px 0}
+.live-encounter label{display:grid;gap:4px;min-width:0;font-size:13px;color:#bad1e9}
+.live-encounter label:first-child progress{--bar:#fa8c73}
+.live-encounter label:last-child progress{--bar:#f7c374}
+.live-encounter .battle-actions{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))}
+.live-encounter b{display:block;color:#63dac9}

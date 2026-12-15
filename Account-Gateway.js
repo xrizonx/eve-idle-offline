@@ -5,6 +5,8 @@ const unlock=require('./save-lock').acquire(path.join(root,'gateway-lock'));proc
 const store=require('./account-db').open(root),sessions=new Map(),workers=new Map(),limits=new Map();
 const world=require('./shared-world').open(store.db);
 const economy=require('./shared-economy').open(store.db);
+// Settle elapsed, previously authorised work before accepting pilot requests.
+economy.sweepQueues(true);
 const max=Number(process.env.EVE_IDLE_MAX_WORKERS||8);if(!Number.isInteger(max)||max<1||max>32)throw Error('EVE_IDLE_MAX_WORKERS must be 1–32');
 const admin=crypto.randomBytes(20).toString('hex'),ttl=12*60*60*1000,idle=5*60*1000;let pendingHashes=0,stopping=false,requests=0,authFailures=0;const started=Date.now();
 const certPath=process.env.EVE_IDLE_TLS_CERT,keyPath=process.env.EVE_IDLE_TLS_KEY;if(!!certPath!==!!keyPath)throw Error('Set both EVE_IDLE_TLS_CERT and EVE_IDLE_TLS_KEY');const tls=certPath?{cert:fs.readFileSync(certPath),key:fs.readFileSync(keyPath),minVersion:'TLSv1.2'}:null;

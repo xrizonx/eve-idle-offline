@@ -1,3 +1,6 @@
+## v0.3G-dev271
+Add direct live raids, restart catch-up, private station services, crafting and bilateral alliances.
+
 ## v0.3G-dev270
 Add persistent outposts, corporate influence, rare modifiers, automated operations and daily cooperative raids.
 

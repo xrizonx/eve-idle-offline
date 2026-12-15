@@ -40,7 +40,26 @@ try{start();db.exec(`CREATE TABLE accounts(id TEXT PRIMARY KEY,suspended INTEGER
   assert.ok(loss<D.patrolHit({...initial},s.ship,g.SHIPS[s.ship],{},[],g.MODULES,86,profile,false));
   assert.equal(hit({...initial},500),99);assert.equal(hit({...initial},500,true),100);
  });
- check('start requires undocked loaded weapon',()=>{assert.throws(()=>act('start-patrol',{ship}));act('undock');assert.throws(()=>act('start-patrol',{ship}));act('dock');load('EMP S',16);ready();act('undock');act('start-patrol',{ship});assert.equal(patrol().status,'active');assert.equal(patrol().hp,30);});
+ check('start requires undocked loaded weapon',()=>{assert.throws(()=>act('start-patrol',{ship}));act('undock');assert.throws(()=>act('start-patrol',{ship}));act('dock');load('EMP S',16);ready();act('undock');
+ const clock=Date.now;
+ try{
+  const window=Math.ceil(clock()/32400000)*3;
+  Date.now=()=>window*10800000+2000;
+  const before=v().flight.combat.maxHealth.shield;
+
+  act('start-invasion',{ship,period:window});
+  assert.match(patrol().name,/Invasion/);assert.equal(patrol().bounty,360);
+  db.exec("DELETE FROM world_npc_patrols WHERE pilot='p'");
+  Date.now=()=>(window+2)*10800000+2000;
+  assert.throws(()=>act('start-invasion',{ship,period:window}));
+
+  act('recover-discovery',{ship,period:window+2});
+  assert.throws(()=>act('recover-discovery',{ship,period:window+2}));
+  assert.equal(act('universe-map').systems.find(x=>x.name==='Jita').remaining,19);
+
+  assert.equal(v().flight.combat.maxHealth.shield,before);
+ }finally{Date.now=clock;}
+ act('start-patrol',{ship});assert.equal(patrol().status,'active');assert.equal(patrol().hp,30);});
  check('foreign pilot, stale encounter, practice and travel blocked',()=>{assert.throws(()=>act('fire-patrol',{...args(),asset:'EMP S',encounter:patrol().id},'p','b'));assert.throws(()=>fire({encounter:'wrong'}));assert.throws(()=>act('practice-fire',{...args(),asset:'EMP S'}));assert.throws(()=>act('dock'));assert.throws(()=>act('jump',{system:'Perimeter'}));assert.throws(()=>act('start-mining'));assert.equal(w().quantity,16);});
  check('first shot damage and retaliation atomically consume ammo',()=>{const initial=combat().health.shield,r=fire().combatResult;assert.ok(r.dealt>0&&r.incoming>0);assert.equal(initial-combat().health.shield,r.incoming);assert.equal(w().quantity,15);assert.ok(patrol().hp<30);assert.ok(combat().health.shield<combat().maxHealth.shield);assert.throws(()=>fire());});
  check('restart preserves health patrol and cooldown',()=>{const c=combat();db.close();start();e=open(db);assert.deepEqual(combat(),c);assert.throws(()=>fire());});
@@ -53,6 +72,17 @@ try{start();db.exec(`CREATE TABLE accounts(id TEXT PRIMARY KEY,suspended INTEGER
  assert.equal(act('upgrade-crystal',upgrade).grade,1);assert(act('upgrade-crystal',upgrade).replayed);
  assert.equal(v().community.gear.cores,0);assert.equal(v().miningPlan.extra,2);
  assert.throws(()=>act('upgrade-crystal',{grade:1}));
+});
+ check('grade upgrades bind to the pilot and scale shield capacity',()=>{
+ const prior=combat().maxHealth.shield;
+ db.prepare('UPDATE world_crystals SET cores=4 WHERE pilot=?').run(v().pilot);
+ for(const kind of ['weapons','shields','drones','industry']){
+  act('upgrade-grade',{kind,grade:0});
+  assert.throws(()=>act('upgrade-grade',{kind,grade:0}));
+ }
+ assert.equal(v().community.gear.cores,0);
+ assert.equal(combat().maxHealth.shield,Math.ceil(prior*1.05));
+ db.prepare('DELETE FROM world_grades WHERE pilot=?').run(v().pilot);
 });
  check('retreat persists cooldown without bounty',()=>{db.prepare('UPDATE world_npc_patrols SET ready_at=0 WHERE pilot=?').run('p');ready();act('undock');act('start-patrol',{ship});const before=v().wallet;act('retreat-patrol',{ship,encounter:patrol().id});assert.equal(patrol().status,'retreated');assert.equal(v().wallet,before);assert.throws(()=>act('start-patrol',{ship}));});
  check('defeat retains one hull HP, no bounty',()=>{db.prepare('UPDATE world_npc_patrols SET ready_at=0 WHERE pilot=?').run('p');ready();act('start-patrol',{ship});db.prepare('UPDATE world_ship_damage SET shield=0,armor=0,hull=2 WHERE ship=?').run(ship);const before=v().wallet;assert.equal(fire().combatResult.defeated,true);assert.equal(combat().health.hull,1);assert.equal(patrol().status,'defeated');assert.equal(v().wallet,before);act('dock');});

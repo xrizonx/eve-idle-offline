@@ -682,3 +682,15 @@ details[open]>.station-quote strong:before{content:'▾ '}
 .community-panel progress{width:100%;min-width:0;height:8px;--bar:#62dac9}
 .community-panel small{color:#b3cddd;display:block}
 #economy-state .community-panel :is(input,select,button){width:100%;min-width:0;margin:6px 0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+
+#economy-state .profile-settings label[hidden]{display:none}
+.stellar-map{margin:14px 0;background:#081927;border:1px solid #34506b;border-radius:10px;padding:12px;min-width:0}
+.stellar-map summary{cursor:pointer;font-weight:650;color:#c8efff}
+.stellar-map article{display:grid;gap:6px;margin:12px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.stellar-map b{color:#f5cf8c}
+.stellar-map small{display:block;color:#abc7df;line-height:1.6}
+.starfield{overflow:auto;max-height:65vh;border:1px solid #29475c;border-radius:8px;background:radial-gradient(ellipse at 55% 35%,#143251,#050f1c);margin-bottom:8px}
+.starfield svg{display:block;width:100%;min-width:700px}
+.starfield g{cursor:pointer}
+.starfield g:hover circle:last-of-type{stroke:white;stroke-width:2px}
+.starfield text{font:600 12px system-ui;paint-order:stroke;stroke:#061120;stroke-width:4px;pointer-events:none}

@@ -10,7 +10,7 @@ const validItem=k=>typeof k==='string'&&Object.hasOwn(ITEMS,k)&&Object.hasOwn(MA
 const stockItems=new Set([...require('./gas-sites').varieties,'Scrap','Accelerant Decryptor','Symmetry Decryptor',...Object.keys(ITEMS).filter(k=>k.startsWith('Datacore - ')),...Object.values(RECIPES).flatMap(Object.keys),...Object.keys(REFINE).filter(k=>MARKET_DIRECTORY[k]?.path?.[1]==='Ore'),...Object.keys(MARKET_DIRECTORY).filter(k=>MARKET_DIRECTORY[k]?.path?.[1]==='Minerals')].filter(k=>validItem(k)&&!ITEMS[k].packagedHull&&Number.isSafeInteger(ITEMS[k].price)&&ITEMS[k].price>0));
 const amount=q=>Number.isSafeInteger(q)&&q>0&&q<=1000000000;
 const hash=o=>crypto.createHash('sha256').update(JSON.stringify(o)).digest('hex');
-function open(db,{saleTax=()=>null,surge=()=>false}={}){
+function open(db,{saleTax=()=>null,surge=()=>false,deliveryRoom}={}){
  const record=require('./shared-market').history(db);
  const ledger=openLedger(db);
  db.exec(`CREATE TABLE IF NOT EXISTS world_npc_vendor_usage(station TEXT NOT NULL,asset TEXT NOT NULL,day INTEGER NOT NULL,sold INTEGER NOT NULL CHECK(sold>=0),bought INTEGER NOT NULL CHECK(bought>=0),PRIMARY KEY(station,asset));
@@ -24,26 +24,56 @@ function open(db,{saleTax=()=>null,surge=()=>false}={}){
  CREATE INDEX IF NOT EXISTS world_procurement_local ON world_procurement(status,station);
  CREATE INDEX IF NOT EXISTS world_procurement_owner ON world_procurement(issuer,status);`);
  function contracts(p){
-  return db.prepare(`SELECT c.*,u.name,u.account_id=(SELECT account_id FROM pilots WHERE id=?) AS ownAccount
-   FROM world_procurement c JOIN pilots u ON u.id=c.issuer JOIN accounts a ON a.id=u.account_id
-   WHERE c.status='open' AND (c.issuer=? OR (c.station=? AND a.suspended=0))
-   ORDER BY (c.issuer=?) DESC,c.rowid LIMIT 100`).all(p.id,p.id,p.station,p.id);
+  return db.prepare(`SELECT c.*,t.kind,t.offered,t.destination,t.carrier,t.expires,u.name,u.account_id=(SELECT account_id FROM pilots WHERE id=?) AS ownAccount
+   FROM world_procurement c LEFT JOIN world_contract_terms t ON t.id=c.id JOIN pilots u ON u.id=c.issuer JOIN accounts a ON a.id=u.account_id
+   WHERE c.status IN ('open','carried') AND (c.issuer=? OR t.carrier=? OR (c.status='open' AND c.station=? AND a.suspended=0))
+   ORDER BY (c.issuer=? OR t.carrier=?) DESC,c.rowid LIMIT 100`).all(p.id,p.id,p.id,p.station,p.id,p.id);
  }
  function procurement(p,a,rid){
+  const now=Date.now();
   const escrow=id=>'proc-'+id;
   if(a.action==='post-contract'){
    docked(p.id,p.station);
    if(!stockItems.has(a.asset)||!amount(a.quantity)||!amount(a.wantQty))throw Error('Check requested material, quantity and ISK reward');
-   if(db.prepare("SELECT COUNT(*) n FROM world_procurement WHERE issuer=? AND status='open'").get(p.id).n>=5)throw Error('Five contracts already open');
+   if(db.prepare("SELECT COUNT(*) n FROM world_procurement WHERE issuer=? AND status IN ('open','carried')").get(p.id).n>=5)throw Error('Five contracts already open');
    db.prepare("INSERT INTO world_ledger_accounts VALUES(?,'escrow')").run(escrow(rid));
-   ledger.transfer('post-'+rid,[{from:p.id,to:escrow(rid),asset:'ISK',location:'global',amount:a.wantQty}]);
+   const kind=a.kind??'material';
+   if(!['material','exchange','courier'].includes(kind))throw Error('Unknown contract type');
+   const pay=kind==='exchange'?a.giveAsset:'ISK';
+   if(kind==='exchange'&&(!stockItems.has(pay)||pay===a.asset))throw Error('Choose a different offered material');
+   if(kind==='courier'&&(typeof a.destination!=='string'||!stationRoutes(p.station).has(a.destination)||a.destination===p.station||!ITEMS[a.asset].vol))throw Error('Choose a reachable station and physical cargo');
+   const legs=[{from:p.id,to:escrow(rid),asset:pay,location:loc(pay,p.station),amount:a.wantQty}];
+   if(kind==='courier')legs.push({from:p.id,to:escrow(rid),asset:a.asset,location:p.station,amount:a.quantity});
+   ledger.transfer('post-'+rid,legs);
+   db.prepare('INSERT INTO world_contract_terms(id,kind,offered,destination) VALUES(?,?,?,?)').run(rid,kind,pay,kind==='courier'?a.destination:null);
    db.prepare("INSERT INTO world_procurement VALUES(?,?,?,?,?,?,'open')").run(rid,p.id,p.station,a.asset,a.quantity,a.wantQty);
    return {contract:rid};
   }
-  const c=db.prepare("SELECT * FROM world_procurement WHERE id=? AND status='open'").get(typeof a.trade==='string'?a.trade:'');
+  const c=db.prepare("SELECT c.*,t.kind,t.offered,t.carrier,t.destination,t.ship,t.expires FROM world_procurement c LEFT JOIN world_contract_terms t ON t.id=c.id WHERE c.id=? AND c.status IN ('open','carried')").get(typeof a.trade==='string'?a.trade:'');
   if(!c)throw Error('Contract is no longer open');
-  const cancel=a.action==='cancel-contract',legs=[{from:escrow(c.id),to:p.id,asset:'ISK',location:'global',amount:c.reward}];
-  if(cancel){
+  const cancel=a.action==='cancel-contract',pay=c.offered||'ISK',carried=c.status==='carried';
+  const legs=[{from:escrow(c.id),to:p.id,asset:pay,location:loc(pay,c.station),amount:c.reward}];
+  if(a.action==='deliver-contract'&&!carried)throw Error('Collect the parcel first');
+  if(c.kind==='courier'){
+   if(cancel){
+    if(c.issuer!==p.id||carried&&now<c.expires)throw Error('Cannot cancel a live delivery');
+    legs.push({from:escrow(c.id),to:p.id,asset:c.asset,location:c.station,amount:c.units});
+   }else if(!carried){
+    const supplier=docked(p.id,c.station),issuer=active.get(c.issuer);
+    if(!issuer||issuer.account_id===supplier.account_id)throw Error('Choose a different account');
+    const ship=deliveryRoom(p.id,c.asset,c.units);
+    db.prepare('UPDATE world_contract_terms SET carrier=?,ship=?,expires=? WHERE id=?').run(p.id,ship,now+DAY,c.id);
+    db.prepare("UPDATE world_procurement SET status='carried' WHERE id=?").run(c.id);
+    return {contract:c.id,status:'carried'};
+   }else{
+    if(a.action!=='deliver-contract'||c.carrier!==p.id||now>=c.expires)throw Error('No active parcel');
+    docked(p.id,c.destination);
+    if(!db.prepare('SELECT 1 FROM world_flight_pilots WHERE pilot=? AND active_ship=?').get(p.id,c.ship))throw Error('Use the original courier ship');
+    db.prepare('UPDATE world_ledger_balances SET location=? WHERE owner=? AND asset=? AND location=?').run(c.destination,escrow(c.id),c.asset,c.station);
+    legs.push({from:escrow(c.id),to:c.issuer,asset:c.asset,location:c.destination,amount:c.units});
+   }
+  }else if(a.action==='deliver-contract')throw Error('No parcel');
+  else if(cancel){
    if(c.issuer!==p.id)throw Error('Only the issuer can cancel');
   }else{
    const supplier=docked(p.id,c.station),issuer=active.get(c.issuer);
@@ -131,11 +161,11 @@ function open(db,{saleTax=()=>null,surge=()=>false}={}){
  }
  function state(p,item){const now=Date.now();const nearby=db.prepare(`SELECT p.id,p.name FROM pilots p JOIN accounts a ON a.id=p.account_id JOIN world_flight_pilots f ON f.pilot=p.id WHERE p.account_id<>? AND a.suspended=0 AND f.system=? AND f.docked=1 AND f.arrival_at=0 ORDER BY p.name,p.id LIMIT 128`).all(active.get(p.id)?.account_id,p.station);
   const pending=db.prepare(`SELECT t.*,COALESCE(s.name,'Unavailable pilot') senderName,COALESCE(r.name,'Unavailable pilot') recipientName FROM world_direct_trades t LEFT JOIN pilots s ON s.id=t.sender LEFT JOIN pilots r ON r.id=t.recipient WHERE (t.sender=? OR t.recipient=?) AND t.status='pending' AND t.expires>? ORDER BY t.expires,t.id LIMIT 40`).all(p.id,p.id,now);
-  return {contracts:contracts(p),npc:npc(p,item,now),npcItems:stockItems.size,nearby,pending};
+  return {destinations:[...stationRoutes(p.station).keys()].filter(k=>k!==p.station),materials:[...stockItems].sort(),contracts:contracts(p),npc:npc(p,item,now),npcItems:stockItems.size,nearby,pending};
  }
  function act(p,a,rid,resting=false){
   const now=Date.now();
-  if(['post-contract','fill-contract','cancel-contract'].includes(a.action))return procurement(p,a,rid);
+  if(['post-contract','fill-contract','cancel-contract','deliver-contract'].includes(a.action))return procurement(p,a,rid);
   if(a.action==='npc-buy'||a.action==='npc-sell'){
    if(!resting)docked(p.id,p.station);const q=npc(p,a.asset,now);if(!q||!amount(a.quantity)||a.quote!==q.quote)throw Error('Invalid or stale NPC quote');
    const buying=a.action==='npc-buy',unit=buying?q.buyPrice:q.sellPrice,n=a.quantity;if(n>(buying?q.availableToBuy:q.availableToSell))throw Error('Quantity exceeds NPC volume at this price');

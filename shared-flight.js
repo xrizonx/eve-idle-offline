@@ -5,7 +5,7 @@ const {SHIPS,SYSTEMS,ITEMS,MARKET_DIRECTORY,REFINE}=require('./game');
 const {batches}=require('./gas-sites');
 const STARTER='Corvette', MINER='Venture', TRAVEL_MS=10000, MAX_SHIPS=16, MAX_AMOUNT=1000000000000000;
 const milli=v=>{const n=Math.round(v*1000);if(!Number.isSafeInteger(n)||n<1)throw Error('Invalid volume');return n;};
-function open(db,creditVictory=()=>{},yieldBonus=()=>0){
+function open(db,creditVictory=()=>{},yieldBonus=()=>0,perks=()=>({}),regions){
  // Retire the dev133 single-hull representation atomically, including existing experimental databases.
  db.exec('BEGIN IMMEDIATE');try{
  db.exec(`CREATE TABLE IF NOT EXISTS world_flight_pilots(pilot TEXT PRIMARY KEY REFERENCES world_ledger_accounts(id),system TEXT NOT NULL,docked INTEGER NOT NULL CHECK(docked IN(0,1)),active_ship TEXT REFERENCES world_owned_ships(id),destination TEXT,arrival_at INTEGER NOT NULL DEFAULT 0);
@@ -35,8 +35,8 @@ function open(db,creditVictory=()=>{},yieldBonus=()=>0){
  const missions=require('./shared-missions').open(db,require('./shared-treasury').open(db),fitting,f=>limits(f).cargo-Number(used(f,'cargo')));
  const wrecks=require('./shared-wrecks').open(db,add);
 
- const resources=require('./shared-resources').open(db,fitting), industry=require('./shared-industry').open(db,fitting);
- const combat=require('./shared-combat').open(db,weapons,f=>{missions.victory(f);creditVictory(f.pilot);},wrecks,resources);
+ const resources=require('./shared-resources').open(db,fitting), industry=require('./shared-industry').open(db,fitting,perks);
+ const combat=require('./shared-combat').open(db,weapons,f=>{missions.victory(f);creditVictory(f.pilot);},wrecks,resources,perks);
  const exploration=require('./shared-exploration').open(db,fitting,add,(f,asset)=>{
   const hold=holdFor(f,asset);
   return {hold,free:Math.max(0,Math.floor((limits(f)[hold]-Number(used(f,hold)))/volume(asset)))};
@@ -69,6 +69,14 @@ function open(db,creditVictory=()=>{},yieldBonus=()=>0){
  if(!db.prepare('PRAGMA table_info(world_convoy_legs)').all().some(c=>c.name==='asset'))
   db.exec('ALTER TABLE world_convoy_legs ADD COLUMN asset TEXT');
  const legs=db.prepare('SELECT position,destination,units,asset FROM world_convoy_legs WHERE ship=? ORDER BY position');
+ db.exec(`CREATE TABLE IF NOT EXISTS world_procurement(id TEXT PRIMARY KEY,issuer TEXT,station TEXT,asset TEXT,units INTEGER,reward INTEGER,status TEXT); CREATE TABLE IF NOT EXISTS world_contract_terms(id TEXT PRIMARY KEY,kind TEXT,offered TEXT,destination TEXT,carrier TEXT,ship TEXT,expires INTEGER);
+ CREATE INDEX IF NOT EXISTS world_courier_ship ON world_contract_terms(ship,expires);`);
+ const sealed=db.prepare("SELECT c.units,c.asset FROM world_contract_terms t JOIN world_procurement c ON t.id=c.id WHERE t.ship=? AND t.expires>? AND c.status='carried'");
+ function deliveryRoom(id,asset,units){
+  const f=row.get(id);
+  if(!f.docked||f.arrival_at||sealed.get(f.ship,Date.now())||used(f,'cargo')+BigInt(volume(asset))*BigInt(units)>BigInt(limits(f).cargo))throw Error('Dock with enough empty cargo space and no active courier parcel');
+  return f.ship;
+ }
  const freight=db.prepare('SELECT * FROM world_convoy_cargo WHERE ship=?');
  function shipment(ship){
   const c=freight.get(ship);
@@ -113,9 +121,9 @@ function open(db,creditVictory=()=>{},yieldBonus=()=>0){
   }
   db.prepare('DELETE FROM world_convoy_cargo WHERE ship=?').run(f.ship);
  }
- function used(f,hold){return (hold==='cargo'?shipment(f.ship):0n)+BigInt(hold==='cargo'?1000*missions.carried(f.ship):0)+cargo.all(f.ship).filter(x=>x.hold===hold).reduce((a,x)=>a+BigInt(x.amount)*BigInt(volume(x.asset)),0n);}
+ function used(f,hold){const parcel=hold==='cargo'&&sealed.get(f.ship,Date.now());return (parcel?BigInt(parcel.units)*BigInt(volume(parcel.asset)):0n)+(hold==='cargo'?shipment(f.ship):0n)+BigInt(hold==='cargo'?1000*missions.carried(f.ship):0)+cargo.all(f.ship).filter(x=>x.hold===hold).reduce((a,x)=>a+BigInt(x.amount)*BigInt(volume(x.asset)),0n);}
  function add(f,asset,quantity){const hold=holdFor(f,asset);if(used(f,hold)+BigInt(quantity)*BigInt(volume(asset))>BigInt(limits(f)[hold]))throw Error('Not enough ship hold capacity');const n=countCargo.get(f.ship,hold,asset)?.amount||0;putCargo.run(f.ship,hold,asset,n+quantity);return hold;}
- function repackReason(f,ship){if(!f.docked||f.arrival_at||ship.system!==f.system||ship.id===f.ship)return 'Select a parked local ship while docked';const asset='Packaged '+ship.hull;if(!Object.hasOwn(ITEMS,asset)||ITEMS[asset].packagedHull!==ship.hull)return 'Hull has no packaged catalog item';if(missions.carried(ship.id))return 'Deliver the sealed shipment first';if(cargo.all(ship.id).length)return 'Unload all cargo and resource holds';if(db.prepare('SELECT 1 FROM world_ship_modules WHERE ship=?').get(ship.id)||db.prepare('SELECT 1 FROM world_ship_mining_drones WHERE ship=?').get(ship.id))return 'Remove all modules and drones';if(db.prepare('SELECT 1 FROM world_npc_patrols WHERE ship=?').get(ship.id)||db.prepare('SELECT 1 FROM world_exploration_ops WHERE ship=?').get(ship.id))return 'Ship is referenced by a current or most recent encounter/operation';if(combat.state({...f,ship:ship.id,hull:ship.hull}).repairCost)return 'Repair the ship first';return null;}
+ function repackReason(f,ship){if(!f.docked||f.arrival_at||ship.system!==f.system||ship.id===f.ship)return 'Select a parked local ship while docked';const asset='Packaged '+ship.hull;if(!Object.hasOwn(ITEMS,asset)||ITEMS[asset].packagedHull!==ship.hull)return 'Hull has no packaged catalog item';if(sealed.get(ship.id,Date.now())||missions.carried(ship.id))return 'Deliver the sealed shipment first';if(cargo.all(ship.id).length)return 'Unload all cargo and resource holds';if(db.prepare('SELECT 1 FROM world_ship_modules WHERE ship=?').get(ship.id)||db.prepare('SELECT 1 FROM world_ship_mining_drones WHERE ship=?').get(ship.id))return 'Remove all modules and drones';if(db.prepare('SELECT 1 FROM world_npc_patrols WHERE ship=?').get(ship.id)||db.prepare('SELECT 1 FROM world_exploration_ops WHERE ship=?').get(ship.id))return 'Ship is referenced by a current or most recent encounter/operation';if(combat.state({...f,ship:ship.id,hull:ship.hull}).repairCost)return 'Repair the ship first';return null;}
  function repackage(f,a){const ship=ships.all(f.pilot).find(x=>x.id===a.ship);if(!ship)throw Error('Ship not owned');const asset='Packaged '+ship.hull;if(a.asset!==asset)throw Error('Packaged hull changed; refresh');const reason=repackReason(f,ship);if(reason)throw Error(reason);const n=balances.get(f.pilot,asset,f.system)?.amount||0;if(n>=MAX_AMOUNT)throw Error('Station stock limit reached');db.prepare('DELETE FROM world_ship_cargo WHERE ship=? AND amount=0').run(ship.id);db.prepare('DELETE FROM world_ship_damage WHERE ship=?').run(ship.id);db.prepare('DELETE FROM world_owned_ships WHERE id=?').run(ship.id);put.run(f.pilot,asset,f.system,n+1);return {asset,ship:ship.id,quantity:1};}
  function passages(f,now=Date.now()){
   const tier=SYSTEMS[f.system].wormholeClass||0;
@@ -154,6 +162,7 @@ function open(db,creditVictory=()=>{},yieldBonus=()=>0){
   const outputs=batch?{'Offline Fullerite Condensate':refinedUnits(1,quantity/batch,level,processing.percent)}:Object.fromEntries(Object.entries(REFINE[asset]).map(([k,n])=>[k,refinedUnits(n,quantity,level,processing.percent)]));const value=Object.entries(outputs).reduce((v,[k,n])=>v+n*ITEMS[k].price,0),fee=Math.max(0,value-quantity*ITEMS[asset].price)+Math.ceil(value*3/100);const stock=balances.get(id,asset,f.system)?.amount||0,wallet=balances.get(id,'ISK','global')?.amount||0;const quote={station:f.system,asset,quantity,outputs,fee,level,processing};return {...quote,stock,wallet,affordable:stock>=quantity&&wallet>=fee,quote:crypto.createHash('sha256').update(JSON.stringify(quote)).digest('hex')};}
  function refine(f,a){const q=refineQuote(f.pilot,a.asset,a.quantity);if(a.quote!==q.quote)throw Error('Refining quote changed; refresh');if(!q.affordable)throw Error('Insufficient station stock or ISK');for(const [k,n] of Object.entries(q.outputs)){if((balances.get(f.pilot,k,f.system)?.amount||0)+n>MAX_AMOUNT)throw Error('Station stock limit reached');}put.run(f.pilot,q.asset,f.system,q.stock-q.quantity);put.run(f.pilot,'ISK','global',q.wallet-q.fee);for(const [k,n] of Object.entries(q.outputs))put.run(f.pilot,k,f.system,(balances.get(f.pilot,k,f.system)?.amount||0)+n);return {asset:q.asset,quantity:q.quantity,outputs:q.outputs,fee:q.fee};}
  function act(p,a,groupLaunch=false){const f=row.get(p.id);if(!f)throw Error('Shared ship not found');const action=a.action;
+  if(['select-ship','start-risk-patrol'].includes(action)&&sealed.get(f.ship,Date.now()))throw Error('Deliver your courier parcel before switching ships or risking loss');
   const wing=resources.flight(f.ship);
   if(action==='secure-wing'||action==='collect-wing'||action==='abort-wing'){
    if(!wing||a.ship!==f.ship||a.flight!==wing.id)throw Error('Refresh the active drone flight');
@@ -189,6 +198,8 @@ function open(db,creditVictory=()=>{},yieldBonus=()=>0){
    return {explorationResult};
   }
   exploration.guard(f);
+  if(action==='recover-discovery'){if(f.ship!==a.ship)throw Error('Ship changed');const loot=regions.recover(f,a.period);add(f,loot.asset,loot.quantity);return loot;}
+  if(action==='start-invasion'){const e=regions.local(p.id,f.system);if(!e.invasion||e.period!==a.period)throw Error('Invasion ended');return {combatResult:combat.act(f,a)};}
   if(['redeem-loyalty','deliver-mission','request-mission','accept-mission','decline-mission','abandon-mission','claim-mission','expire-mission'].includes(action))return {missionResult:missions.act(f,a)};
   if(['start-patrol','start-risk-patrol','support-patrol','ewar-patrol','convert-signal','fire-patrol','drone-strike','retreat-patrol','repair-ship'].includes(action)){const result=combat.act(f,a,groupLaunch);return {...state(p.id,false),combatResult:result};}
   if(action==='loot-wreck'){const result=wrecks.loot(f,a);if(result.recovered)missions.victory(f,'salvage');return {...state(p.id,false),loot:result};}
@@ -235,6 +246,6 @@ function open(db,creditVictory=()=>{},yieldBonus=()=>0){
   const path=passages(row.get(id),now).find(x=>x.system===system);
   return path&&!path.locked?path:null;
  }
- return {passage,convoy,fitPreview,init,state,act,mine,checkMining,miningPlan,refineQuote,planCycle,inventQuote,copyQuote,industryQuote,researchQuote};
+ return {deliveryRoom,passage,convoy,fitPreview,init,state,act,mine,checkMining,miningPlan,refineQuote,planCycle,inventQuote,copyQuote,industryQuote,researchQuote};
 }
 module.exports={open};

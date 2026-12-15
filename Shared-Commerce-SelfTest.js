@@ -229,6 +229,34 @@ pass('escrow funds asynchronous procurement, blocks self-dealing and pays once',
  const next=act('post-contract',{...post,requestId:'contract-create-0000002'});
  act('cancel-contract',{trade:next.contract});assert.equal(balance('p','ISK'),before-200);
 });
+pass('exchange settles both station stocks atomically',()=>{
+ fund('p','Pyerite',10);fund('q','Tritanium',20);
+ const base=balance('p','Tritanium'),other=balance('q','Pyerite');
+ const {contract}=act('post-contract',{kind:'exchange',quantity:20,asset:'Tritanium',giveAsset:'Pyerite',wantQty:10});
+ assert.equal(balance('p','Pyerite'),0);act('fill-contract',{trade:contract},'q');
+ assert.equal(balance('p','Tritanium'),base+20);assert.equal(balance('q','Pyerite'),other+10);
+});
+pass('courier reserves hold, restores expired escrow and requires original ship at destination',()=>{
+ fund('p','Tritanium',10000);
+ const args={kind:'courier',asset:'Tritanium',quantity:20,wantQty:350,destination:'Perimeter'};
+ const post=quantity=>act('post-contract',{...args,quantity}).contract;
+ const huge=post(9000);assert.throws(()=>act('fill-contract',{trade:huge},'q'));act('cancel-contract',{trade:huge});
+ const expired=post(20);act('fill-contract',{trade:expired},'q');
+ db.prepare('UPDATE world_contract_terms SET expires=1 WHERE id=?').run(expired);
+ act('cancel-contract',{trade:expired});assert.equal(balance('p','Tritanium'),10000);
+ const trade=post(20),wallet=balance('q','ISK'),before=view('q').flight.holds.cargo.used;
+ act('fill-contract',{trade},'q');reopen();
+ assert.equal(view('q').flight.holds.cargo.used,before+2);
+ assert.throws(()=>act('cancel-contract',{trade}));assert.throws(()=>act('deliver-contract',{trade},'q'));
+ act('undock',{},'q');act('jump',{system:'Perimeter'},'q');
+ db.prepare("UPDATE world_flight_pilots SET arrival_at=1 WHERE pilot='q'").run();
+ act('arrive',{},'q');act('dock',{},'q');
+ const dest=balance('p','Tritanium','Perimeter');
+ const delivery={trade,requestId:'delivery-final-request-0001'};
+ act('deliver-contract',delivery,'q');assert(act('deliver-contract',delivery,'q').replayed);
+ assert.equal(balance('q','ISK'),wallet+350);assert.equal(balance('p','Tritanium','Perimeter'),dest+20);
+ assert.equal(view('q').flight.holds.cargo.used,before);
+});
 pass('restart persists completed state, quota and foreign keys',()=>{const avail=quote().availableToBuy;reopen();assert.equal(quote().availableToBuy,avail);assert.equal(db.prepare('SELECT status FROM world_direct_trades WHERE id=?').get(trade).status,'completed');assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});
 console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

@@ -27,6 +27,31 @@ pass('members pool actual Jita minerals and unlock a persistent array',()=>{
  reopen();open();assert(view('q').community.project.complete);
  assert.equal(view('p').miningPlan.quantity,Math.floor(before*1.05));assert.equal(view('r').miningPlan.extra,0);
 });
+pass('corporation warehouse retains custody and restricts retrieval',()=>{
+ const materials=view('p').community.facilities.find(x=>x.kind==='warehouse').recipe;
+ for(const [asset,n] of Object.entries(materials)){
+  db.prepare("INSERT OR REPLACE INTO world_ledger_balances VALUES(?,?,'Jita',?)").run('q',asset,n+20);
+  finance('q','build-array',{kind:'warehouse',asset,quantity:n});
+ }
+ const goods={asset:'Tritanium',quantity:20};
+ finance('q','corp-store',goods);assert.throws(()=>finance('q','corp-retrieve',goods));
+ assert.equal(view('p').treasury.storage[0].amount,20);
+ finance('p','corp-retrieve',goods);assert.equal(view('q').treasury.storage.length,0);
+});
+pass('shipyard and research laboratory affect only new matching quotes',()=>{
+ const quote=asset=>act('p','industry-quote',{asset,quantity:1}).duration;
+ const hull=view('p').flight.industry.offers.find(x=>x.asset.startsWith('Packaged ')).asset;
+ const before=quote(hull),basic=quote('Mining Laser I');
+ for(const x of view('p').community.facilities.filter(x=>x.kind!=='warehouse')){
+  for(const [asset,quantity] of Object.entries(x.recipe)){
+   db.prepare("INSERT OR REPLACE INTO world_ledger_balances VALUES(?,?,'Jita',?)").run('q',asset,quantity);
+   finance('q','build-array',{kind:x.kind,asset,quantity});
+  }
+ }
+ assert.equal(quote(hull),Math.ceil(before*.9));assert.equal(quote('Mining Laser I'),basic);
+ db.prepare("INSERT INTO world_grades VALUES('p','industry',2)").run();
+ assert.equal(quote('Mining Laser I'),Math.ceil(basic*.96));
+});
 pass('deposit exactly once and request conflict',()=>{const a={quantity:1000,requestId:'deposit-replay-test-0001'};finance('q','corp-deposit',a);assert(finance('q','corp-deposit',a).replayed);assert.throws(()=>finance('q','corp-deposit',{...a,quantity:1001}));assert.equal(balance('q'),99000);assert.equal(treasury('p'),1000);});
 pass('foreign, negative and insufficient deposits rejected',()=>{assert.throws(()=>finance('r','corp-deposit',{quantity:1}));assert.throws(()=>finance('p','corp-deposit',{quantity:-1}));assert.throws(()=>finance('p','corp-deposit',{quantity:100001}));assert.equal(treasury('p'),1000);});
 pass('members and officers cannot spend or change tax',()=>{social('p','promote',{target:'q'});assert.throws(()=>finance('q','corp-withdraw',{quantity:1}));assert.throws(()=>finance('q','corp-tax',{rate:1000}));assert.throws(()=>finance('p','corp-tax',{rate:2001}));assert.throws(()=>finance('p','corp-tax',{rate:0.5}));});

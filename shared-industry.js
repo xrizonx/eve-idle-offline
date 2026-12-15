@@ -45,7 +45,7 @@ paths['Energy Turret']={product:'Pulse Laser II',science:disciplines.laser[0],en
 const advanced=new Map(Object.values(paths).map(x=>[x.product,x]));
 const PRODUCTS=Object.keys(recipes).sort((a,b)=>a.localeCompare(b));
 const supported=new Set(PRODUCTS),MAX=1000000000000000,RESEARCH_MAX=5;
-function open(db,fitting){
+function open(db,fitting,perks=()=>({})){
  db.exec(`CREATE TABLE IF NOT EXISTS world_industry_blueprints(pilot TEXT NOT NULL REFERENCES world_flight_pilots(pilot),station TEXT NOT NULL,asset TEXT NOT NULL,PRIMARY KEY(pilot,station,asset));
  CREATE TABLE IF NOT EXISTS world_industry_jobs(id TEXT PRIMARY KEY,pilot TEXT NOT NULL REFERENCES world_flight_pilots(pilot),station TEXT NOT NULL,asset TEXT NOT NULL,runs INTEGER NOT NULL CHECK(runs BETWEEN 1 AND 100),ready_at INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS world_industry_reserved(job TEXT NOT NULL REFERENCES world_industry_jobs(id) ON DELETE CASCADE,asset TEXT NOT NULL,amount INTEGER NOT NULL CHECK(amount>0),PRIMARY KEY(job,asset));
@@ -136,12 +136,14 @@ function open(db,fitting){
  const l=fitting.levels(f.pilot),hull=ITEMS[k].packagedHull;
  const construction=require('./skill-effects').construction(l,hull,require('./game').SHIPS[hull]);
  const r=source||levels(f,k);
- const {reserved,duration}=manufacturing(l,recipes[k],runs,2*r.me,2*r.te,construction);
+ const {reserved,duration:baseTime}=manufacturing(l,recipes[k],runs,2*r.me,2*r.te,construction);
+ const boosts=perks(f.pilot);
+ const duration=Math.ceil(baseTime*(100-2*(boosts.industry||0)-(hull&&boosts.shipyard?10:0))/100);
  const terms={station:f.system,asset:k,runs,reserved,duration,...(construction?{construction}:{}),me:r.me,te:r.te},missing=Object.fromEntries(Object.entries(reserved).filter(([a,n])=>amt(f,a)<n).map(([a,n])=>[a,n-amt(f,a)])),has=!!bp.get(f.pilot,f.system,k),active=jobs.all(f.pilot);if(source)terms.copy=source.id;terms.starts=schedule(f,k,active,duration,copy);const path=(exclusive.has(k)||source?.invented)&&advanced.get(k);
  const trained=!path||(l.Industry>=5&&path.science.every(x=>l[x]>=1));
  return {...terms,missing,trained,owned:has,available:trained&&(has||!!source)&&terms.starts!==null&&Object.keys(missing).length===0,quote:digest(terms)};}
  function researchQuote(f,k,kind){if(!f.docked||f.arrival_at||!supported.has(k)||!['me','te'].includes(kind))throw Error('Dock and choose a research type and recipe');const r=levels(f,k),target=r[kind]+1,l=fitting.levels(f.pilot),metallurgy=kind==='me'?l.Metallurgy||0:0;
-  const duration=6*target*(100-5*(l.Research||0))*(100-5*metallurgy);
+  const duration=Math.ceil(6*target*(100-5*(l.Research||0))*(100-5*metallurgy)*(perks(f.pilot).laboratory?0.9:1));
   const fee=Math.ceil(Math.max(100,ITEMS[k].price*.05)*target);
   const terms={station:f.system,asset:k,kind,target,duration,metallurgy,fee,starts:originalStart(f,k,jobs.all(f.pilot),duration)};
   const funded=amt(f,'ISK','global')>=fee;

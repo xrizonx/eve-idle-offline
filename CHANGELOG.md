@@ -1,3 +1,6 @@
+## v0.3G-dev269
+Expand equipment grades, corporation facilities, courier and exchange contracts, regional encounters and the live gate map.
+
 ## v0.3G-dev268
 Add event-driven ore bonuses, corporation arrays, crystal upgrades, funded material contracts and opt-in career rankings.
 

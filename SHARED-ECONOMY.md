@@ -1,4 +1,4 @@
-# Shared economy — dev268
+# Shared economy — dev269
 
 ## Shared mission progression and industry
 
@@ -347,3 +347,11 @@ A gap of at least five minutes between shared pilot views generates a persistent
 A successful six-hour drive increases ore laser output by 10% and adds 25 percentage points to the local ore NPC volume quota until the window closes. Active ship cycles retain their planned quantity. Members can consume Jita minerals to construct one permanent corporation array for an additional 5% while members. Disbanding ends the project. Eligible combat victories roll a 10% core drop with a guarantee by the tenth win. Pilot-bound crystal grades cost 1, 2 and 4 cores and add two percentage points each. These bonuses add together before rounding and exclude drones.
 
 Material contracts reserve the full ISK reward at posting. Another account supplies the entire quantity at the station, even if the issuer is offline. The issuer can cancel before fulfilment. Opt-in rankings list the top 25 active published pilots per career and expose only display names, title, specialisation and career totals.
+
+## Shared equipment, infrastructure and regional operations (dev269)
+
+Pilot-bound weapon, shield and combat drone quality grants 5% per grade. Industrial quality reduces manufacturing time by 2% per grade. Refinement costs 1, 2 and 4 salvage cores per track. The Jita shipyard reduces hull manufacturing time by 10 percentage points, the research laboratory shortens new ME and TE jobs by 10%, and a warehouse stores up to 100,000 project minerals. Members deposit and the owner retrieves. Empty it before disbanding.
+
+A courier issuer reserves goods and ISK. Pickup reserves physical space on one ship for 24 hours, blocking loss patrols and ship changes. Deliver at the chosen station before expiry. After expiry the issuer can reclaim both goods and reward. Material exchanges settle both sides at the original station. Contracts use NPC-stocked items.
+
+The universe map shows the 50 station systems, static gates, open orders and recent pilot and patrol counts. It polls every 15 seconds while open. Temporary wormholes remain in navigation. Regional events rotate every three hours. Invasion patrols are optional solo battles with 50% more enemy health, 20% more damage and double bounty. A discovery has 20 caches of 10 local ore each per system, limited to one per pilot per window.

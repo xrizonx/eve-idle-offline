@@ -540,12 +540,13 @@ if(patrol?.support){
   combat.append(row);
  }
 }if(patrol&&!inCombat)combat.append(el('p',patrol.name+' · '+patrol.hp+'/'+patrol.maxHp+' HP · '+patrol.status+' · Bounty '+patrol.bounty+' ISK'+(patrol.ready_at>v.now?' · Next patrol '+new Date(patrol.ready_at).toLocaleTimeString():'')));function combatButton(label,action,args,disabled){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=()=>run(async()=>{await economyAction(action,{ship:f.activeShip,...args});await refreshEconomy();});combat.append(b);return b;}if(inCombat){combatButton('Retreat','retreat-patrol',{encounter:patrol.id},false);}else{const start=combatButton('Engage NPC patrol','start-patrol',{},true);
+ const raid=v.region?.invasion?combatButton('Repel invasion · +50% HP · +20% damage · double bounty','start-invasion',{period:v.region.period},true):null;
  const risk=combatButton('Engage loss-enabled patrol (hull at risk)','start-risk-patrol',{},true);
  const hint=el('p');combat.append(hint);
  const ready=Math.max(patrol?.ready_at||0,Math.min(...(f.drones.units||[]).filter(d=>d.deployed&&!d.supportLayer&&!d.ecm).map(d=>d.readyAt),...f.weapons.filter(w=>w.quantity).map(w=>Math.max(w.readyAt,w.reloadAt,w.energyAt===null?Infinity:w.energyAt||0))));
  watch(start,now=>{
   const reason=f.docked?'Undock to patrol.':f.travel||v.readyAt?'Finish your current operation.':!combatState.available?'No local patrols.':!Number.isFinite(ready)?'Load a compatible module or deploy a combat drone.':'';
-  start.disabled=risk.disabled=!!reason||now<ready;
+  start.disabled=risk.disabled=!!reason||now<ready;if(raid)raid.disabled=start.disabled||now>=v.region.ends;
   hint.textContent=reason||(now<ready?'Patrol ready in '+remainingTime(ready-now):'');
   return !reason&&now<ready;
  });
@@ -1001,7 +1002,10 @@ const ledger=el('div');ledger.className='corp-ledger';
  for(const h of tr.history){
   const row=el('div');row.append(el('strong',h.kind),el('b',h.amount.toLocaleString()+' ISK'),el('small',new Date(h.at).toLocaleString()+' · pilot '+h.actor.slice(0,8)));ledger.append(row);
  }
- if(tr.history.length)treasury.append(el('h4','Recent transactions'),ledger);}if(v.community?.project)treasury.append(arrayProject(v,v.community.project));state.append(treasury);
+ if(tr.history.length)treasury.append(el('h4','Recent transactions'),ledger);}if(v.community?.project){
+  treasury.append(arrayProject(v,v.community.project));
+  for(const facility of v.community.facilities||[])treasury.append(arrayProject(v,facility));
+ }state.append(treasury);
 
 const rocks=el('select');rocks.setAttribute('aria-label','Target asteroid');
  for(const rock of f.belt.asteroids){
@@ -1010,7 +1014,9 @@ const rocks=el('select');rocks.setAttribute('aria-label','Target asteroid');
  }
  rocks.value=v.miningTarget||f.belt.asteroids.find(x=>x.remaining)?.id||'rock-1';
  rocks.disabled=!!v.readyAt||!f.belt.remaining;
- const survey=el('h3','Asteroid survey');survey.className='pilot-survey';survey.tabIndex=-1;state.append(survey,rocks);
+ const survey=el('h3','Asteroid survey');survey.className='pilot-survey';survey.tabIndex=-1;state.append(survey);
+ if(v.region?.discovery)state.append(sharedAction(v,'Recover discovery · 10 '+f.ore+' · '+v.region.remaining+' caches left','recover-discovery',{ship:f.activeShip,period:v.region.period},()=>('Recover ore at '+f.system+'? One cache per pilot per system during this discovery.'),v.region.claimed||!v.region.remaining||f.docked||!!f.travel||inCombat||!!v.readyAt||!!f.exploration.pending));
+ state.append(rocks);
  state.append(el('p','Shared asteroid belt: '+f.belt.remaining.toLocaleString()+' / '+f.belt.capacity.toLocaleString()+' '+f.belt.ore+(f.belt.respawnAt?' · Respawns '+new Date(f.belt.respawnAt).toLocaleTimeString():'')),el('p',(v.readyAt?'Planned collection: '+v.yield+' units':'Mining yield: '+v.yield+' units / 60s')+' · fitted bonus '+Math.round(v.miningPlan.equipment*100)+'% · skill bonus '+Math.round(v.miningPlan.skills*100)+'% · laser multiplier ×'+Number(v.miningPlan.factor.toFixed(3))+(v.miningPlan.extra?' · world and crystal bonuses +'+v.miningPlan.extra+'%':'')+' · drones +'+v.miningPlan.droneYield+(v.miningPlan.reason&&!v.miningPlan.droneYield?' · '+v.miningPlan.reason:'')));const mining=el('button',v.readyAt?(v.readyAt<=v.now?'Claim mined ore':'Check mining progress'):'Mine '+f.ore+' (60 seconds)');mining.type='button';mining.disabled=f.docked||!!f.travel||inCombat||!!f.exploration.pending||(!v.readyAt&&(!f.belt.remaining||!v.miningPlan.quantity));if(v.readyAt)watch(mining,now=>{
   mining.disabled=now<v.readyAt;
   mining.textContent=mining.disabled?'Mining · '+remainingTime(v.readyAt-now):'Claim mined ore';return mining.disabled;
@@ -1053,7 +1059,7 @@ function sharedAction(v,label,action,args,message,disabled=false){
 function materialContracts(v){
  const panel=el('details'),orders=v.commerce.contracts||[];
  panel.className='community-panel';
- panel.append(el('summary','Material contracts · '+orders.length),el('p','Request a material at this station. The full reward goes into escrow until another account delivers the entire order or you cancel. Five open requests per pilot.'));
+ panel.append(el('summary','Player contracts · '+orders.length),el('p','Choose the material in the market. Rewards and outgoing goods are held in escrow. Couriers have 24 hours from pickup. After expiry the issuer can reclaim the goods and reward.'));
  const offer=v.commerce.npc;
  if(offer){
   const form=el('div');form.className='profile-settings';
@@ -1061,29 +1067,46 @@ function materialContracts(v){
    const label=el('label'),input=el('input');input.type='number';input.min='1';input.max='1000000000';input.step='1';
    label.append(el('span',name),input);form.append(label);return input;
   }
+  function choose(name,items){
+   const label=el('label'),select=el('select');select.setAttribute('aria-label',name);label.append(el('span',name),select);
+   for(const text of items)select.append(el('option',text));
+   form.append(label);return select;
+  }
+  const type=choose('Contract type',['Material request','Item exchange','Courier']);
+  const dest=choose('Destination',v.commerce.destinations||[]);
+  const give=choose('Offered item',(v.commerce.materials||[]).filter(x=>x!==offer.asset));
   const units=amount(offer.asset+' units'),pay=amount('Total reward in ISK');
+  type.onchange=()=>{
+   dest.parentElement.hidden=type.selectedIndex!==2;give.parentElement.hidden=type.selectedIndex!==1;
+   pay.previousSibling.textContent=type.selectedIndex===1?'Offered quantity':'Total reward in ISK';
+  };type.onchange();
   form.append(sharedAction(v,'Fund contract','post-contract',()=>{
    const quantity=units.valueAsNumber,wantQty=pay.valueAsNumber;
-   if(![quantity,wantQty].every(n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000000)||wantQty>v.wallet)throw Error('Check whole units, reward and wallet balance');
-   return {quantity,wantQty,asset:offer.asset};
-  },a=>'Reserve '+a.wantQty.toLocaleString()+' ISK for '+a.quantity.toLocaleString()+' '+a.asset+' at '+v.station+'?',!v.flight.docked));
+   if(![quantity,wantQty].every(n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000000)||(type.selectedIndex!==1&&wantQty>v.wallet))throw Error('Check whole units, reward and wallet balance');
+   return {quantity,wantQty,asset:offer.asset,kind:['material','exchange','courier'][type.selectedIndex],giveAsset:type.selectedIndex===1?give.value:undefined,destination:type.selectedIndex===2?dest.value:undefined};
+  },a=>'Reserve '+a.wantQty.toLocaleString()+' '+(a.giveAsset||'ISK')+' for '+a.quantity.toLocaleString()+' '+a.asset+' at '+v.station+(a.destination?' → '+a.destination:'')+'?',!v.flight.docked));
   panel.append(form);
  }else panel.append(el('p','Select an NPC-stocked material in the market to post a request.'));
  for(const c of orders){
   const mine=c.issuer===v.pilot,card=el('article');
   const stock=v.inventory.find(x=>x.asset===c.asset)?.amount||0;
-  const terms=c.units.toLocaleString()+' '+c.asset+' at '+c.station+' for '+c.reward.toLocaleString()+' ISK';
-  card.append(el('strong',terms),el('small',mine?'Your funded request':c.name+' · '+stock.toLocaleString()+' in stock'),
-   sharedAction(v,mine?'Cancel and refund':'Deliver materials',mine?'cancel-contract':'fill-contract',{trade:c.id},
-   ()=>(mine?'Cancel request for ':'Deliver ')+terms+'?',!mine&&(!!c.ownAccount||!v.flight.docked||stock<c.units)));
+  const courier=c.kind==='courier',carried=c.status==='carried',expired=carried&&v.now>=c.expires;
+  const terms=c.units.toLocaleString()+' '+c.asset+' at '+c.station+(courier?' → '+c.destination:'')+' for '+c.reward.toLocaleString()+' '+(c.offered||'ISK');
+  const label=mine?'Cancel and refund':carried?'Deliver parcel':courier?'Collect parcel':'Deliver materials';
+  card.append(el('strong',terms),el('small',mine?'Your funded request':c.name+(courier?'':' · '+stock.toLocaleString()+' in stock')));
+  if(carried)card.append(el('small',expired?'Expired · issuer can reclaim':'Delivery by '+new Date(c.expires).toLocaleString()));
+  card.append(sharedAction(v,label,mine?'cancel-contract':carried?'deliver-contract':'fill-contract',{trade:c.id},
+   ()=>label+' · '+terms+'?'+(courier&&!carried&&!mine?' Sealed cargo blocks switching ships and loss-enabled patrols for up to 24 hours.':''),
+   mine?carried&&!expired:!!c.ownAccount||!v.flight.docked||expired||(carried?v.flight.system!==c.destination:!courier&&stock<c.units)));
   panel.append(card);
  }
  return panel;
 }
 function arrayProject(v,x){
  const panel=el('details');panel.className='community-panel';
- panel.append(el('summary','Corporation mining array · '+(x.complete?'Online':'Construction')),
-  el('p','All members gain +5% ore laser yield while in the corporation once construction is complete. Contributions consume Jita minerals permanently. Disbanding removes the array.'));
+ const [name,effect]=({shipyard:['Shipyard','New hull jobs take 10% less time.'],laboratory:['Research laboratory','Material and time research jobs take 10% less time.'],warehouse:['Mineral warehouse','All members can deposit. Only the owner can retrieve. Capacity 100,000 units.']})[x.kind]||['Corporation mining array','All members gain +5% ore laser yield.'];
+ panel.append(el('summary',name+' · '+(x.complete?'Online':'Construction')),
+  el('p',effect+' Contributions consume Jita minerals permanently. Disbanding removes the array.'));
  for(const [asset,target] of Object.entries(x.recipe)){
   const done=x.stock[asset]||0,stock=v.inventory.find(i=>i.asset===asset)?.amount||0;
   const row=el('article'),meter=el('progress');meter.max=target;meter.value=done;meter.setAttribute('aria-label',asset+' contributed');
@@ -1092,8 +1115,19 @@ function arrayProject(v,x){
    const max=Math.min(stock,target-done);
    row.append(sharedAction(v,'Contribute '+asset,'build-array',()=>{
     const quantity=Number(prompt('How many '+asset+'? Up to '+max,max));if(!quantity)return;
-    return {asset,quantity,corporation:x.corp};
+    return {asset,quantity,corporation:x.corp,kind:x.kind};
    },a=>'Permanently contribute '+a.quantity+' '+asset+' to '+v.treasury.ticker+'?',!max||!v.flight.docked||v.station!=='Jita'));
+  }
+  if(x.kind==='warehouse'&&x.complete){
+   const held=v.treasury.storage.find(i=>i.asset===asset)?.amount||0;
+   row.replaceChildren(el('strong',asset+' · '+held.toLocaleString()+' stored'));
+   for(const store of v.treasury.owner?[true,false]:[true]){
+    const verb=store?'Store':'Retrieve';
+    row.append(sharedAction(v,verb+' '+asset,store?'corp-store':'corp-retrieve',()=>{
+     const quantity=Number(prompt(verb+' how many '+asset+'?','1'));
+     return quantity?{quantity,asset,corporation:x.corp}:null;
+    },a=>verb+' '+a.quantity+' '+asset+' at the Jita warehouse?',!v.flight.docked||v.station!=='Jita'||!(store?stock:held)));
+   }
   }
   panel.append(row);
  }
@@ -1107,6 +1141,14 @@ function crystalBay(v){
   el('small','Bound to this pilot. Improves ore laser yield on compatible ships. Upgrade while docked.'));
  if(grade<3)panel.append(sharedAction(v,'Upgrade · '+cost+(cost===1?' core':' cores'),'upgrade-crystal',{grade},
   ()=>'Spend '+cost+(cost===1?' salvage core':' salvage cores')+' to raise the crystal bonus to '+(grade+1)*2+'%?',!v.flight.docked||cores<cost));
+ panel.append(el('h4','Equipment quality'),el('small','Pilot-bound upgrades share the same salvage cores. Each grade improves the listed effect.'));
+ for(const [kind,label,effect] of [['weapons','Weapons','patrol damage'],['shields','Shields','maximum shield'],['drones','Drones','combat drone damage'],['industry','Industrial modules','manufacturing time']]){
+  const level=v.community.grades?.[kind]||0,price=2**level,row=el('article');
+  row.append(el('strong',label+' · '+['Standard','Refined','Rare','Exceptional'][level]),el('span',(kind==='industry'?'−'+2*level:'+'+5*level)+'% '+effect));
+  if(level<3)row.append(sharedAction(v,'Improve '+label+' · '+price+(price===1?' core':' cores'),'upgrade-grade',{kind,grade:level},
+   ()=>'Spend '+price+' salvage core(s) to improve '+label+'?',!v.flight.docked||cores<price));
+  panel.append(row);
+ }
  return panel;
 }
 function careerDirectory(v,paths){
@@ -1705,6 +1747,108 @@ function commandCentre(v,state,bridge,watch){
  pin(paths.find(x=>x.id===selected)||paths.find(x=>x.rank<5)||paths[0]);
  return centre;
 }
+// Lay out the fixed gate graph once per open map. Live counts never move the nodes.
+function gateLayout(systems){
+ const nodes=new Map(systems.map(({name},i)=>[name,{x:420+260*Math.cos(i*2.4),y:265+180*Math.sin(i*2.4)}]));
+ const edges=systems.flatMap(s=>s.links.filter(k=>nodes.has(k)&&k>s.name).map(k=>[s.name,k]));
+ const points=[...nodes.values()];
+ for(let step=0;step<240;step++){
+  for(const p of points){p.dx=(420-p.x)*.012;p.dy=(265-p.y)*.014;}
+  function push(p,q,link){
+   const dx=q.x-p.x,dy=q.y-p.y,d=Math.max(.01,Math.hypot(dx,dy));
+   const force=(link?(d-70)*.05:-Math.min(20,950/(d*d)+Math.max(0,56-d)*.2))/d;
+   p.dx+=dx*force;p.dy+=dy*force;q.dx-=dx*force;q.dy-=dy*force;
+  }
+  points.forEach((p,i)=>{for(let j=i+1;j<points.length;j++)push(p,points[j],false);});
+  for(const [a,b] of edges)push(nodes.get(a),nodes.get(b),true);
+  for(const p of points){p.x+=p.dx;p.y+=p.dy;}
+ }
+ for(const [axis,size] of [['x',760],['y',445]]){
+  const vals=points.map(p=>p[axis]),min=Math.min(...vals),span=Math.max(1,Math.max(...vals)-min);
+  for(const p of points)p[axis]=40+(p[axis]-min)*size/span;
+ }
+ return {nodes,edges};
+}
+function universeMap(v,bridge){
+ const panel=el('details'),tools=el('div'),select=el('select'),status=el('small'),viewport=el('div'),detail=el('article');
+ panel.className='stellar-map';tools.className='profile-settings';viewport.className='starfield';
+ const origin=v.flight.system;
+ let data,layout,timer,busy=false;
+ function centreDestination(){
+  const point=layout?.nodes.get(select.value);
+  if(!point||!panel.open||!viewport.clientWidth)return;
+  viewport.scrollLeft=point.x*viewport.scrollWidth/840-viewport.clientWidth/2;
+  viewport.scrollTop=point.y*viewport.scrollHeight/525-viewport.clientHeight/2;
+ }
+ const resize=new ResizeObserver(centreDestination);
+ select.setAttribute('aria-label','Map destination');
+ function svg(name,attrs){
+  const node=document.createElementNS('http://www.w3.org/2000/svg',name);
+  for(const [k,val] of Object.entries(attrs))node.setAttribute(k,val);
+  return node;
+ }
+ function draw(){
+  const systems=new Map(data.systems.map(s=>[s.name,s])),target=systems.get(select.value);
+  if(!target)return;
+  const routes=new Map([[origin,[origin]]]);
+  for(const [name,path] of routes)for(const k of systems.get(name)?.links||[])if(!routes.has(k))routes.set(k,[...path,k]);
+  const path=routes.get(target.name)||[];
+  const chart=svg('svg',{viewBox:'0 0 840 525',role:'img','aria-label':'Station gates from '+origin+' to '+target.name});
+  const colors=s=>s.invasion?'#ff8e80':s.discovery?'#63e4b4':'#86c7ff';
+  for(const [a,b] of layout.edges){
+   const p=layout.nodes.get(a),q=layout.nodes.get(b);
+   const route=path.includes(a)&&path.includes(b)&&Math.abs(path.indexOf(a)-path.indexOf(b))===1;
+   chart.append(svg('line',{x1:p.x,x2:q.x,y1:p.y,y2:q.y,stroke:route?'#ffce70':'#2a4863','stroke-width':route?3:1.5}));
+  }
+  for(const s of systems.values()){
+   const {x,y}=layout.nodes.get(s.name),color=colors(s),chosen=s.name===target.name;
+   const group=svg('g',{transform:'translate('+x+' '+y+')'});
+   const title=svg('title',{});title.textContent=s.name+' · '+s.pilots+' recent pilots';group.append(title);
+   group.append(svg('circle',{r:17,fill:'transparent'}));
+   if(chosen||s.name===origin)group.append(svg('circle',{r:14,fill:'none',stroke:chosen?'#ffce70':'white','stroke-width':2}));
+   group.append(svg('circle',{r:5+Math.min(6,s.pilots),fill:color,stroke:'#071522'}));
+   if(s.fights||s.orders)group.append(svg('circle',{cx:8,cy:-8,r:3,fill:s.fights?'#ff6464':'#ffce70'}));
+   if(chosen||path.includes(s.name)||s.name===origin||s.pilots){
+    const text=svg('text',{y:26,'text-anchor':'middle',fill:'#edf9ff'});text.textContent=s.name;group.append(text);
+   }
+   group.onclick=()=>{select.value=s.name;draw();};chart.append(group);
+  }
+  const changed=viewport.dataset.selected!==target.name;
+  viewport.dataset.selected=target.name;viewport.replaceChildren(chart);
+  if(changed)centreDestination();
+  const info=target.invasion?'Pirate invasion · Repel in Patrol':target.discovery?'Resource discovery · '+target.remaining+' caches · Visit Asteroid survey':'No active regional event';
+  detail.replaceChildren(el('strong',target.name+' · '+target.region+' · '+target.sec.toFixed(1)+' security'),el('span',target.ore+' · '+info),
+   el('span',target.pilots+' recent pilots · '+target.fights+' patrols · '+target.orders+' open orders'),
+   el('b',path.length?(path.length-1)+(path.length===2?' jump · ':' jumps · ')+path.join(' → '):'No station gate route from '+origin));
+  if(path.length>1){
+   const jump=el('button','Navigation · '+path[1]);jump.type='button';
+   jump.onclick=()=>{bridge.querySelector('[data-section=".flight-routes"]').click();const search=document.querySelector('.flight-routes input');if(search){search.value=path[1];search.oninput();}};
+   detail.append(jump);
+  }
+  const raid=data.systems.find(s=>s.invasion),find=data.systems.find(s=>s.discovery);
+  status.textContent='Updated '+new Date(data.now).toLocaleTimeString()+' · Invasion in '+(raid?.region||'—')+' · Discovery in '+(find?.region||'—')+' · Rotation '+new Date(target.ends).toLocaleTimeString();
+ }
+ async function update(){
+  if(busy||!panel.open||!panel.isConnected)return;
+  busy=true;
+  try{
+   data=await economyAction('universe-map',{pilot:v.pilot});
+   if(!layout){
+    layout=gateLayout(data.systems);
+    for(const s of [...data.systems].sort((a,b)=>a.name.localeCompare(b.name)))select.append(el('option',s.name));
+    if(layout.nodes.has(origin))select.value=origin;
+   }
+   draw();
+  }catch(e){status.textContent='Map unavailable · '+e.message;}
+  finally{busy=false;clearTimeout(timer);if(panel.open&&panel.isConnected)timer=setTimeout(update,15000);}
+ }
+ const refresh=el('button','Refresh map');refresh.type='button';refresh.onclick=update;
+ select.onchange=draw;tools.append(select,refresh);
+ panel.append(el('summary','Universe map · '+origin),tools,status,detail,viewport,
+  el('small','Station gates · Red invasion · Green discovery · Blue calm · Dots indicate patrols or orders. Larger systems show more pilots seen in five minutes. Refreshes every 15 seconds.'));
+ panel.ontoggle=()=>{clearTimeout(timer);resize.disconnect();if(panel.open){resize.observe(viewport);update();}};
+ return panel;
+}
 function pilotBridge(v,state,watch){
  const f=v.flight,bridge=el('section'),banner=el('div'),identity=el('div'),funds=el('div');
  bridge.className='pilot-bridge';banner.className='bridge-banner';
@@ -1747,7 +1891,7 @@ function pilotBridge(v,state,watch){
    block.append(button);
   }
  }
- bridge.append(banner,capacity,commandCentre(v,state,bridge,watch),nav);
+ bridge.append(banner,capacity,commandCentre(v,state,bridge,watch),universeMap(v,bridge),nav);
  return bridge;
 }
 

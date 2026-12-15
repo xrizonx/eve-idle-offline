@@ -600,3 +600,20 @@ details[open]>.station-quote strong:before{content:'▾ '}
 .mission-card progress,.industry-job progress{display:block;width:100%;min-width:0;height:7px;margin-top:6px;--bar:#68baff}
 .industry-job[data-phase=ready] progress{--bar:#62dac9}
 .industry-job[data-phase=queued] small{color:#f1c779}
+
+/* Shared flight and station actions */
+.flight-routes,.drone-group,.site-grid article{padding:12px;border:1px solid #294459;border-radius:8px;background:#0b1e2f;margin:10px 0;overflow-wrap:anywhere}
+.flight-routes h3{margin:0 0 8px;color:#deefff;font-size:16px}
+.route-list,.site-grid,.drone-group{display:grid;gap:9px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+#economy-state .flight-routes input{display:block;width:100%;margin:10px 0}
+#economy-state :is(.route-list,.site-grid,.drone-group,.npc-quotes) button{min-width:0;margin:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.route-list button[hidden]{display:none!important}
+.site-grid article,.drone-group .patrol-slot{display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:0}
+.site-grid strong,.drone-group>strong{color:#a4dafa;grid-column:1/-1}
+.site-grid strong{text-transform:capitalize}
+.site-grid small{color:#c2d5e4;margin-bottom:auto}
+.site-grid progress,.drone-group progress{width:100%;height:7px;--bar:#62dac9}
+.drone-group .patrol-slot{border-top:1px solid #294459;padding:10px 0}
+.npc-quotes>div:first-child strong{color:#87caff}
+.npc-quotes>div:last-child strong{color:#62dac9}
+.pilot-commerce .lobby-card>small:first-child{display:block;color:#f1c779}

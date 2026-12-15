@@ -1,3 +1,6 @@
+## v0.3G-dev264
+Modernize shared navigation, drone health, site readiness and trading with live expiry checks.
+
 ## v0.3G-dev263
 Improve fleet readiness, mission objectives, inventory search and live production tracking.
 

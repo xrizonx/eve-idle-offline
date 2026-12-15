@@ -173,8 +173,23 @@ function masteryLabel(m){
  if(!m)return '';
  return ' · '+m.skill+' '+m.level+'/5'+(m.specialty?' · '+m.specialty+' '+m.specialtyLevel+'/5':'')+' · +'+m.percent+'% module damage';
 }
-const fitting=el('details');fitting.open=economyFittingOpen;fitting.ontoggle=()=>{economyFittingOpen=fitting.open;};fitting.append(el('summary','Ship fitting · '+f.fitting.modules.length+' modules'),el('p','CPU '+f.fitting.used.cpu+' / '+f.fitting.capacity.cpu.toFixed(1)+' · Power grid '+f.fitting.used.grid+' / '+f.fitting.capacity.grid.toFixed(1)),el('p','Fitted mining-yield modules affect extraction. Weapon magazines and basic NPC patrol combat are shared; advanced module effects are not yet migrated.'));
-for(const slot of ['high','medium','low','rig']){const title=el('h4',slot+' · '+f.fitting.used[slot]+'/'+f.fitting.capacity[slot]);fitting.append(title);for(const m of f.fitting.modules.filter(m=>m.slot===slot)){const row=el('div');row.className='lobby-archive-row';row.append(el('span',m.asset+masteryLabel(m.mastery)));const b=el('button','Unfit to station');b.type='button';b.disabled=!f.docked||!!v.readyAt;b.onclick=()=>run(async()=>{await economyAction('unfit-module',{asset:m.asset,slot:m.slot,position:m.position,ship:f.activeShip});await refreshEconomy();});row.append(b);fitting.append(row);}}
+const fitting=el('details');fitting.open=economyFittingOpen;fitting.ontoggle=()=>{economyFittingOpen=fitting.open;};fitting.append(el('summary','Ship fitting · '+f.fitting.modules.length+' modules'));
+const resources=el('div'),slots=el('div');
+resources.className='console-grid';slots.className='console-grid slot-board';
+for(const [key,label] of [['cpu','CPU'],['grid','Power grid']]){
+ const used=f.fitting.used[key],max=f.fitting.capacity[key],card=el('div'),bar=el('progress');
+ bar.max=max||1;bar.value=used;bar.setAttribute('aria-label',label);
+ if(max&&used/max>=.8)bar.style.setProperty('--bar','#f1c779');
+ card.append(el('small',label),el('strong',used+' / '+max.toFixed(1)),bar,el('small',(max-used).toFixed(1)+' free'));
+ resources.append(card);
+}
+fitting.append(resources,slots);
+for(const slot of ['high','medium','low','rig']){
+ const used=f.fitting.used[slot],max=f.fitting.capacity[slot],card=el('div');
+ card.append(el('small',slot+' slots'),el('strong',used+' / '+max),levelTrack(used,max));
+ slots.append(card);
+ if(used)fitting.append(el('h4',slot+' · '+used+'/'+max));
+ for(const m of f.fitting.modules.filter(m=>m.slot===slot)){const row=el('div');row.className='lobby-archive-row';row.append(el('span',m.asset+masteryLabel(m.mastery)));const b=el('button','Unfit to station');b.type='button';b.disabled=!f.docked||!!v.readyAt;b.onclick=()=>run(async()=>{await economyAction('unfit-module',{asset:m.asset,slot:m.slot,position:m.position,ship:f.activeShip});await refreshEconomy();});row.append(b);fitting.append(row);}}
 if(f.docked){const search=el('input');search.placeholder='Search module or skill';search.setAttribute('aria-label','Search module or skill');const sel=el('select');sel.setAttribute('aria-label','Equipment module');const desc=el('p');const buy=el('button','Buy 1…'),fit=el('button','Fit from station');const preview=el('button','Preview fit'),train=el('button','View module training path'),result=el('p');
  result.setAttribute('role','status');let revision=0;
  preview.type=train.type=buy.type=fit.type='button';
@@ -195,7 +210,8 @@ if(f.docked){const search=el('input');search.placeholder='Search module or skill
   const selected=f.fitting.offers.find(x=>x.asset===sel.value);
   preview.disabled=!selected;train.hidden=!selected||selected.eligible;
   train.onclick=()=>state.querySelector('.skill-library').showPlan(selected.asset,selected.requires);
- const m=f.fitting.offers.find(x=>x.asset===sel.value);desc.textContent=m?`${m.slot} · CPU ${m.cpu} · PG ${m.grid} · ${m.stock} in station · ${m.price.toLocaleString()} ISK · ${m.eligible?'Skills ready':'Requires '+Object.entries(m.requires).map(([k,n])=>k+' '+n).join(', ')}`+masteryLabel(m.mastery):'No matching equipment';buy.disabled=!m||!!v.readyAt||v.wallet<m.price;fit.disabled=!m||!!v.readyAt||!m.stock||!m.eligible;}function options(){const prev=sel.value;sel.replaceChildren();for(const m of f.fitting.offers.filter(x=>(x.asset+' '+(x.mastery?.skill||'')+' '+(x.mastery?.specialty||'')).toLowerCase().includes(search.value.toLowerCase()))){const o=el('option',m.asset);o.value=m.asset;sel.append(o);}if([...sel.options].some(x=>x.value===prev))sel.value=prev;describe();}search.oninput=options;sel.onchange=describe;options();buy.onclick=()=>{const m=f.fitting.offers.find(x=>x.asset===sel.value);if(m&&confirm('Purchase '+m.asset+' for '+m.price.toLocaleString()+' ISK into station inventory?'))run(async()=>{await economyAction('buy-module',{asset:m.asset,quantity:1,price:m.price,ship:f.activeShip});await refreshEconomy();});};fit.onclick=()=>run(async()=>{await economyAction('fit-module',{asset:sel.value,ship:f.activeShip});await refreshEconomy();});fitting.append(search,sel,desc,preview,train,result,buy,fit);}
+ const m=f.fitting.offers.find(x=>x.asset===sel.value);desc.textContent=m?`${m.slot} · CPU ${m.cpu} · PG ${m.grid} · ${m.stock} in station · ${m.price.toLocaleString()} ISK · ${m.eligible?'Skills ready':'Requires '+Object.entries(m.requires).map(([k,n])=>k+' '+n).join(', ')}`+masteryLabel(m.mastery):'No matching equipment';buy.disabled=!m||!!v.readyAt||v.wallet<m.price;fit.disabled=!m||!!v.readyAt||!m.stock||!m.eligible;}function options(){const prev=sel.value;sel.replaceChildren();for(const m of f.fitting.offers.filter(x=>(x.asset+' '+(x.mastery?.skill||'')+' '+(x.mastery?.specialty||'')).toLowerCase().includes(search.value.toLowerCase()))){const o=el('option',m.asset);o.value=m.asset;sel.append(o);}if([...sel.options].some(x=>x.value===prev))sel.value=prev;describe();}search.oninput=options;sel.onchange=describe;options();buy.onclick=()=>{const m=f.fitting.offers.find(x=>x.asset===sel.value);if(m&&confirm('Purchase '+m.asset+' for '+m.price.toLocaleString()+' ISK into station inventory?'))run(async()=>{await economyAction('buy-module',{asset:m.asset,quantity:1,price:m.price,ship:f.activeShip});await refreshEconomy();});};fit.onclick=()=>run(async()=>{await economyAction('fit-module',{asset:sel.value,ship:f.activeShip});await refreshEconomy();});const filters=el('div');filters.className='fit-filters';filters.append(search,sel);
+ fitting.append(filters,desc,preview,train,result,buy,fit);}
 fitting.classList.add('pilot-fit');state.append(fitting);
 const patrolRack=el('div');patrolRack.className='patrol-rack';
 const weapons=el('details');weapons.open=economyWeaponsOpen;weapons.ontoggle=()=>{economyWeaponsOpen=weapons.open;};weapons.append(el('summary','Weapon magazines · '+f.weapons.length+' fitted'),el('p','Load from station or ship cargo. Practice shots consume ordinary ammunition, not reusable crystals, and grant no rewards. Reload and cooldown timers update automatically.'));
@@ -870,7 +886,8 @@ function regionalMarket(v){
  span.onchange=draw;
  const download=el('button','Export history CSV');download.type='button';download.disabled=true;
  trend.append(el('summary','Trade history (UTC)'),span,download,days);
- panel.append(el('summary','Regional prices · '+v.item),tools,status,trend,list);
+ const highlights=el('div');highlights.className='console-grid price-leaders';
+ panel.append(el('summary','Regional prices · '+v.item),tools,status,highlights,trend,list);
  let book;
  function levels(rows,vendor,side,next){
   const prices=rows.map(r=>({...r,npc:0}));
@@ -918,10 +935,27 @@ function regionalMarket(v){
   rows.sort((a,b)=>value(a)-value(b)||a.jumps-b.jumps||a.station.localeCompare(b.station));
   status.textContent=book.region+' · '+rows.length+' stations · '+new Date(book.now).toLocaleTimeString()+' · Your own orders are excluded. Dock locally to trade.';
   list.replaceChildren();
+  highlights.replaceChildren();
+  const stations=new Map();
+  for(const [side,label,direction] of [['bids','Highest bid',-1],['asks','Lowest ask',1]]){
+   const best=rows.filter(r=>r[side].length).sort((a,b)=>direction*(a[side][0].price-b[side][0].price)||a.jumps-b.jumps)[0];
+   const button=el('button');button.type='button';button.disabled=!best;
+   button.append(el('small',label));
+   if(best){
+    const q=best[side][0];
+    button.append(el('strong',q.price.toLocaleString()+' ISK'),el('span',best.station+' · '+q.amount.toLocaleString()+' units ›'));
+    button.onclick=()=>{
+     const detail=stations.get(best);detail.open=true;
+     detail.querySelector('summary').focus();detail.scrollIntoView({block:'nearest'});
+    };
+   }else button.append(el('strong','No orders'));
+   highlights.append(button);
+  }
   const quote=r=>r?r.price.toLocaleString()+' ISK × '+r.amount.toLocaleString()+(r.npc?' ('+r.npc.toLocaleString()+' NPC)':''):'—';
   for(const r of rows){
    const detail=el('details'),summary=el('summary'),line=el('div');
    const route=r.route?r.jumps?r.jumps+' jumps · '+(v.flight.travelMs*r.jumps/1000).toFixed(1)+' s':'Here':'No station route';
+   stations.set(r,detail);summary.className='station-quote';
    summary.append(el('strong',r.station+' · '+route),el('small','Bid '+quote(r.bids[0])),el('small','Ask '+quote(r.asks[0])));
    detail.append(summary);
    if(r.route)line.append(el('p',r.route.join(' → ')));
@@ -1057,6 +1091,11 @@ function skillLibrary(skills,now){
  const draft=libraryFilter,box=el('details'),active=skills.training,queue=skills.queue||[];
  box.className='skill-library';
  box.append(el('summary','Skill library · '+skills.offers.length+' skills'));
+ const overview=el('div');overview.className='console-grid';
+ for(const [label,value] of [['Trained',skills.offers.filter(x=>x.level>0).length],['Mastered',skills.offers.filter(x=>x.level===5).length],['Queued',queue.length+' / '+skills.queueLimit]]){
+  const card=el('div');card.append(el('small',label),el('strong',String(value)));overview.append(card);
+ }
+ box.append(overview);
  const toolbar=el('div'),input=el('input'),select=el('select'),label=el('label'),toggle=el('input');
  toolbar.className='library-tools';input.type='search';input.placeholder='Search skills or effects';input.value=draft.query;
  input.setAttribute('aria-label','Search skills or effects');select.setAttribute('aria-label','Skill category');
@@ -1108,7 +1147,7 @@ function skillLibrary(skills,now){
    matches++;
    const row=el('article'),copy=el('div'),target=(projected[skill]||0)+1;
    const unmet=Object.entries(requires).filter(([key,n])=>(projected[key]||0)<n).map(([key,n])=>key+' '+n);
-   copy.append(idleSymbol('skills',skill),el('strong',skill+' · '+level+'/5'),el('small',category+' · '+description));
+   copy.append(idleSymbol('skills',skill),el('strong',skill+' · '+level+'/5'),levelTrack(level,5,projected[skill]),el('small',category+' · '+description));
    if(offer.effectPreview)copy.append(el('b',offer.effectPreview));
    if(targets.has(skill))copy.append(el('b','Planned '+(projected[skill]||0)+' / '+targets.get(skill)));
    if(unmet.length){
@@ -1234,12 +1273,21 @@ function shipBrowser(v,state,hangar){
 }
 
 
+function levelTrack(used,max,planned=used){
+ const track=el('div');track.className='level-track';track.setAttribute('aria-hidden','true');
+ for(let i=0;i<max;i++)track.append(el(i<used?'i':i<planned?'b':'span'));
+ return track;
+}
 function trainingStrip(skills,watch){
  const section=el('section'),active=skills.training;
  section.className='training-strip';
- if(!active){section.append(el('strong','Training idle'),el('span','Pick a skill below to begin.'));return section;}
+ if(!active){section.append(el('strong','Training idle'),el('span','Pick a skill below to begin.'));
+  const browse=el('button','Browse skills');browse.type='button';
+  browse.onclick=()=>document.querySelector('.pilot-bridge .skill-link')?.click();
+  section.append(browse);return section;}
  const entries=[active,...skills.queue];let due=0;
  section.append(el('strong',active.skill+' '+active.target),el('span',skills.queue.length+' / '+skills.queueLimit+' queued'));
+ if(skills.queue.length)section.append(el('span','Next · '+skills.queue[0].skill+' '+skills.queue[0].target));
  const action=el('button');
  watch(action,now=>{
   due=entries.filter(x=>x.readyAt<=now).length;
@@ -1271,18 +1319,27 @@ function pilotBridge(v,state){
   capacity.append(group);
  }
  const nav=el('nav');nav.setAttribute('aria-label','Pilot shortcuts');
- for(const [label,selector] of [['Academy','.academy'],['Skill library','.skill-library'],['Queue','.pilot-queue'],['Ships','.pilot-ships'],['Fitting','.pilot-fit'],['Missions','.pilot-missions'],['Industry','.pilot-industry'],['Patrol','.pilot-patrol'],['Sites','.pilot-sites'],['Drones','.pilot-drones'],['Trade','.pilot-commerce'],['Fleets','.pilot-fleets']]){
+ for(const [group,links] of [
+  ['Pilot',[['Academy','.academy'],['Skill library','.skill-library'],['Queue','.pilot-queue']]],
+  ['Hangar',[['Ships','.pilot-ships'],['Fitting','.pilot-fit'],['Drones','.pilot-drones']]],
+  ['Operations',[['Missions','.pilot-missions'],['Patrol','.pilot-patrol'],['Sites','.pilot-sites'],['Fleets','.pilot-fleets']]],
+  ['Economy',[['Industry','.pilot-industry'],['Trade','.pilot-commerce'],['Prices','.regional-market']]]
+ ]){
+  const block=el('div');block.append(el('small',group));nav.append(block);
+  for(const [label,selector] of links){
   const button=el('button',label);button.type='button';
   button.onclick=()=>{
    const target=state.querySelector(selector);if(!target)return;
-   if(target.tagName==='DETAILS')target.open=true;
-   for(const sibling of nav.children)sibling.removeAttribute('aria-current');
+   for(let node=target;node&&node!==state;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;
+   for(const sibling of nav.querySelectorAll('button'))sibling.removeAttribute('aria-current');
    button.setAttribute('aria-current','location');
    const focus=target.querySelector('summary,h3')||target;
    if(focus.tagName!=='SUMMARY')focus.tabIndex=-1;
    focus.focus({preventScroll:true});target.scrollIntoView({block:'start'});
   };
-  nav.append(button);
+   if(selector==='.skill-library')button.className='skill-link';
+   block.append(button);
+  }
  }
  bridge.append(banner,capacity,nav);
  return bridge;

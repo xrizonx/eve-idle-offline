@@ -557,3 +557,28 @@ header{background:#111d2a}.card,#status,.kpi{border-color:var(--border)}.card>h3
  .pilot-metrics dt{font-size:10px;letter-spacing:.04em}
  .pilot-metrics dd{font-size:15px}
 }
+
+/* Pilot workspaces */
+#economy-state .pilot-bridge nav[aria-label]{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.pilot-bridge nav>div,.console-grid,.fit-filters{display:grid;gap:7px;min-width:0;align-content:start}
+.pilot-bridge nav>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pilot-bridge nav small,.pilot-bridge nav button:last-child:nth-child(even){grid-column:1/-1}
+.pilot-bridge nav small,.console-grid small{color:#9fbfd4;font:600 11px/1.4 system-ui;text-transform:uppercase;letter-spacing:.09em}
+.console-grid,.fit-filters{grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));margin:14px 0}
+#economy-state .console-grid>*{display:grid;gap:5px;text-align:left;min-width:0;margin:0;padding:12px;border:1px solid #294459;border-radius:8px;background:linear-gradient(120deg,#102b40,#091624);overflow-wrap:anywhere}
+.console-grid strong{font:600 18px/1.25 system-ui;font-variant-numeric:tabular-nums;color:#e5f5ff}
+.console-grid progress{width:100%;min-width:0;height:7px;--bar:#62dac9}
+.slot-board,.skill-library .console-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr))}
+.level-track{display:flex;gap:3px;max-width:155px;margin:5px 0}
+.level-track>*{flex:1;height:5px;background:#32485b;border-radius:2px}
+.level-track>i{background:#62dac9}
+.level-track>b{background:#f1c779}
+#economy-state .fit-filters>*{width:100%;min-width:0;margin:0}
+#economy-state .station-quote{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));align-items:center;font-variant-numeric:tabular-nums}
+.station-quote strong:before{content:'▸ ';color:#9fbfd4}
+details[open]>.station-quote strong:before{content:'▾ '}
+#economy-state .station-quote small:first-of-type,.price-leaders button:first-child strong{color:#62dac9}
+#economy-state .station-quote small:last-of-type,.price-leaders button:last-child strong{color:#87caff}
+#economy-state .price-leaders button:enabled:is(:hover,:focus-visible){border-color:#62dac9;background:#15374a}
+@media(max-width:1050px){#economy-state .pilot-bridge nav[aria-label]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.pilot-bridge nav>div{grid-template-columns:minmax(0,1fr)}.pilot-bridge nav button{overflow-wrap:anywhere}}

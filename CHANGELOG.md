@@ -1,3 +1,6 @@
+## v0.3G-dev262
+Refresh shared training, fitting, regional prices and pilot navigation.
+
 ## v0.3G-dev261
 Refresh shared patrol vitals, damage profiles, fleet metrics, electronic controls and industry job status.
 

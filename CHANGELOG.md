@@ -1,3 +1,6 @@
+## v0.3G-dev263
+Improve fleet readiness, mission objectives, inventory search and live production tracking.
+
 ## v0.3G-dev262
 Refresh shared training, fitting, regional prices and pilot navigation.
 

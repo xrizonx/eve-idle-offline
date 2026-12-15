@@ -582,3 +582,21 @@ details[open]>.station-quote strong:before{content:'▾ '}
 #economy-state .price-leaders button:enabled:is(:hover,:focus-visible){border-color:#62dac9;background:#15374a}
 @media(max-width:1050px){#economy-state .pilot-bridge nav[aria-label]{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.pilot-bridge nav>div{grid-template-columns:minmax(0,1fr)}.pilot-bridge nav button{overflow-wrap:anywhere}}
+
+/* Shared inventory, fleet roster and live objectives */
+.stock-stores,.fleet-roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:10px;margin-block:10px}
+.stock-stores section,.fleet-member,.mission-card{background:#0b1e2f;border:1px solid #294459;border-radius:8px;min-width:0;padding:12px;overflow-wrap:anywhere}
+#economy-state .pilot-stock input{width:100%;margin:12px 0 0}
+.stock-stores h4{margin:0 0 6px;color:#a6cbe4}
+.stock-stores ul{padding:0;margin:0;max-height:16rem;overflow:auto}
+.stock-stores li,.fleet-member{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.stock-stores li{border-top:1px solid #20394c;padding:7px 0}
+.stock-stores b{margin-left:auto;color:#62dac9;font-variant-numeric:tabular-nums}
+.fleet-member>div,.industry-job>div{display:grid;gap:5px;flex:1 1 150px;min-width:0}
+.fleet-member>small{color:#f1c779;background:#362c1c;padding:5px 9px;border-radius:5px}
+.fleet-member>small.is-ready{background:#103b3e;color:#72ead5}
+.mission-card{margin:12px 0;border-left:3px solid #68baff}
+.mission-card>strong{text-transform:capitalize}
+.mission-card progress,.industry-job progress{display:block;width:100%;min-width:0;height:7px;margin-top:6px;--bar:#68baff}
+.industry-job[data-phase=ready] progress{--bar:#62dac9}
+.industry-job[data-phase=queued] small{color:#f1c779}

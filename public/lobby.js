@@ -107,7 +107,32 @@ async function refreshEconomy(slot){if(!economyCatalogLoaded){const c=await api(
   });
  }
  const watch=pilotClock(v.now);
- state.append(pilotBridge(v,state),el('p','Station stock: '+(v.inventory.map(i=>i.asset+' × '+i.amount.toLocaleString()).join(', ')||'Empty')));const f=v.flight;state.append(el('p','Ship stock: '+(f.cargo.map(i=>i.asset+' × '+i.amount+' ('+i.hold+')').join(', ')||'Empty')));
+ const f=v.flight;
+ const inventory=el('details'),stockSearch=el('input'),stores=el('div');
+ inventory.className='pilot-stock';inventory.open=true;
+ stockSearch.type='search';stockSearch.placeholder='Filter station and ship items';
+ stockSearch.setAttribute('aria-label',stockSearch.placeholder);
+ stores.className='stock-stores';
+ const locations=[['Station stock',v.inventory],['Ship stock',f.cargo]];
+ function drawStock(){
+  const term=stockSearch.value.trim().toLowerCase();
+  stores.replaceChildren();
+  for(const [title,items] of locations){
+   const section=el('section'),list=el('ul');
+   const matches=items.filter(item=>item.asset.toLowerCase().includes(term));
+   section.append(el('h4',title+' · '+matches.length+(term?' / '+items.length:'')));
+   for(const item of matches){
+    const row=el('li');
+    row.append(el('span',item.asset+(item.hold?' · '+item.hold:'')),el('b','× '+item.amount.toLocaleString()));
+    list.append(row);
+   }
+   section.append(matches.length?list:el('small',items.length?'No matching items':'Empty'));
+   stores.append(section);
+  }
+ }
+ stockSearch.oninput=drawStock;drawStock();
+ inventory.append(el('summary','Inventory · '+f.system),stockSearch,stores);
+ state.append(pilotBridge(v,state),inventory);
 const inCombat=f.combat?.patrol?.status==='active';const controls=el('div');controls.className='lobby-archive-row';function button(label,action,extra={},disabled=false){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=()=>run(async()=>{await economyAction(action,extra);await refreshEconomy();});controls.append(b);return b;}
 if(f.travel){state.append(el('p','Travelling to '+f.travel.destination+' · Arrival: '+new Date(f.travel.readyAt).toLocaleTimeString()));const arrive=button('Complete arrival','arrive');
  watch(arrive,now=>{
@@ -123,7 +148,19 @@ function fleetButton(label,action,args={},disabled=false){const b=el('button',la
  await economyAction(action,{...(group?{fleet:group.id}:{}),...args});await refreshEconomy();});return b;}
 if(f.freight)fleets.append(el('p','Sealed convoy cargo · '+f.freight.amount+' units'+' · Remaining stops '+(f.route?.map(x=>x.destination+' × '+x.units+' '+(x.asset??f.freight.asset)).join(' → ')||f.freight.destination)));
 if(!group){const create=el('button','Create fleet…');create.type='button';create.onclick=()=>{const name=prompt('Fleet name (3–40 characters)');if(name!==null)run(async()=>{await economyAction('fleet-create',{name});await refreshEconomy();});};fleets.append(create);for(const i of fg.incoming){const r=el('div');r.append(el('span',i.name+' · invitation'),fleetButton('Accept','fleet-accept',{fleet:i.fleet}),fleetButton('Decline','fleet-decline',{fleet:i.fleet}));fleets.append(r);}}
-else{const leader=group.leader===v.pilot;fleets.append(el('p',fg.roster.length+'/'+fg.limit+' members'));for(const m of fg.roster){const r=el('div');r.className='lobby-archive-row';r.append(el('span',m.name+' · '+(m.system||'Unavailable')+(m.pilot===group.leader?' · Leader':'')+(m.ready?' · Ready':'')));if(leader&&m.pilot!==v.pilot)r.append(fleetButton('Remove','fleet-kick',{target:m.pilot}),fleetButton('Make leader','fleet-transfer',{target:m.pilot},!m.active));fleets.append(r);}if(leader){for(const n of fg.nearby)fleets.append(fleetButton('Invite '+n.name,'fleet-invite',{target:n.id}));for(const i of fg.outgoing)fleets.append(fleetButton('Revoke invitation to '+i.name,'fleet-revoke',{target:i.pilot}));if(!f.docked&&!f.travel&&!inCombat&&!v.readyAt&&!f.exploration.pending){
+else{const leader=group.leader===v.pilot;
+ const roster=el('div');roster.className='fleet-roster';
+ fleets.querySelector('summary').after(metrics([
+  ['Members',fg.roster.length+' / '+fg.limit],
+  ['In '+f.system,fg.roster.filter(m=>m.system===f.system).length],
+  ['Ready',fg.roster.filter(m=>m.ready).length+' / '+fg.roster.length]
+ ]),roster);
+ for(const m of fg.roster){
+  const r=el('div'),identity=el('div'),badge=el('small',m.ready?'Ready':'Not ready');
+  r.className='fleet-member';badge.className=m.ready?'is-ready':'';
+  identity.append(el('strong',m.name+(m.pilot===group.leader?' · Leader':'')),el('small',m.system||'Unavailable'));
+  r.append(identity,badge);
+  if(leader&&m.pilot!==v.pilot)r.append(fleetButton('Remove','fleet-kick',{target:m.pilot}),fleetButton('Make leader','fleet-transfer',{target:m.pilot},!m.active));roster.append(r);}if(leader){for(const n of fg.nearby)fleets.append(fleetButton('Invite '+n.name,'fleet-invite',{target:n.id}));for(const i of fg.outgoing)fleets.append(fleetButton('Revoke invitation to '+i.name,'fleet-revoke',{target:i.pilot}));if(!f.docked&&!f.travel&&!inCombat&&!v.readyAt&&!f.exploration.pending){
  for(const system of f.links)fleets.append(fleetButton('Plan jump to '+system,'fleet-plan',{system}));
  for(const path of f.passages||[]){
   const label=path.expires?'Plan shortcut to ':'Plan fleet passage to ';
@@ -520,7 +557,15 @@ const missions=el('details');missions.open=!!f.missions.current;missions.append(
  }else guide.append(el('b','Circuit complete · All five assignments claimed'));
  missions.append(guide);
  let declinePenalty=false;
- function missionButton(label,action,args,disabled){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=()=>run(async()=>{if(action==='decline-mission'&&declinePenalty&&!confirm('Declining again within four hours reduces agent, corporation and faction standings. Continue?'))return;await economyAction(action,args);await refreshEconomy();});missions.append(b);}if(m){const local=f.docked&&!f.travel&&f.system===m.system;missions.append(el('p',m.kind+' · '+m.system+' · '+(m.expired?'expired':m.status)+' · '+(m.kind!=='mining'?m.progress+'/'+m.target+' '+objective[m.kind]:m.available+'/'+m.target+' '+m.asset+' in station')+' · '+m.reward+' ISK + '+m.lp+' LP'));if(m.status==='offered'&&m.bonusLP)missions.append(el('p','Claim within 6 hours of acceptance for +'+m.bonusLP+' LP.'));
+ function missionButton(label,action,args,disabled){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=()=>run(async()=>{if(action==='decline-mission'&&declinePenalty&&!confirm('Declining again within four hours reduces agent, corporation and faction standings. Continue?'))return;await economyAction(action,args);await refreshEconomy();});missions.append(b);}if(m){const local=f.docked&&!f.travel&&f.system===m.system;
+ const assignment=el('section'),progress=el('progress'),amount=m.kind==='mining'?m.available:m.progress;
+ assignment.className='mission-card';
+ progress.max=m.target;progress.value=amount;progress.setAttribute('aria-label','Mission objective');
+ assignment.append(el('strong',m.kind+' · '+m.system+' · '+(m.expired?'expired':m.status)),
+  metrics([['Objective',amount+' / '+m.target],['Reward',m.reward.toLocaleString()+' ISK'],['Loyalty',m.lp+' LP']]),
+  el('span',m.kind==='mining'?m.asset+' in station':objective[m.kind]),progress);
+ missions.querySelector('summary').after(assignment);
+ if(m.status==='offered'&&m.bonusLP)missions.append(el('p','Claim within 6 hours of acceptance for +'+m.bonusLP+' LP.'));
  if(m.status==='active'&&m.bonus_until){
   const timer=el('p');missions.append(timer);
   watch(timer,now=>{
@@ -563,7 +608,9 @@ const missions=el('details');missions.open=!!f.missions.current;missions.append(
  }
  missions.append(shop);
 }
-for(const x of f.missions.standings)missions.append(el('p',x.agent+' · '+x.completed+' completed · Standing '+(x.standing_bp/100).toFixed(2)));for(const x of f.missions.history.slice(0,5))missions.append(el('p',x.kind+' · '+x.status));missions.classList.add('pilot-missions');state.append(missions);
+const records=el('details');records.append(el('summary','Standings and recent missions'));
+ if(f.missions.standings.length||f.missions.history.length)missions.append(records);
+ for(const x of f.missions.standings)records.append(el('p',x.agent+' · '+x.completed+' completed · Standing '+(x.standing_bp/100).toFixed(2)));for(const x of f.missions.history.slice(0,5))records.append(el('p',x.kind+' · '+x.status));missions.classList.add('pilot-missions');state.append(missions);
 
 const drones=el('details');drones.className='pilot-drones';drones.open=economyDronesOpen||!!f.drones.flight;drones.ontoggle=()=>{economyDronesOpen=drones.open;};drones.append(el('summary','Drone bay · '+f.drones.count+' assigned'),el('p',f.drones.volume+' / '+f.drones.bay+' m³ · '+f.drones.bandwidth+' / '+f.drones.bandwidthLimit+' Mbit/s · '+f.drones.yield+' extra units per mining cycle. Combat drones assist patrol shots once every 5 seconds. Shield and armor drones repair allies in group patrols. Mining drones work on mining cycles. Recalled drones stay aboard.'));
 for(const d of f.drones.wing){const r=el('div');r.className='lobby-archive-row';r.append(el('span',d.asset+' · '+(d.amount-d.standby)+' active · '+d.standby+' recalled'));
@@ -665,14 +712,21 @@ const readyJobs=f.industry.jobs.filter(j=>j.station===f.system&&v.now>=j.readyAt
   const train=el('button',skill+' '+next+' · +1 slot');train.type='button';
   train.onclick=()=>state.querySelector('.skill-library').showPlan(skill,{[skill]:next});slotHelp.append(train);
  }
-for(const j of f.industry.jobs){const r=el('div');r.className='lobby-archive-row industry-job';r.dataset.phase=v.now>=j.readyAt?'ready':v.now<j.starts?'queued':'active';r.append(el('span',(j.kind==='invent'?j.asset+' · Invention':j.kind==='copy'?j.asset+' · Copy · '+j.runs+' runs':j.kind==='manufacture'?j.runs+' × '+j.asset+(j.copy?' · using copy':''):j.asset+' · '+j.kind.toUpperCase()+' '+j.target)+' · '+j.station+' · '+(v.now>=j.readyAt?'Ready':v.now<j.starts?'Queued · starts '+new Date(j.starts).toLocaleString():'Finishes '+new Date(j.readyAt).toLocaleString())));if(f.docked&&j.station===f.system){const b=el('button');b.type='button';let ready=false;
- const timing=el('small');r.append(timing);
- watch(b,now=>{
+for(const j of f.industry.jobs){const r=el('div');r.className='lobby-archive-row industry-job';
+ const info=el('div'),timing=el('small'),progress=el('progress'),b=el('button');
+ const local=f.docked&&j.station===f.system;
+ progress.max=1;progress.setAttribute('aria-label','Job progress · '+j.asset);
+ info.append(el('strong',(j.kind==='invent'?j.asset+' · Invention':j.kind==='copy'?j.asset+' · Copy · '+j.runs+' runs':j.kind==='manufacture'?j.runs+' × '+j.asset+(j.copy?' · using copy':''):j.asset+' · '+j.kind.toUpperCase()+(j.target==null?'':' '+j.target))+' · '+j.station),timing,progress);
+ r.append(info);b.type='button';let ready=false;
+ watch(r,now=>{
+  progress.value=now>=j.readyAt?1:now<=j.starts?0:(now-j.starts)/(j.readyAt-j.starts);
   ready=now>=j.readyAt;r.dataset.phase=ready?'ready':now<j.starts?'queued':'active';b.textContent=ready?'Deliver':'Cancel…';
-  timing.textContent=ready?'Ready for delivery':now<j.starts?'Starts in '+remainingTime(j.starts-now):'Remaining '+remainingTime(j.readyAt-now);
+    timing.textContent=ready?(local?'Ready for delivery':'Ready · Dock at '+j.station+' to deliver'):
+   now<j.starts?'Queued · Starts in '+remainingTime(j.starts-now):'Remaining '+remainingTime(j.readyAt-now);
+  timing.title=new Date(now<j.starts?j.starts:j.readyAt).toLocaleString();
   return !ready;
  });
- b.onclick=()=>{if(ready||confirm(j.researchFee?'Cancel research and refund '+j.researchFee.toLocaleString()+' ISK?':'Cancel job and recover any reserved materials?'))run(async()=>{const response=await economyAction(ready?'deliver-job':'cancel-job',{job:j.id});await refreshEconomy();if(response.industryResult.success!=null)alert(response.industryResult.success?'Invention succeeded. Check station copies.':'Invention failed. One source run was spent.');});};r.append(b);}industry.append(r);}
+ if(local){b.onclick=()=>{if(ready||confirm(j.researchFee?'Cancel research and refund '+j.researchFee.toLocaleString()+' ISK?':'Cancel job and recover any reserved materials?'))run(async()=>{const response=await economyAction(ready?'deliver-job':'cancel-job',{job:j.id});await refreshEconomy();if(response.industryResult.success!=null)alert(response.industryResult.success?'Invention succeeded. Check station copies.':'Invention failed. One source run was spent.');});};r.append(b);}industry.append(r);}
 if(f.docked){const search=el('input'),select=el('select'),desc=el('p'),buy=el('button','Buy original…'),install=el('button','Quote job…'),me=el('button','Research ME…'),te=el('button','Research TE…');search.placeholder='Search recipes';search.setAttribute('aria-label','Search manufacturing recipes');select.setAttribute('aria-label','Manufacturing recipe');buy.type=install.type=me.type=te.type='button';const planRuns=el('input'),preview=el('button','Plan production'),report=el('div');
  const pilot=$('economy-pilot').value;
  if(industryDraft.pilot!==pilot||industryDraft.station!==f.system)industryDraft={pilot,station:f.system};
@@ -1321,7 +1375,7 @@ function pilotBridge(v,state){
  const nav=el('nav');nav.setAttribute('aria-label','Pilot shortcuts');
  for(const [group,links] of [
   ['Pilot',[['Academy','.academy'],['Skill library','.skill-library'],['Queue','.pilot-queue']]],
-  ['Hangar',[['Ships','.pilot-ships'],['Fitting','.pilot-fit'],['Drones','.pilot-drones']]],
+  ['Hangar',[['Ships','.pilot-ships'],['Inventory','.pilot-stock'],['Fitting','.pilot-fit'],['Drones','.pilot-drones']]],
   ['Operations',[['Missions','.pilot-missions'],['Patrol','.pilot-patrol'],['Sites','.pilot-sites'],['Fleets','.pilot-fleets']]],
   ['Economy',[['Industry','.pilot-industry'],['Trade','.pilot-commerce'],['Prices','.regional-market']]]
  ]){

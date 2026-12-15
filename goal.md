@@ -179,3 +179,6 @@ This is the persistent development checklist. Update it after each build using a
 
 ## Dev149 verification
 Windows Node 26.13.1 passed all 17 shared suites (235 PASS lines), 8 synthetic recovery checks, and Chromium account, training, shortcut and reload checks. Isolated training matched a simulated offline interval and 895 one-second steps.
+## Dev274 parity notes
+
+Shared data and relic scans now deploy eight physical Core Scanner Probes and require recovery before hacking or claiming. Patrol outcomes are retained independently of the active patrol row. Shared material indexes cover 7, 30 and 90 day windows, with daily ISK supply samples and bounded NPC payout adjustments under sustained supply growth. See ROADMAP.md for measured load coverage and remaining parity gaps.

@@ -1,4 +1,8 @@
-# EvE-Offline-IDLEL3S v0.3G-dev273 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev274 — release roadmap
+
+## Current parity priorities
+
+Dev274 restores eight reusable scanner probes after each completed core scan, records patrol outcomes independently of the current patrol row, adds 7/30/90 day market comparisons and supply tracking, and introduces a short authenticated gateway load runner. These are incremental parity and observability steps. Shared and isolated simulation still differ.
 
 ## Shared-world audit
 
@@ -11,15 +15,22 @@ Dev273 reviews the goal.md gates. Earlier entries below are historical. A passin
 | G05 Flight and custody | Flight, Repackage and Frontier cover travel, active ships and infrastructure. Repeat interrupted travel with several live clients and verify station and cargo custody. |
 | G06 Mining | Resources and Flight cover depletion, drones and extraction. Compare long offline runs with online cycles under contested belt demand. |
 | G07 Ships and training | Academy, Fitting and Weapons exercise eligibility, effects and queues. Forecasts are shared only for matching learned and projected levels. Timers remain per pilot. Exhaustive hull and module combinations remain unverified. |
-| G08 Production and PvE | Industry, Missions, Exploration and Progression cover shared workflows. Isolated game.js references abyssal, directional-scan, combat-probes and belt-threats without corresponding direct imports in shared modules. Trace equivalent actions and outcomes before declaring parity. |
-| G09 Economy | Commerce, Treasury, Matching and Market cover NPC demand, contracts, taxes and custody. Check the material index against live volume before further tuning. It cannot measure money supply or general inflation. |
-| G10 Combat and cooperation | Fleets, Combat, Wrecks and Frontier cover encounters, damage, loss, recovery and raids. Concurrent raid disconnects and settlement across server restarts need live verification. |
-| G12 Interface and scale | Headless Edge with fixture responses exercises desktop and narrow layouts. Physical mobile, simultaneous LAN sessions and the 24-hour run in LIVE-TEST.md remain open. |
+| G08 Production and PvE | Industry, Missions, Exploration and Progression cover shared workflows. Dev274 restores eight scan probes after site scans. Geometry based probe movement, full signature discovery, bookmarks, combat probes, dynamic anomalies and Abyssal instances remain gaps. |
+| G09 Economy | Seven, 30 and 90 day matched station indexes and shared ISK snapshots are live. Current faucet tracking names NPC market activity and patrol bounties. Mission, boss, event, construction and other issuance flows still need explicit categories. Dormant days have no snapshot. |
+| G10 Combat and cooperation | Combat outcomes now remain in a 12 entry per pilot history after patrols reset. Fleets, damage, support, loss, recovery and raids have direct suites. Insurance, clone recovery, public wreck rules, salvage specialization and PvP remain gaps. |
+| G12 Interface and scale | Headless Edge covers desktop and narrow layouts. Dev274's Windows gateway run exercised 8 accounts, 32 concurrent clients and 256 authenticated view/sale requests in 1.69 seconds, at 152 requests/s and 355 ms p95. This is a short local test, with no WAN, sustained load or broad combat traffic. Physical mobile and the 24-hour run in LIVE-TEST.md remain open. |
 | G13 Delivery | Run Release-Integrity and Release-Audit on the release tree. Optional artwork cache and deployment qualification are separate. |
 
-A local warm microbenchmark initialized 102 pilots in memory and serialized 50 successive full views for different fresh pilots. Mean elapsed time went from 7.39 to 6.03 ms in one comparison. This favors identical skill plans and excludes network, disk and browser time. Repeat with diverse trained pilots and concurrent clients before estimating capacity. Background tabs skip boss, chat and map requests until visible.
+A local warm microbenchmark initialized 102 pilots in memory and serialized 50 successive full views for different fresh pilots. Mean elapsed time went from 7.39 to 6.03 ms in one comparison. This favors identical skill plans and excludes network, disk and browser time. Repeat with diverse trained pilots and sustained concurrent clients before estimating capacity. Background tabs skip boss, chat and map requests until visible.
 
-To repeat the regression suite in PowerShell, run `node --test --test-concurrency=4 (Get-ChildItem *SelfTest.js -Name)` and `node Release-Recovery.js`.
+### Recommended missing features
+
+1. Shared signature scanning with probe formations, scan strength/deviation, reusable probe recovery, bookmarks and shared site discoveries. This closes the largest exploration play loop gap.
+2. Shared combat anomalies and Abyssal sites that use distinct encounter rules and cooperative fleet entry. Persist rewards and site ownership through restarts.
+3. Explicit daily tracking for every ISK source and sink, including missions, raids, events, corporations, construction and market fees. Add 30 minute and 24 hour multi-host load runs before any global balancing changes.
+4. Ship insurance and clone recovery, public salvage rules and persistent kill reports. These follow the newly durable NPC patrol history and existing wreck custody.
+
+To repeat the regression suite in PowerShell, run `node --test --test-concurrency=4 (Get-ChildItem *SelfTest.js -Name)`, `node Release-Recovery.js` and `node Concurrent-Multiplayer-Load.js`.
 
 ## Shared mission progression and industry
 

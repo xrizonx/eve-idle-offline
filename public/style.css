@@ -727,5 +727,8 @@ details[open]>.station-quote strong:before{content:'▾ '}
 .market-pulse strong{font-size:1.16rem;color:#ffdb96}
 .market-pulse small,.market-pulse span,.market-pulse p{color:#bfd6e6;line-height:1.5}
 .market-pulse>div>small{grid-column:1/-1}
+.market-pulse .market-pulse-supply{grid-column:1/-1}
+.combat-console details:has(>summary:first-child){margin-block:8px}
+.combat-console details>p{line-height:1.5;color:#bfd6e6}
 .pilot-bridge :focus-visible,[data-flight-action]:focus-visible{outline:2px solid #82f5dc;outline-offset:3px}
 .career-focus small{line-height:1.5;overflow-wrap:anywhere}

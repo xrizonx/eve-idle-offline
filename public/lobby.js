@@ -315,6 +315,7 @@ watch(fire,now=>{
 weapons.append(line);}const weaponRefresh=el('button','Refresh weapon status');weaponRefresh.type='button';weaponRefresh.onclick=()=>run(()=>refreshEconomy());weapons.append(weaponRefresh);state.append(weapons);
 const combat=el('details');combat.open=economyCombatOpen||inCombat;combat.ontoggle=()=>{economyCombatOpen=combat.open;};const combatState=f.combat,patrol=combatState.patrol;combat.classList.add('combat-console');
 combat.append(el('summary','NPC patrol · '+(patrol?.status||'Available')),patrolVitals(combatState));
+if(combatState.history?.length){const log=el('details');log.append(el('summary','Recent combat record · '+combatState.history.length));for(const entry of combatState.history){const row=el('p');row.textContent=entry.faction+' · '+entry.result+' · '+entry.system+' · '+entry.waves+' wave'+(entry.waves===1?'':'s')+' · '+(entry.risk?'Hull at risk · ':'')+entry.bounty.toLocaleString()+' ISK · '+new Date(entry.finished_at).toLocaleString();log.append(row);}combat.append(log);}
 const rules=el('details');
 rules.append(el('summary','Patrol rules and loss risks'),el('p','Each nonlethal attack triggers a response. Destroying the escort cuts return fire by 30%. There are no offline attacks. Standard defeat leaves 1 hull HP and drones recall at 1 HP. Loss-enabled patrols can destroy drones and your hull. You return in an empty Corvette and have 24 hours to recover the wreck.'));
 combat.append(rules);
@@ -551,10 +552,11 @@ if(patrol?.support){
   return !reason&&now<ready;
  });
 }if(f.docked)combatButton((combatState.droneRepairCost?'Repair ship and drones · ':'Repair ship · ')+combatState.repairCost+' ISK','repair-ship',{price:combatState.repairCost},!combatState.repairCost||v.wallet<combatState.repairCost);if(patrol?.risk)combat.append(el('p','Loss-enabled encounter: hull destruction possible.'));combat.classList.add('pilot-patrol');state.append(combat);const wreckPanel=el('details');wreckPanel.append(el('summary','Owned wrecks · '+f.wrecks.length),el('p','Recover within 24 hours, undocked in the same system. Cargo capacity applies.'));for(const wreck of f.wrecks){wreckPanel.append(el('p',wreck.kind+' · '+wreck.system+' · expires '+new Date(wreck.expires).toLocaleString()));for(const x of wreck.items){const line=el('div');line.className='lobby-archive-row';line.append(el('span',x.asset+' × '+x.amount));const qty=el('input');qty.type='number';qty.min='1';qty.max=String(x.amount);qty.value=String(Math.min(x.amount,1000000));qty.setAttribute('aria-label','Loot quantity');const b=el('button','Recover');b.type='button';b.disabled=f.docked||!!f.travel||!!v.readyAt||inCombat||f.system!==wreck.system;b.onclick=()=>run(async()=>{await economyAction('loot-wreck',{ship:f.activeShip,wreck:wreck.id,asset:x.asset,quantity:Number(qty.value)});await refreshEconomy();});line.append(qty,b);wreckPanel.append(line);}}state.append(wreckPanel);
-const exp=el('details');exp.className='pilot-sites';exp.open=!!f.exploration.pending;const guidebook=el('details'),sites=el('div');sites.className='site-grid';exp.append(el('summary','Exploration, ice and gas'),guidebook,sites);guidebook.append(el('summary','Equipment and reset guide'),el('p','Recover salvage at wormhole entrances. Inside C1–C6, scan archives with a Data Analyzer and probe launcher. Combine Sleeper Data and Fullerite Condensate to manufacture decryptors. Gas clouds and wormhole entrances appear below 0.5 security and reset every 30 minutes. Other stocks reset daily. Scanning consumes one cargo probe; fitted launcher and matching analyzer required. Ice uses fitted harvesters and the resource hold.'));const explorationPending=f.exploration.pending;function expButton(label,action,kind,disabled,parent=exp){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=()=>run(async()=>{await economyAction(action,{ship:f.activeShip,kind});await refreshEconomy();});parent.append(b);return b;}if(explorationPending){exp.append(el('p',explorationPending.kind+' · '+(explorationPending.expired?'Expired':new Date(explorationPending.ready_at).toLocaleTimeString())));const extraction=['wormhole','gas','archive'].includes(explorationPending.kind);
+const exp=el('details');exp.className='pilot-sites';exp.open=!!f.exploration.pending;const guidebook=el('details'),sites=el('div');sites.className='site-grid';exp.append(el('summary','Exploration, ice and gas'),guidebook,sites);guidebook.append(el('summary','Equipment and reset guide'),el('p','Recover salvage at wormhole entrances. Inside C1–C6, scan archives with a Data Analyzer and probe launcher. Combine Sleeper Data and Fullerite Condensate to manufacture decryptors. Gas clouds and wormhole entrances appear below 0.5 security and reset every 30 minutes. Other stocks reset daily. Core scans deploy eight reusable cargo probes; recover them after scanning before hacking or claiming the site. Ice uses fitted harvesters and the resource hold.'));const explorationPending=f.exploration.pending;function expButton(label,action,kind,disabled,parent=exp){const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=()=>run(async()=>{await economyAction(action,{ship:f.activeShip,kind});await refreshEconomy();});parent.append(b);return b;}if(explorationPending){exp.append(el('p',explorationPending.kind+' · '+(explorationPending.expired?'Expired':new Date(explorationPending.ready_at).toLocaleTimeString())));const extraction=['wormhole','gas','archive'].includes(explorationPending.kind);
  const estimate=el('p');if(extraction)exp.append(estimate);
  const grid=explorationPending.hack;
  if(grid)exp.append(hackingGrid(grid,f.activeShip,explorationPending.kind));
+ if(explorationPending.probes){const recover=expButton('Recover eight scan probes','recover-exploration',explorationPending.kind,true);watch(recover,now=>{const wait=explorationPending.ready_at-now;recover.disabled=wait>0;recover.textContent=wait>0?'Recover in '+remainingTime(wait):'Recover eight scan probes';return wait>0;});}
  const claimOutput=expButton('Claim output','claim-exploration',explorationPending.kind,true);
  const op=explorationPending;
  const unlockGrid=['data','relic'].includes(op.kind)&&!grid&&v.now<op.ready_at;
@@ -566,7 +568,7 @@ const exp=el('details');exp.className='pilot-sites';exp.open=!!f.exploration.pen
    const units=Math.min(op.maximum,cycles*op.rate);
    estimate.textContent=expired?'Site reset. Cancel to start again.':'Up to '+units+' / '+op.maximum+' units · '+op.rate+' per 10 s · Claim ends extraction. Shared stock may change.';
   }
-  claimOutput.disabled=expired||left>0||!!grid&&grid.status!=='won';
+  claimOutput.disabled=expired||left>0||!!explorationPending.probes||!!grid&&grid.status!=='won';
   claimOutput.textContent=expired?'Expired':left>0?'Ready in '+remainingTime(left):unlockGrid?'Open hacking grid':'Claim output';
   return !expired&&(left>0||extraction);
  });expButton('Cancel operation','cancel-exploration',explorationPending.kind,false);const refresh=el('button','Refresh site status');refresh.type='button';refresh.onclick=()=>run(()=>refreshEconomy());exp.append(refresh);}else for(const site of f.exploration.sites){
@@ -1311,7 +1313,7 @@ function vendorBoard(v){
   for(const q of rows){
    const row=el('article'),copy=el('div'),select=el('button','View market');
    copy.append(el('strong',q.asset+' · '+(inventory.get(q.asset)||0).toLocaleString()+' owned'),
-    el('small',(q.discount?(q.scarce?'Low supply · ':'')+'Ask −'+q.askDiscount+'% · '+(q.saturated?'Low demand · ':'')+'Bid −'+q.bidDiscount+'% · Daily quota +'+q.quotaBonus+'% · ':'')+'Bid '+q.sellPrice.toLocaleString()+' ISK × '+q.availableToSell.toLocaleString()+
+    el('small',(q.discount?(q.scarce?'Low supply · ':'')+'Ask −'+q.askDiscount+'% · '+(q.saturated?'Low demand · ':'')+'Bid −'+q.bidDiscount+'% · Daily quota +'+q.quotaBonus+'% · ':'')+(q.faucetAdjustment?'Inflation control −'+q.faucetAdjustment+' pp · ':'')+'Bid '+q.sellPrice.toLocaleString()+' ISK × '+q.availableToSell.toLocaleString()+
     ' · Ask '+q.buyPrice.toLocaleString()+' ISK × '+q.availableToBuy.toLocaleString()));
    select.type='button';select.setAttribute('aria-label','View market for '+q.asset);
    select.onclick=()=>run(async()=>{
@@ -2160,20 +2162,25 @@ function universeMap(v,bridge){
 function marketPulse(v){
  const box=el('details'),body=el('div'),status=el('p');
  box.className='market-pulse';status.setAttribute('role','status');
- box.append(el('summary','Market pulse · Weekly price trends'),status,body);
+ box.append(el('summary','Market pulse · Long-term trends'),status,body);
  let busy=false;
  box.ontoggle=async()=>{
   if(!box.open||busy)return;
   busy=true;body.replaceChildren();status.textContent='Checking settled trades…';
   try{
-   const {day,series}=await economyAction('economy-pulse',{pilot:v.pilot});
-   status.textContent='Seven days ending '+new Date((day-1)*86400000).toISOString().slice(0,10)+' UTC vs the preceding week. Same stations and materials, at least three matches required.';
-   series.forEach(({materials,percent},i)=>{
+   const {day,series,longSeries,supply,flows}=await economyAction('economy-pulse',{pilot:v.pilot});
+   status.textContent='Updated '+new Date(day*86400000).toISOString().slice(0,10)+' UTC. Each period compares matched stations and traded materials.';
+   const horizons=[['7 day',series],['30 day',longSeries?.[0]||[]],['90 day',longSeries?.[1]||[]]];
+   for(const [label,values] of horizons)values.forEach(({materials,percent},i)=>{
     const card=el('article');
-    card.append(el('small',i?'NPC trades':'Player trades'),el('strong',percent==null?'Insufficient history':(percent>0?'+':'')+percent+'%'),el('span',materials+' / 5 materials matched'));
+    card.append(el('small',(i?'NPC':'Player')+' · '+label),el('strong',percent==null?'Insufficient history':(percent>0?'+':'')+percent+'%'),el('span',materials+' / 5 materials matched'));
     body.append(card);
    });
-   body.append(el('small','Veldspar, Scordite, Tritanium, Pyerite and Mexallon. This tracks material prices only. Thin trading can distort the result.'));
+   const metrics=el('article');metrics.className='market-pulse-supply';
+   const change=x=>x?((x.percent>0?'+':'')+x.percent+'% over '+x.days+' sampled days'):'No baseline yet';
+   metrics.append(el('small','Shared ISK supply'),el('strong',supply.isk.toLocaleString()+' ISK'),el('span','30 days · '+change(supply.change30)),el('span','90 days · '+change(supply.change90)));
+   metrics.append(el('span','NPC market issued '+flows.npc_market_issued.toLocaleString()+' · removed '+flows.npc_market_removed.toLocaleString()+' ISK in 30 days'),el('span','Patrol bounties '+flows.patrol_bounties.toLocaleString()+' ISK in 30 days · '+supply.samples+' daily supply samples'));
+   body.append(metrics,el('small','Material prices use Veldspar, Scordite, Tritanium, Pyerite and Mexallon. NPC bid reductions respond to sustained money supply growth above 10% per 30-day sample, capped at 15 percentage points. The signal is an index, and thin trading can distort it.'));
   }catch(e){status.textContent='Prices unavailable. Close and reopen to retry.';}
   finally{busy=false;}
  };

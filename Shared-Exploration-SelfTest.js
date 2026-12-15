@@ -15,7 +15,7 @@ check('missing site skills and fittings are identified',()=>{
  assert.ok(site('relic').missing.includes('Relic Analyzer I'));
 });
 check('docked and missing equipment denied',()=>{assert.throws(()=>op('start-exploration'));act('undock');assert.throws(()=>op('start-exploration'));act('dock');});
-for(const id of ['p','q']){skill(id,'Astrometrics',1);skill(id,'Exploration',1);seed(id,'Core Probe Launcher I',1);seed(id,'Data Analyzer I',1);seed(id,'Core Scanner Probe I',5);act('fit-module',{ship:ship(id),asset:'Core Probe Launcher I'},id);act('fit-module',{ship:ship(id),asset:'Data Analyzer I'},id);act('load',{asset:'Core Scanner Probe I',quantity:5},id);act('undock',{},id);}
+for(const id of ['p','q']){skill(id,'Astrometrics',1);skill(id,'Exploration',1);seed(id,'Core Probe Launcher I',1);seed(id,'Data Analyzer I',1);seed(id,'Core Scanner Probe I',8);act('fit-module',{ship:ship(id),asset:'Core Probe Launcher I'},id);act('fit-module',{ship:ship(id),asset:'Data Analyzer I'},id);act('load',{asset:'Core Scanner Probe I',quantity:8},id);act('undock',{},id);}
 check('offline scan timing and training goals',()=>{
  assert.equal(site('data').duration,9000);
  assert.equal(site('data').training,null);
@@ -23,7 +23,7 @@ check('offline scan timing and training goals',()=>{
  assert.equal(site('data').duration,8100);
  assert.deepEqual(site('relic').missing,['Relic Analyzer I']);
 });
-check('probe consumption, replay, incompatible analyzer and receipt binding',()=>{const args={requestId:'exploration-start-replay'};assert.throws(()=>op('start-exploration','relic'));op('start-exploration','data','p',args);assert(op('start-exploration','data','p',args).replayed);assert.equal(qty('Core Scanner Probe I'),4);assert.throws(()=>op('start-exploration','relic','p',args));assert.throws(()=>op('claim-exploration'));});
+check('eight probes deploy once, return after scan and gate site access',()=>{const args={requestId:'exploration-start-replay'};assert.throws(()=>op('start-exploration','relic'));op('start-exploration','data','p',args);assert(op('start-exploration','data','p',args).replayed);assert.equal(qty('Core Scanner Probe I'),0);assert.throws(()=>op('start-exploration','relic','p',args));ready('p');assert.throws(()=>op('claim-exploration'),/Recover scan probes/);assert.equal(op('recover-exploration').explorationResult.recovered,8);assert.equal(qty('Core Scanner Probe I'),8);assert.throws(()=>op('recover-exploration'));});
 check('training mid-scan preserves the pending deadline',()=>{
  const deadline=pending('p').ready_at;
  skill('p','Astrometrics',3);
@@ -33,6 +33,7 @@ check('training mid-scan preserves the pending deadline',()=>{
 check('active operation blocks mining, docking, travel and other account',()=>{assert.throws(()=>act('start-mining'));assert.throws(()=>act('dock'));assert.throws(()=>act('jump',{system:'Perimeter'}));assert.throws(()=>act('claim-exploration',{ship:ship('p'),kind:'data'},'p','b'));});
 check('restart preserves pending scan',()=>{const before=pending('p');db.close();start();reopen();assert.deepEqual(pending('p'),before);});
 function solve(id){
+ if(pending(id).probes)op('recover-exploration','data',id);
  // Fixed test seed to exercise actual moves without flaky random boards.
  db.prepare("UPDATE world_site_hacks SET seed='fixture' WHERE pilot=?").run(id);
  const row=db.prepare('SELECT * FROM world_site_hacks WHERE pilot=?').get(id);

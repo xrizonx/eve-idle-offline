@@ -1,3 +1,6 @@
+## v0.3G-dev274
+Restore reusable exploration probes, record combat history, monitor long-term supply and test concurrent gateway traffic.
+
 ## v0.3G-dev273
 Guide career milestones, compare weekly material prices, tune saturated bids and reduce shared view overhead.
 

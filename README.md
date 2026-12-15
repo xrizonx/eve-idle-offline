@@ -1,8 +1,12 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev273
+# EvE-Offline-IDLEL3S — v0.3G-dev274
+
+## Multiplayer load check
+
+Run `node Concurrent-Multiplayer-Load.js` to start an isolated local gateway, create temporary shared pilots, and send authenticated requests from 32 concurrent clients. The test deletes only its temporary profile directory when it exits. Results cover one local process and a short view and NPC trading workload. Use `LIVE-TEST.md` for the separate sustained server qualification.
 
 ## First flight
 
-In a shared pilot's Command centre, open Career paths and achievements and track a career. For mining, use Find undock controls, undock and follow Survey belt. Start a cycle, claim the ore and dock. Move your ore to station stock, then open Trade to check the bid before selling. The Academy and Queue shortcuts let you train while working on the next title. Market pulse compares two completed weeks of trades. See [the parity review](ROADMAP.md#shared-world-audit) for test coverage and limitations.
+In a shared pilot's Command centre, open Career paths and achievements and track a career. For mining, use Find undock controls, undock and follow Survey belt. Start a cycle, claim the ore and dock. Move your ore to station stock, then open Trade to check the bid before selling. The Academy and Queue shortcuts let you train while working on the next title. Market pulse compares 7, 30 and 90 day material prices and shared ISK supply. See [the parity review](ROADMAP.md#shared-world-audit) for test coverage and limitations.
 
 ## Shared mission progression and industry
 

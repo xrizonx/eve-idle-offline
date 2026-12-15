@@ -1,10 +1,14 @@
-# Shared economy — dev273
+# Shared economy — dev274
 
-## Market pulse and demand
+## Long-term economy pulse
 
-The authenticated economy-pulse action returns the UTC day and two aggregate series in player, NPC order. It compares days −7 through −1 with −14 through −8. For each of five materials, compare volume-weighted prices at stations with trades in both windows. Use the geometric mean of station ratios within each material, then the geometric mean across matched materials. Fewer than three materials yields a null change. Each server process caches the aggregate until UTC midnight. No pilot balances are exposed. A change in trade direction, thin volume or coordinated trades can move the indicator. Do not use it alone to adjust payouts.
+The authenticated economy-pulse action returns 7, 30 and 90 day matched price indexes for player and NPC trades. Each window compares its latest period with the preceding equal-length period. A material counts when the same station has volume in both windows. Station volume-weighted price ratios are averaged geometrically by material, then across materials. Fewer than three matched materials gives a null index. The five tracked materials are Veldspar, Scordite, Tritanium, Pyerite and Mexallon.
 
-After NPC purchases reach 75% of local refined mineral quota, the bid discount increases from 5 to 13 percentage points, previously 10. This reduces the incentive to sell bulk surplus into saturated stations. The first tranche, raw ore, hub prices, taxes and player trades are unchanged. Integer rounding may leave low-value bids unchanged. Review volumes and station spreads after two full weeks.
+Shared ISK supply sums every ISK balance in the shared ledger, including escrow and corporation accounts. A daily supply snapshot is taken on the first shared market quote or economy-pulse query of an active UTC day. The view reports change against the most recent sample at least 30 or 90 days old and the last 90 sampled days. Dormant days have no sample. Daily flows separately record NPC market ISK issued and removed, and patrol bounties. Other issuance and removal categories remain unclassified in the flow breakdown, though their balances are included in the supply total.
+
+When measured supply has grown more than 10% against the 30 day snapshot, NPC payouts for player sales fall by 0.5 percentage points per additional percentage point of growth, up to 15 points. This is a bounded balancing response with integer ISK quotes. NPC purchase prices, player orders, mission and boss awards, taxes and corporation transfers are unaffected. The change is shown in the NPC bid quote. Price indexes are sensitive to sparse or coordinated trading, and the control only observes one world supply measure. Review trends and transaction volume over time before changing thresholds.
+
+After NPC purchases reach 75% of local refined mineral quota, the bid discount increases from 5 to 13 percentage points. The first tranche, raw ore, hub prices, taxes and player trades are unchanged. Integer rounding can leave low-value bids unchanged.
 
 ## Shared mission progression and industry
 

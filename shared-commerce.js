@@ -16,7 +16,25 @@ function open(db,{saleTax=()=>null,surge=()=>false,deliveryRoom}={}){
  db.exec(`CREATE TABLE IF NOT EXISTS world_npc_vendor_usage(station TEXT NOT NULL,asset TEXT NOT NULL,day INTEGER NOT NULL,sold INTEGER NOT NULL CHECK(sold>=0),bought INTEGER NOT NULL CHECK(bought>=0),PRIMARY KEY(station,asset));
  CREATE TABLE IF NOT EXISTS world_direct_trades(id TEXT PRIMARY KEY,sender TEXT NOT NULL REFERENCES world_ledger_accounts(id),recipient TEXT NOT NULL REFERENCES world_ledger_accounts(id),station TEXT NOT NULL,give_asset TEXT NOT NULL,give_qty INTEGER NOT NULL CHECK(give_qty>0),want_asset TEXT NOT NULL,want_qty INTEGER NOT NULL CHECK(want_qty>0),expires INTEGER NOT NULL,status TEXT NOT NULL CHECK(status IN ('pending','completed','cancelled','declined','expired')));
  CREATE INDEX IF NOT EXISTS world_trade_sender ON world_direct_trades(sender,status,expires);
- CREATE INDEX IF NOT EXISTS world_trade_recipient ON world_direct_trades(recipient,status,expires);`);
+ CREATE INDEX IF NOT EXISTS world_trade_recipient ON world_direct_trades(recipient,status,expires);
+ CREATE TABLE IF NOT EXISTS world_economic_supply(day INTEGER PRIMARY KEY,isk INTEGER NOT NULL CHECK(isk>=0));
+ CREATE TABLE IF NOT EXISTS world_economic_flows(day INTEGER PRIMARY KEY,npc_market_issued INTEGER NOT NULL DEFAULT 0,npc_market_removed INTEGER NOT NULL DEFAULT 0,patrol_bounties INTEGER NOT NULL DEFAULT 0);`);
+ const supplySnapshot=db.prepare("INSERT OR IGNORE INTO world_economic_supply(day,isk) SELECT ?,COALESCE(SUM(amount),0) FROM world_ledger_balances WHERE asset='ISK'");
+ const supplyAt=db.prepare('SELECT day,isk FROM world_economic_supply WHERE day<=? ORDER BY day DESC LIMIT 1');
+ const supplyNow=db.prepare("SELECT COALESCE(SUM(amount),0) isk FROM world_ledger_balances WHERE asset='ISK'");
+ const supplyFlow=db.prepare(`INSERT INTO world_economic_flows VALUES(?,?,?,?) ON CONFLICT(day) DO UPDATE SET
+  npc_market_issued=npc_market_issued+excluded.npc_market_issued,
+  npc_market_removed=npc_market_removed+excluded.npc_market_removed,
+  patrol_bounties=patrol_bounties+excluded.patrol_bounties`);
+ let observedDay=-1,observedAt=0,observedSupply=0,priorSupply=null;
+ function macro(now=Date.now()){
+  const day=Math.floor(now/DAY);
+  if(day!==observedDay){supplySnapshot.run(day);priorSupply=supplyAt.get(day-30)||null;observedDay=day;observedAt=0;}
+  if(now-observedAt>=30000){observedSupply=supplyNow.get().isk;observedAt=now;}
+  const growth=priorSupply?.isk>0?(observedSupply/priorSupply.isk-1)*100:null;
+  return {day,isk:observedSupply,baseline:priorSupply?.isk??null,baselineDay:priorSupply?.day??null,growth30:growth,
+   faucetAdjustment:growth===null?0:Math.min(15,Math.max(0,Math.round((growth-10)*2)/4))};
+ }
  const active=db.prepare('SELECT p.id,p.name,p.account_id,f.system,f.docked,f.arrival_at FROM pilots p JOIN accounts a ON a.id=p.account_id JOIN world_flight_pilots f ON f.pilot=p.id WHERE p.id=? AND a.suspended=0');
  const put=db.prepare('INSERT INTO world_ledger_balances VALUES(?,?,?,?) ON CONFLICT(owner,asset,location) DO UPDATE SET amount=excluded.amount');
  const usage=db.prepare('SELECT day,sold,bought FROM world_npc_vendor_usage WHERE station=? AND asset=?');
@@ -148,7 +166,7 @@ function open(db,{saleTax=()=>null,surge=()=>false,deliveryRoom}={}){
   // Reduce the final tranche of local refined mineral payouts after heavy selling.
   const pressure=discount===5?8:5;
   const bidDiscount=discount+(saturated?pressure:0);
-  const bidAt=d=>Math.max(1,Math.floor(base*(100-d)/100*(100-margin)/100));
+  const fiscal=macro(now),bidAt=d=>Math.max(1,Math.floor(base*(100-d-fiscal.faucetAdjustment)/100*(100-margin)/100));
   const sellPrice=bidAt(bidDiscount);
   const scarce=discount>0&&sold*4>=limit*3;
   const askDiscount=scarce?discount/2:discount;
@@ -159,7 +177,7 @@ function open(db,{saleTax=()=>null,surge=()=>false,deliveryRoom}={}){
   const askLimit=discount&&!scarce?threshold:limit,bidLimit=discount&&!saturated?threshold:limit;
   const nextAsk=askLimit<limit?{price:askAt(discount/2),amount:limit-askLimit}:null;
   const nextBid=bidLimit<limit?{price:bidAt(discount+pressure),amount:limit-bidLimit}:null;
-  const terms={station:p.station,asset,day,buyPrice,sellPrice,limit};return {...terms,nextAsk,nextBid,sold,bought,discount,askDiscount,bidDiscount,saturated,scarce,quotaBonus,availableToBuy:Math.max(0,askLimit-sold),availableToSell:Math.max(0,bidLimit-bought),quote:hash(terms),resetAt:(day+1)*DAY};
+  const terms={station:p.station,asset,day,buyPrice,sellPrice,limit,faucetAdjustment:fiscal.faucetAdjustment};return {...terms,nextAsk,nextBid,sold,bought,discount,askDiscount,bidDiscount,saturated,scarce,quotaBonus,faucetAdjustment:fiscal.faucetAdjustment,availableToBuy:Math.max(0,askLimit-sold),availableToSell:Math.max(0,bidLimit-bought),quote:hash(terms),resetAt:(day+1)*DAY};
  }
  function state(p,item){const now=Date.now();const nearby=db.prepare(`SELECT p.id,p.name FROM pilots p JOIN accounts a ON a.id=p.account_id JOIN world_flight_pilots f ON f.pilot=p.id WHERE p.account_id<>? AND a.suspended=0 AND f.system=? AND f.docked=1 AND f.arrival_at=0 ORDER BY p.name,p.id LIMIT 128`).all(active.get(p.id)?.account_id,p.station);
   const pending=db.prepare(`SELECT t.*,COALESCE(s.name,'Unavailable pilot') senderName,COALESCE(r.name,'Unavailable pilot') recipientName FROM world_direct_trades t LEFT JOIN pilots s ON s.id=t.sender LEFT JOIN pilots r ON r.id=t.recipient WHERE (t.sender=? OR t.recipient=?) AND t.status='pending' AND t.expires>? ORDER BY t.expires,t.id LIMIT 40`).all(p.id,p.id,now);
@@ -178,6 +196,7 @@ function open(db,{saleTax=()=>null,surge=()=>false,deliveryRoom}={}){
    const sold=q.sold+(buying?n:0),bought=q.bought+(buying?0:n);
    db.prepare('INSERT INTO world_npc_vendor_usage VALUES(?,?,?,?,?) ON CONFLICT(station,asset) DO UPDATE SET day=excluded.day,sold=excluded.sold,bought=excluded.bought').run(p.station,a.asset,q.day,sold,bought);
    record(a.asset,p.station,1,n,unit,now);
+   supplyFlow.run(q.day,buying?0:value,buying?value:0,0);
    return {asset:a.asset,quantity:n,unit,value,tax:tax?.amount||0,side:buying?'buy':'sell'};
   }
   if(a.action==='trade-offer'){
@@ -241,6 +260,6 @@ function open(db,{saleTax=()=>null,surge=()=>false,deliveryRoom}={}){
     cost:first*(q?.buyPrice||0)+second*(q?.nextAsk?.price||0)};
   });
  }
- return {state,act,board,npc,regional,sourceCosts};
+ return {state,act,board,npc,regional,sourceCosts,metrics:macro,recordFlow:(now,issued=0,removed=0,bounties=0)=>supplyFlow.run(Math.floor(now/DAY),issued,removed,bounties)};
 }
 module.exports={open,stockItems};

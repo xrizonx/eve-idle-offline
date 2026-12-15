@@ -9,8 +9,8 @@ const quote=(p='p',item='Tritanium')=>view(p,item).commerce.npc;const offer=(ext
 const reopen=()=>{db.close();db=new DatabaseSync(file);db.exec('PRAGMA foreign_keys=ON');e=open(db);};
 try{db.exec("PRAGMA foreign_keys=ON; CREATE TABLE accounts(id TEXT PRIMARY KEY,suspended INTEGER); CREATE TABLE pilots(id TEXT PRIMARY KEY,account_id TEXT,name TEXT,slot INTEGER); INSERT INTO accounts VALUES('a',0),('b',0),('c',0); INSERT INTO pilots VALUES('p','a','Pilot',1),('q','b','Other',1),('r','c','Third',1),('s','a','Alt',2);");e=open(db);for(const p of Object.keys(owner)){db.exec('BEGIN');e.init(p);db.exec('COMMIT');}
 pass('catalog inputs and quote spread, no packaged hull supply',()=>{assert(stockItems.has('Tritanium'));assert(stockItems.has('Megacyte'));assert(!stockItems.has('Packaged Venture'));assert.equal(quote().buyPrice,14);assert.equal(quote().sellPrice,4);assert.equal(quote('p','Packaged Venture'),null);});
-pass('NPC purchase debits ISK and credits stock exactly once',()=>{const q=quote(),r={asset:q.asset,quantity:10,quote:q.quote,requestId:'npc-purchase-replay-001'};act('npc-buy',r);assert(act('npc-buy',r).replayed);assert.equal(balance('p','ISK'),99860);assert.equal(balance('p','Tritanium'),10);assert.throws(()=>act('npc-buy',{...r,quantity:11}));assert.equal(quote('q').availableToBuy,q.availableToBuy-10);});
-pass('NPC sales and invalid quotes, quantity, balance',()=>{const q=quote();assert.throws(()=>act('npc-sell',{asset:q.asset,quantity:11,quote:q.quote}));assert.throws(()=>act('npc-buy',{asset:q.asset,quantity:1,quote:'fake'}));assert.throws(()=>act('npc-buy',{asset:q.asset,quantity:-1,quote:q.quote}));act('npc-sell',{asset:q.asset,quantity:5,quote:q.quote});assert.equal(view().careers.trade,5*q.sellPrice);assert.equal(balance('p','Tritanium'),5);assert.equal(balance('p','ISK'),99880);assert.equal(quote('q').availableToSell,q.availableToSell-5);});
+pass('NPC purchase debits ISK and credits stock exactly once',()=>{const q=quote(),r={asset:q.asset,quantity:10,quote:q.quote,requestId:'npc-purchase-replay-001'};act('npc-buy',r);assert(act('npc-buy',r).replayed);assert.equal(balance('p','ISK'),99860);assert.equal(balance('p','Tritanium'),10);assert.throws(()=>act('npc-buy',{...r,quantity:11}));assert.equal(quote('q').availableToBuy,q.availableToBuy-10);const flow=db.prepare('SELECT npc_market_removed FROM world_economic_flows WHERE day=?').get(q.day);assert.equal(flow.npc_market_removed,140);});
+pass('NPC sales and invalid quotes, quantity, balance',()=>{const q=quote();assert.throws(()=>act('npc-sell',{asset:q.asset,quantity:11,quote:q.quote}));assert.throws(()=>act('npc-buy',{asset:q.asset,quantity:1,quote:'fake'}));assert.throws(()=>act('npc-buy',{asset:q.asset,quantity:-1,quote:q.quote}));act('npc-sell',{asset:q.asset,quantity:5,quote:q.quote});assert.equal(view().careers.trade,5*q.sellPrice);assert.equal(balance('p','Tritanium'),5);assert.equal(balance('p','ISK'),99880);assert.equal(quote('q').availableToSell,q.availableToSell-5);const flow=db.prepare('SELECT npc_market_issued FROM world_economic_flows WHERE day=?').get(q.day);assert.equal(flow.npc_market_issued,20);});
 pass('shared station quotas and lazy UTC reset',()=>{const q=quote();db.prepare('UPDATE world_npc_vendor_usage SET sold=?,bought=? WHERE station=? AND asset=?').run(q.limit,q.limit,'Jita',q.asset);assert.throws(()=>act('npc-buy',{asset:q.asset,quantity:1,quote:q.quote},'q'));assert.throws(()=>act('npc-sell',{asset:q.asset,quantity:1,quote:q.quote}));db.prepare('UPDATE world_npc_vendor_usage SET day=day-1').run();assert.equal(quote().availableToBuy,q.limit);act('npc-buy',{asset:q.asset,quantity:1,quote:q.quote});assert.equal(quote().availableToBuy,q.limit-1);});
 pass('NPC and direct offers require docked pilot',()=>{act('undock');assert.throws(()=>act('npc-buy',{asset:'Tritanium',quantity:1,quote:quote().quote}));assert.throws(()=>offer());act('dock');});
 pass('same-account, unknown and invalid trade terms rejected',()=>{assert.throws(()=>offer({target:'s'}));assert.throws(()=>offer({target:'fake'}));assert.throws(()=>offer({giveAsset:'__proto__'}));assert.throws(()=>offer({wantAsset:'Veldspar'}));assert.throws(()=>offer({giveQty:101}));assert(!view().commerce.nearby.some(x=>x.id==='s'));});
@@ -266,12 +266,22 @@ pass('courier reserves hold, restores expired escrow and requires original ship 
 pass('restart persists completed state, quota and foreign keys',()=>{const avail=quote().availableToBuy;reopen();assert.equal(quote().availableToBuy,avail);assert.equal(db.prepare('SELECT status FROM world_direct_trades WHERE id=?').get(trade).status,'completed');assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});
 pass('weekly matched basket separates counterparties and ignores incomplete days',()=>{
  const add=require('./shared-market').history(db),day=Math.floor(Date.now()/86400000);
+ const baseBid=quote('q','Tritanium').sellPrice;
  for(const asset of ['Veldspar','Tritanium','Mexallon']){
   for(const [age,price] of [[14,10],[7,11],[0,100]])add(asset,'Jita',0,10,price,(day-age)*86400000);
   add(asset,'Perimeter',0,10,99,(day-2)*86400000);
   add(asset,'Jita',1,10,30,(day-10)*86400000);
+  for(const [age,price] of [[135,80],[45,100],[35,110],[25,120]])add(asset,'Jita',0,10,price,(day-age)*86400000);
  }
- assert.deepEqual(act('economy-pulse').series,[{materials:3,percent:10},{materials:0,percent:null}]);
+ const weekly=act('economy-pulse');
+ assert.deepEqual(weekly.series,[{materials:3,percent:10},{materials:0,percent:null}]);
+ assert.equal(weekly.longSeries[0][0].materials,3);assert.notEqual(weekly.longSeries[0][0].percent,null);
+ assert.equal(weekly.longSeries[1][0].materials,3);assert.notEqual(weekly.longSeries[1][0].percent,null);
+ const total=db.prepare("SELECT SUM(amount) amount FROM world_ledger_balances WHERE asset='ISK'").get().amount;
+ db.prepare('INSERT OR REPLACE INTO world_economic_supply VALUES(?,?)').run(day-30,Math.floor(total*.8));
+ db.prepare('INSERT OR REPLACE INTO world_economic_supply VALUES(?,?)').run(day-90,Math.floor(total*.5));
+ reopen();const pulse=act('economy-pulse');assert.equal(pulse.supply.change30.days,30);assert(pulse.supply.change30.percent>24.9&&pulse.supply.change30.percent<25.1);assert.equal(pulse.supply.change90.days,90);assert(pulse.supply.change90.percent>99&&pulse.supply.change90.percent<101);
+ const quoteAfter=quote('q','Tritanium');assert.equal(quoteAfter.faucetAdjustment,7.5);assert(quoteAfter.sellPrice<baseBid);assert.equal(pulse.supply.history.length,2);
  assert.throws(()=>e.act('a',{action:'economy-pulse',pilot:'q'}));
 });
 console.log('TOTAL '+n);

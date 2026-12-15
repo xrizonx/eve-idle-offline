@@ -213,6 +213,22 @@ pass('history includes two annual windows and excludes future and older buckets'
  const ages=act('regional-book',{item}).history.map(h=>today-h.day).filter(Boolean);
  assert.deepEqual(ages,[30,90,364,365,729]);
 });
+pass('escrow funds asynchronous procurement, blocks self-dealing and pays once',()=>{
+ const asset='Tritanium',before=balance('p','ISK'),stock=balance('p',asset);
+ const post={asset,quantity:50,wantQty:200,requestId:'contract-create-0000001'};
+ const {contract}=act('post-contract',post);
+ assert(act('post-contract',post).replayed);assert.equal(balance('p','ISK'),before-200);
+ const fill={trade:contract,requestId:'contract-fill-0000001'};
+ assert.throws(()=>act('fill-contract',fill,'s'));
+ assert.throws(()=>act('cancel-contract',fill,'q'));
+ fund('q',asset,1);assert.throws(()=>act('fill-contract',fill,'q'));
+ fund('q',asset,50);reopen();const wallet=balance('q','ISK');
+ act('fill-contract',fill,'q');assert(act('fill-contract',fill,'q').replayed);
+ assert.equal(balance('q','ISK'),wallet+200);assert.equal(balance('p',asset),stock+50);
+ assert.throws(()=>act('cancel-contract',{trade:contract}));
+ const next=act('post-contract',{...post,requestId:'contract-create-0000002'});
+ act('cancel-contract',{trade:next.contract});assert.equal(balance('p','ISK'),before-200);
+});
 pass('restart persists completed state, quota and foreign keys',()=>{const avail=quote().availableToBuy;reopen();assert.equal(quote().availableToBuy,avail);assert.equal(db.prepare('SELECT status FROM world_direct_trades WHERE id=?').get(trade).status,'completed');assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);});
 console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

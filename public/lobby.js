@@ -260,7 +260,7 @@ for(const [key,label] of [['cpu','CPU'],['grid','Power grid']]){
  card.append(el('small',label),el('strong',used+' / '+max.toFixed(1)),bar,el('small',(max-used).toFixed(1)+' free'));
  resources.append(card);
 }
-fitting.append(resources,slots);
+fitting.append(resources,slots);if(v.community)fitting.append(crystalBay(v));
 for(const slot of ['high','medium','low','rig']){
  const used=f.fitting.used[slot],max=f.fitting.capacity[slot],card=el('div');
  card.append(el('small',slot+' slots'),el('strong',used+' / '+max),levelTrack(used,max));
@@ -974,7 +974,7 @@ if(f.docked){const refine=el('details');refine.append(el('summary','Station refi
  const b=el('button',batch>1?'Process '+i.asset+' · '+batch+' per batch…':'Refine '+i.asset+'…');
  b.type='button';b.disabled=i.amount<batch;b.onclick=()=>{const qty=prompt(batch>1?'Gas units in multiples of '+batch+' · Refining improves condensate output':'Quantity to refine',String(Math.floor(Math.min(i.amount,100)/batch)*batch));if(qty===null)return;run(async()=>{const q=await economyAction('refine-quote',{asset:i.asset,quantity:Number(qty)});if(!q.affordable)throw Error('Insufficient stock or ISK for this quote');if(confirm('Refine '+q.quantity+' '+q.asset+' for '+q.fee+' ISK? Receive '+Object.entries(q.outputs).map(([k,n])=>n+' '+k).join(', ')+' into station inventory. Processing bonus +'+q.processing.percent+'% · '+q.processing.skill+'.')){await economyAction('refine-ore',{asset:i.asset,quantity:q.quantity,quote:q.quote});await refreshEconomy();}});};refine.append(b);}state.append(refine);for(const i of v.inventory){const b=el('button','Load '+i.asset+'…');b.type='button';b.onclick=()=>{const q=prompt('Quantity to load',String(Math.min(i.amount,100)));if(q!==null)run(async()=>{await economyAction('load',{asset:i.asset,quantity:Number(q)});await refreshEconomy();});};state.append(b);}for(const i of f.cargo){const b=el('button','Unload '+i.amount+' '+i.asset);b.type='button';b.onclick=()=>run(async()=>{await economyAction('unload',{asset:i.asset,quantity:i.amount,hold:i.hold});await refreshEconomy();});state.append(b);}}
 const commerce=el('details');commerce.className='pilot-commerce';commerce.open=economyCommerceOpen;commerce.ontoggle=()=>{economyCommerceOpen=commerce.open;};commerce.append(el('summary','Regional markets, NPC supply & direct trade'),el('p','NPC quotas reset daily at 00:00 UTC; limit orders can include current NPC prices at placement. Direct offers do not reserve assets and expire after one hour. Both pilots must remain docked here at acceptance.'));
-commerce.append(regionalMarket(v),vendorBoard(v));const c=v.commerce,q=c.npc;commerce.append(el('h4','NPC supply · '+v.item));if(q){
+commerce.append(regionalMarket(v),vendorBoard(v),materialContracts(v));const c=v.commerce,q=c.npc;commerce.append(el('h4','NPC supply · '+v.item));if(q){
  const quotes=el('div');quotes.className='console-grid npc-quotes';commerce.append(quotes);
  for(const side of ['buy','sell']){
  const card=el('div'),available=side==='buy'?q.availableToBuy:q.availableToSell,price=side==='buy'?q.buyPrice:q.sellPrice;
@@ -1001,7 +1001,7 @@ const ledger=el('div');ledger.className='corp-ledger';
  for(const h of tr.history){
   const row=el('div');row.append(el('strong',h.kind),el('b',h.amount.toLocaleString()+' ISK'),el('small',new Date(h.at).toLocaleString()+' · pilot '+h.actor.slice(0,8)));ledger.append(row);
  }
- if(tr.history.length)treasury.append(el('h4','Recent transactions'),ledger);}state.append(treasury);
+ if(tr.history.length)treasury.append(el('h4','Recent transactions'),ledger);}if(v.community?.project)treasury.append(arrayProject(v,v.community.project));state.append(treasury);
 
 const rocks=el('select');rocks.setAttribute('aria-label','Target asteroid');
  for(const rock of f.belt.asteroids){
@@ -1011,7 +1011,7 @@ const rocks=el('select');rocks.setAttribute('aria-label','Target asteroid');
  rocks.value=v.miningTarget||f.belt.asteroids.find(x=>x.remaining)?.id||'rock-1';
  rocks.disabled=!!v.readyAt||!f.belt.remaining;
  const survey=el('h3','Asteroid survey');survey.className='pilot-survey';survey.tabIndex=-1;state.append(survey,rocks);
- state.append(el('p','Shared asteroid belt: '+f.belt.remaining.toLocaleString()+' / '+f.belt.capacity.toLocaleString()+' '+f.belt.ore+(f.belt.respawnAt?' · Respawns '+new Date(f.belt.respawnAt).toLocaleTimeString():'')),el('p',(v.readyAt?'Planned collection: '+v.yield+' units':'Mining yield: '+v.yield+' units / 60s')+' · fitted bonus '+Math.round(v.miningPlan.equipment*100)+'% · skill bonus '+Math.round(v.miningPlan.skills*100)+'% · laser multiplier ×'+Number(v.miningPlan.factor.toFixed(3))+' · drones +'+v.miningPlan.droneYield+(v.miningPlan.reason&&!v.miningPlan.droneYield?' · '+v.miningPlan.reason:'')));const mining=el('button',v.readyAt?(v.readyAt<=v.now?'Claim mined ore':'Check mining progress'):'Mine '+f.ore+' (60 seconds)');mining.type='button';mining.disabled=f.docked||!!f.travel||inCombat||!!f.exploration.pending||(!v.readyAt&&(!f.belt.remaining||!v.miningPlan.quantity));if(v.readyAt)watch(mining,now=>{
+ state.append(el('p','Shared asteroid belt: '+f.belt.remaining.toLocaleString()+' / '+f.belt.capacity.toLocaleString()+' '+f.belt.ore+(f.belt.respawnAt?' · Respawns '+new Date(f.belt.respawnAt).toLocaleTimeString():'')),el('p',(v.readyAt?'Planned collection: '+v.yield+' units':'Mining yield: '+v.yield+' units / 60s')+' · fitted bonus '+Math.round(v.miningPlan.equipment*100)+'% · skill bonus '+Math.round(v.miningPlan.skills*100)+'% · laser multiplier ×'+Number(v.miningPlan.factor.toFixed(3))+(v.miningPlan.extra?' · world and crystal bonuses +'+v.miningPlan.extra+'%':'')+' · drones +'+v.miningPlan.droneYield+(v.miningPlan.reason&&!v.miningPlan.droneYield?' · '+v.miningPlan.reason:'')));const mining=el('button',v.readyAt?(v.readyAt<=v.now?'Claim mined ore':'Check mining progress'):'Mine '+f.ore+' (60 seconds)');mining.type='button';mining.disabled=f.docked||!!f.travel||inCombat||!!f.exploration.pending||(!v.readyAt&&(!f.belt.remaining||!v.miningPlan.quantity));if(v.readyAt)watch(mining,now=>{
   mining.disabled=now<v.readyAt;
   mining.textContent=mining.disabled?'Mining · '+remainingTime(v.readyAt-now):'Claim mined ore';return mining.disabled;
  });
@@ -1040,6 +1040,101 @@ function exportTrades(book,period,includeNpc,totals){
  const link=el('a');link.href=url;
  link.download=['trades',book.region,book.item,period+'d',includeNpc?'all':'players',new Date(book.now).toISOString().slice(0,10)].join('-').replace(/[^a-zA-Z0-9_-]/g,'_')+'.csv';
  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+function sharedAction(v,label,action,args,message,disabled=false){
+ const button=el('button',label);button.type='button';button.disabled=disabled;
+ button.onclick=()=>run(async()=>{
+  const payload=typeof args==='function'?args():args;
+  if(!payload||!confirm(message(payload)))return;
+  await economyAction(action,{...payload,pilot:v.pilot});await refreshEconomy();
+ });
+ return button;
+}
+function materialContracts(v){
+ const panel=el('details'),orders=v.commerce.contracts||[];
+ panel.className='community-panel';
+ panel.append(el('summary','Material contracts · '+orders.length),el('p','Request a material at this station. The full reward goes into escrow until another account delivers the entire order or you cancel. Five open requests per pilot.'));
+ const offer=v.commerce.npc;
+ if(offer){
+  const form=el('div');form.className='profile-settings';
+  function amount(name){
+   const label=el('label'),input=el('input');input.type='number';input.min='1';input.max='1000000000';input.step='1';
+   label.append(el('span',name),input);form.append(label);return input;
+  }
+  const units=amount(offer.asset+' units'),pay=amount('Total reward in ISK');
+  form.append(sharedAction(v,'Fund contract','post-contract',()=>{
+   const quantity=units.valueAsNumber,wantQty=pay.valueAsNumber;
+   if(![quantity,wantQty].every(n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000000)||wantQty>v.wallet)throw Error('Check whole units, reward and wallet balance');
+   return {quantity,wantQty,asset:offer.asset};
+  },a=>'Reserve '+a.wantQty.toLocaleString()+' ISK for '+a.quantity.toLocaleString()+' '+a.asset+' at '+v.station+'?',!v.flight.docked));
+  panel.append(form);
+ }else panel.append(el('p','Select an NPC-stocked material in the market to post a request.'));
+ for(const c of orders){
+  const mine=c.issuer===v.pilot,card=el('article');
+  const stock=v.inventory.find(x=>x.asset===c.asset)?.amount||0;
+  const terms=c.units.toLocaleString()+' '+c.asset+' at '+c.station+' for '+c.reward.toLocaleString()+' ISK';
+  card.append(el('strong',terms),el('small',mine?'Your funded request':c.name+' · '+stock.toLocaleString()+' in stock'),
+   sharedAction(v,mine?'Cancel and refund':'Deliver materials',mine?'cancel-contract':'fill-contract',{trade:c.id},
+   ()=>(mine?'Cancel request for ':'Deliver ')+terms+'?',!mine&&(!!c.ownAccount||!v.flight.docked||stock<c.units)));
+  panel.append(card);
+ }
+ return panel;
+}
+function arrayProject(v,x){
+ const panel=el('details');panel.className='community-panel';
+ panel.append(el('summary','Corporation mining array · '+(x.complete?'Online':'Construction')),
+  el('p','All members gain +5% ore laser yield while in the corporation once construction is complete. Contributions consume Jita minerals permanently. Disbanding removes the array.'));
+ for(const [asset,target] of Object.entries(x.recipe)){
+  const done=x.stock[asset]||0,stock=v.inventory.find(i=>i.asset===asset)?.amount||0;
+  const row=el('article'),meter=el('progress');meter.max=target;meter.value=done;meter.setAttribute('aria-label',asset+' contributed');
+  row.append(el('strong',asset+' · '+done.toLocaleString()+' / '+target.toLocaleString()),meter);
+  if(done<target){
+   const max=Math.min(stock,target-done);
+   row.append(sharedAction(v,'Contribute '+asset,'build-array',()=>{
+    const quantity=Number(prompt('How many '+asset+'? Up to '+max,max));if(!quantity)return;
+    return {asset,quantity,corporation:x.corp};
+   },a=>'Permanently contribute '+a.quantity+' '+asset+' to '+v.treasury.ticker+'?',!max||!v.flight.docked||v.station!=='Jita'));
+  }
+  panel.append(row);
+ }
+ return panel;
+}
+function crystalBay(v){
+ const {grade,cores,dry}=v.community.gear,panel=el('details'),cost=2**grade;
+ panel.className='community-panel';
+ panel.append(el('summary','Mining crystal · '+['Standard','Refined','Rare','Exceptional'][grade]+' · +'+grade*2+'%'),
+  el('p',cores+(cores===1?' salvage core':' salvage cores')+' · '+(10-dry)+(dry===9?' eligible victory':' eligible victories')+' until a guaranteed drop. Each bounty victory has a 10% chance. A drop resets the guarantee.'),
+  el('small','Bound to this pilot. Improves ore laser yield on compatible ships. Upgrade while docked.'));
+ if(grade<3)panel.append(sharedAction(v,'Upgrade · '+cost+(cost===1?' core':' cores'),'upgrade-crystal',{grade},
+  ()=>'Spend '+cost+(cost===1?' salvage core':' salvage cores')+' to raise the crystal bonus to '+(grade+1)*2+'%?',!v.flight.docked||cores<cost));
+ return panel;
+}
+function careerDirectory(v,paths){
+ const panel=el('details'),select=el('select'),list=el('div');
+ panel.className='community-panel';select.setAttribute('aria-label','Leaderboard career');
+ for(const path of paths){const option=el('option',path.name);option.value=path.id;select.append(option);}
+ const publish=!v.community.published;
+ panel.append(el('summary','Career rankings · '+(publish?'Private profile':'Public profile')),
+  el('p','Top 25 active published pilots per career. Publishing shares your pilot name, selected title, specialisation and all six career totals.'),
+  sharedAction(v,publish?'Publish profile':'Hide profile','profile-visibility',{publish},()=>publish?'Share this profile with other shared-world pilots?':'Remove this pilot from public rankings?'),select,list);
+ let revision=0;
+ async function load(){
+  const token=++revision,path=paths.find(x=>x.id===select.value);
+  const rows=await economyAction('career-board',{track:path.id,pilot:v.pilot});
+  if(token!==revision)return;
+  list.replaceChildren();
+  if(!rows.length)list.append(el('p','No published pilots in this career yet.'));
+  rows.forEach((r,i)=>{
+   const entry=el('details');
+   entry.append(el('summary',(i+1)+'. '+r.name+' · '+r.total.toLocaleString()+' '+path.unit),
+    el('strong',r.title?careerTitle(r.title):'No title selected'),
+    el('p','Specialisation · '+(paths.find(x=>x.id===r.specialty)?.name||'None')));
+   for(const x of paths)entry.append(el('div',x.name+' · '+(r.stats[x.id]||0).toLocaleString()+' '+x.unit));
+   list.append(entry);
+  });
+ }
+ panel.ontoggle=()=>{if(panel.open)run(load);};select.onchange=()=>run(load);
+ return panel;
 }
 function regionalMarket(v){
  const panel=el('details'),tools=el('div'),region=el('select'),order=el('select'),npc=el('input'),label=el('label');
@@ -1480,7 +1575,7 @@ const careerPaths=[
  ['trade','Trading','ISK in direct NPC sales','Sell to NPCs at the station. Gross sales count before tax.',[1000,50000,500000,5000000,50000000],['Vendor','Merchant','Broker','Commodore of Trade','Market Mogul'],'Open trading','.pilot-commerce'],
  ['missions','Contracts','contracts claimed','Collect rewards from issuing agents.',[1,5,25,100,500],['Freelancer','Contractor','Specialist','Envoy','Trusted Agent'],'Visit agents','.pilot-missions']
 ];
-const careerRanks=new Map();
+const careerRanks=new Map(),lastCores=new Map();
 function pilotLife(v,paths,watch,track){
  const life=v.life,box=el('div'),profile=el('details'),board=el('details'),grid=el('div');
  box.className='pilot-life';grid.className='objective-grid';
@@ -1514,7 +1609,8 @@ function pilotLife(v,paths,watch,track){
   bar.max=w.target;bar.value=w.total;bar.setAttribute('aria-label',w.name+' progress');
   card.append(el('small',w.kind==='Universe'?'Shared event · '+w.pilots+(w.pilots===1?' pilot':' pilots'):w.name),el('strong',w.kind==='Universe'?w.name:path.name),
    el('span',w.total.toLocaleString()+' / '+w.target.toLocaleString()+' '+path.unit),bar);
-  if(w.kind==='Universe')card.append(el('span','Your contribution · '+w.personal.toLocaleString()));
+  if(w.kind==='Universe')card.append(el('span','Your contribution · '+w.personal.toLocaleString()),
+   el('small',(w.total>=w.target?'Active until reset':'Complete to unlock until reset')+' · +10% ore laser yield and +25 percentage points of NPC capacity for local ore.'));
   card.append(el('small',path.hint),el('b',(won?'✓ Earned ':'Reward · ')+w.points+' renown'),time);
   go.type='button';go.onclick=()=>track(path);card.append(go);grid.append(card);
   watch(time,now=>{
@@ -1524,7 +1620,7 @@ function pilotLife(v,paths,watch,track){
  }
  const refresh=el('button','Refresh objectives');refresh.type='button';refresh.onclick=()=>run(()=>refreshEconomy());
  board.append(el('p','UTC resets daily at midnight, weekly on Monday and every six hours for shared events. All contributors earn the event reward when the goal is met. Rewards settle automatically.'),refresh);
- box.append(profile,board);
+ box.append(profile,board);if(v.community)box.append(careerDirectory(v,paths));
  if(report){
   const count=(n,name)=>n+' '+name+(n===1?'':'s');
   const log=el('details'),net=(report.net>0?'+':'')+report.net.toLocaleString()+' ISK';
@@ -1553,6 +1649,14 @@ function commandCentre(v,state,bridge,watch){
  heading.append(el('strong','Command centre'),el('small',earned+' / '+paths.length*5+' achievements'));
  catalog.append(el('summary','Career paths and achievements'),grid);
  centre.append(heading,focus,catalog);
+ if(v.community){
+  const cores=v.community.gear.cores,previousCount=lastCores.get(v.pilot);
+  lastCores.set(v.pilot,cores);
+  if(cores>previousCount){
+   const notice=el('p','★ Patrol salvage · +'+(cores-previousCount)+(cores-previousCount===1?' core':' cores')+' · Open Fitting to upgrade your mining crystal.');
+   notice.className='career-news';notice.setAttribute('role','status');heading.after(notice);
+  }
+ }
  const previous=careerRanks.get(v.pilot);
  if(previous){
   const unlocked=paths.flatMap((path,i)=>path.titles.slice(previous[i],path.rank));

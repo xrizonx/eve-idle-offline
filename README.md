@@ -1,4 +1,4 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev267
+# EvE-Offline-IDLEL3S — v0.3G-dev268
 
 ## Shared mission progression and industry
 

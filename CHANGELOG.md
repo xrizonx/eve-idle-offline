@@ -1,3 +1,6 @@
+## v0.3G-dev268
+Add event-driven ore bonuses, corporation arrays, crystal upgrades, funded material contracts and opt-in career rankings.
+
 ## v0.3G-dev267
 Add pilot profiles, titles, specialisations, renown, daily and weekly objectives, absence reports and shared events.
 

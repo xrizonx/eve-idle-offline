@@ -676,3 +676,9 @@ details[open]>.station-quote strong:before{content:'▾ '}
 .profile-settings label{display:grid;gap:6px;min-width:0}
 #economy-state .profile-settings select{width:100%;min-width:0;margin:0}
 .profile-settings button{align-self:end}
+
+.community-panel article,.community-panel details{background:#0b1e2f;border:1px solid #30526a;padding:12px;border-radius:8px;margin:9px 0;overflow-wrap:anywhere}
+.community-panel article{display:grid;gap:8px;min-width:0}
+.community-panel progress{width:100%;min-width:0;height:8px;--bar:#62dac9}
+.community-panel small{color:#b3cddd;display:block}
+#economy-state .community-panel :is(input,select,button){width:100%;min-width:0;margin:6px 0;min-height:44px;white-space:normal;overflow-wrap:anywhere}

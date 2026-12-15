@@ -52,6 +52,7 @@ pass('locked yield persists and claim replay conserves cargo',()=>{db.close();db
   assert.throws(()=>a('save-profile',{title:null,specialty:'mining'}),/Earn/);
   assert.equal(a('claim-mining',req).yield,130);assert.equal(a('claim-mining',req).replayed,true);
   const life=v().life;
+  assert.equal(v().miningPlan.extra,10);assert.equal(v().commerce.npc.quotaBonus,25);
   assert.equal(life.renown,95);assert.equal(life.objectives[2].pilots,2);
   assert.equal(a('view',{},'q','b').life.renown,25);
   const choice={title:'mining:0',specialty:'mining',requestId:'profile-choice-replay-01'};
@@ -60,6 +61,7 @@ pass('locked yield persists and claim replay conserves cargo',()=>{db.close();db
   assert.throws(()=>a('save-profile',choice,'p','b'));
   e=open(db);assert.equal(v().life.title,choice.title);
   Date.now=()=>(day+7)*86400000;
+  assert.equal(v().miningPlan.extra,0);assert.equal(v().commerce.npc.quotaBonus,0);
   assert(v().life.objectives.every(x=>x.total===0));assert.equal(v().life.renown,95);
  }finally{Date.now=clock;}
 assert.equal(v().flight.holds.ore.used,130);assert.throws(()=>a('claim-mining'));});
@@ -92,6 +94,12 @@ pass('career receipts survive migration, replay and restart without crossing pil
  db.exec('DELETE FROM world_career_totals; DELETE FROM world_career_migrations');
  e=open(db);assert.equal(v().careers.mining,130);
  e=open(db);assert.equal(v().careers.mining,130);
+});
+pass('rankings are opt-in and hide private pilot identifiers',()=>{
+ const board=()=>a('career-board',{track:'mining'},'q','b');
+ assert.deepEqual(board(),[]);a('profile-visibility',{publish:true});
+ assert.equal(board()[0].total,130);assert(!('pilot' in board()[0]));
+ a('profile-visibility',{publish:false});assert.deepEqual(board(),[]);
 });
 pass('absence report retains the last gap and distinguishes wallet delta',()=>{
  const start=v().now-360000;

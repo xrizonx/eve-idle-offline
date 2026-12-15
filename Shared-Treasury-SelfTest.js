@@ -9,6 +9,24 @@ const view=p=>act(p,'view',{item:'Veldspar'}),finance=(p,action,extra={})=>act(p
 const social=(p,action,extra={})=>w.act(owners[p],{slot:1,action,...extra});
 try{reopen();db.exec(`CREATE TABLE accounts(id TEXT PRIMARY KEY,suspended INTEGER); CREATE TABLE pilots(id TEXT PRIMARY KEY,account_id TEXT,name TEXT,slot INTEGER);CREATE TABLE archived_pilots(id TEXT PRIMARY KEY,name TEXT); INSERT INTO accounts VALUES('a',0),('b',0),('c',0);INSERT INTO pilots VALUES('p','a','Pilot',1),('q','b','Other',1),('r','c','Third',1);`);open();for(const p of Object.keys(owners)){db.exec('BEGIN');e.init(p);db.exec('COMMIT');}
 pass('nonmember finance denied; new corp starts empty',()=>{assert.equal(view('p').treasury,null);assert.throws(()=>finance('p','corp-deposit',{quantity:10}));social('p','create',{name:'Test Corp',ticker:'TEST'});corp=view('p').treasury.id;social('q','join',{corporation:corp});assert.equal(treasury('q'),0);assert.equal(view('p').treasury.taxBps,0);});
+pass('members pool actual Jita minerals and unlock a persistent array',()=>{
+ const before=view('p').miningPlan.quantity;
+ const input={asset:'Tritanium',quantity:1,requestId:'project-donation-0001'};
+ assert.throws(()=>finance('r','build-array',input));
+ assert.throws(()=>finance('q','build-array',input));
+ for(const [asset,n] of Object.entries(view('q').community.project.recipe)){
+  const pilot=asset==='Tritanium'?'q':'p';
+  db.prepare("INSERT OR REPLACE INTO world_ledger_balances VALUES(?,?,'Jita',?)").run(pilot,asset,n);
+  if(pilot==='q'){
+   finance(pilot,'build-array',input);assert(finance(pilot,'build-array',input).replayed);
+   assert.throws(()=>finance(pilot,'build-array',{asset,quantity:n}));
+  }
+  finance(pilot,'build-array',{asset,quantity:n-(pilot==='q'?1:0)});
+  assert(!view(pilot).inventory.some(i=>i.asset===asset));
+ }
+ reopen();open();assert(view('q').community.project.complete);
+ assert.equal(view('p').miningPlan.quantity,Math.floor(before*1.05));assert.equal(view('r').miningPlan.extra,0);
+});
 pass('deposit exactly once and request conflict',()=>{const a={quantity:1000,requestId:'deposit-replay-test-0001'};finance('q','corp-deposit',a);assert(finance('q','corp-deposit',a).replayed);assert.throws(()=>finance('q','corp-deposit',{...a,quantity:1001}));assert.equal(balance('q'),99000);assert.equal(treasury('p'),1000);});
 pass('foreign, negative and insufficient deposits rejected',()=>{assert.throws(()=>finance('r','corp-deposit',{quantity:1}));assert.throws(()=>finance('p','corp-deposit',{quantity:-1}));assert.throws(()=>finance('p','corp-deposit',{quantity:100001}));assert.equal(treasury('p'),1000);});
 pass('members and officers cannot spend or change tax',()=>{social('p','promote',{target:'q'});assert.throws(()=>finance('q','corp-withdraw',{quantity:1}));assert.throws(()=>finance('q','corp-tax',{rate:1000}));assert.throws(()=>finance('p','corp-tax',{rate:2001}));assert.throws(()=>finance('p','corp-tax',{rate:0.5}));});

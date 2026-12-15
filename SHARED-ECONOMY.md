@@ -1,4 +1,4 @@
-# Shared economy — dev267
+# Shared economy — dev268
 
 ## Shared mission progression and industry
 
@@ -341,3 +341,9 @@ The first startup imports eligible receipts once. Historical group combat can id
 Earned titles and specialisations are saved per pilot. Each rank is worth 20 renown. The first qualifying action in the selected speciality grants five renown once per UTC day across all switches. Cosmetic insignia unlock at 100, 300 and 1,000. Daily and Monday weekly goals rotate across careers. Shared drives rotate every six hours. Threshold rewards settle with the credited action, including late event participants. Legacy receipts do not contribute to timed objectives.
 
 A gap of at least five minutes between shared pilot views generates a persistent last-absence snapshot. Net ISK includes all wallet movements. Standing NPC sales are itemised after tax. Job and skill counts include pending completions due during the interval. This is a view interval, not a logout detector.
+
+## Community systems (dev268)
+
+A successful six-hour drive increases ore laser output by 10% and adds 25 percentage points to the local ore NPC volume quota until the window closes. Active ship cycles retain their planned quantity. Members can consume Jita minerals to construct one permanent corporation array for an additional 5% while members. Disbanding ends the project. Eligible combat victories roll a 10% core drop with a guarantee by the tenth win. Pilot-bound crystal grades cost 1, 2 and 4 cores and add two percentage points each. These bonuses add together before rounding and exclude drones.
+
+Material contracts reserve the full ISK reward at posting. Another account supplies the entire quantity at the station, even if the issuer is offline. The issuer can cancel before fulfilment. Opt-in rankings list the top 25 active published pilots per career and expose only display names, title, specialisation and career totals.

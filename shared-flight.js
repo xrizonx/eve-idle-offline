@@ -5,7 +5,7 @@ const {SHIPS,SYSTEMS,ITEMS,MARKET_DIRECTORY,REFINE}=require('./game');
 const {batches}=require('./gas-sites');
 const STARTER='Corvette', MINER='Venture', TRAVEL_MS=10000, MAX_SHIPS=16, MAX_AMOUNT=1000000000000000;
 const milli=v=>{const n=Math.round(v*1000);if(!Number.isSafeInteger(n)||n<1)throw Error('Invalid volume');return n;};
-function open(db,creditVictory=()=>{}){
+function open(db,creditVictory=()=>{},yieldBonus=()=>0){
  // Retire the dev133 single-hull representation atomically, including existing experimental databases.
  db.exec('BEGIN IMMEDIATE');try{
  db.exec(`CREATE TABLE IF NOT EXISTS world_flight_pilots(pilot TEXT PRIMARY KEY REFERENCES world_ledger_accounts(id),system TEXT NOT NULL,docked INTEGER NOT NULL CHECK(docked IN(0,1)),active_ship TEXT REFERENCES world_owned_ships(id),destination TEXT,arrival_at INTEGER NOT NULL DEFAULT 0);
@@ -214,7 +214,7 @@ function open(db,creditVictory=()=>{}){
   }
   else throw Error('Unknown flight action');return state(p.id,false);
  }
- function miningPlan(id){const f=row.get(id),bonus=fitting.miningBonus(f);const drones=resources.drones(f,false),droneYield=drones.flight?0:drones.yield;return {...bonus,droneYield,quantity:Math.floor(100*(1+bonus.equipment+bonus.skills)*bonus.factor+1e-9)+droneYield};}
+ function miningPlan(id){const f=row.get(id),bonus=fitting.miningBonus(f);const drones=resources.drones(f,false),droneYield=drones.flight?0:drones.yield;const extra=yieldBonus(id);return {...bonus,droneYield,extra,quantity:Math.floor((100+extra)*(1+bonus.equipment+bonus.skills)*bonus.factor+1e-9)+droneYield};}
  function checkMining(p,quantity){const f=row.get(p.id);combat.guard(f);exploration.guard(f);if(f.docked||f.arrival_at)throw Error('Undock and finish travel before mining');const ore=SYSTEMS[f.system].ore,h=holdFor(f,ore);if(used(f,h)+BigInt(quantity)*BigInt(volume(ore))>BigInt(limits(f)[h]))throw Error('Not enough ship hold capacity');}
  function mine(p,quantity){checkMining(p,quantity);const f=row.get(p.id),ore=SYSTEMS[f.system].ore,actual=resources.extract(f.system,quantity,p.cycle_target);return {ore,hold:holdFor(f,ore),quantity:actual,...(actual?{hold:add(f,ore,actual)}:{})};}
  function planCycle(p,quantity,target){

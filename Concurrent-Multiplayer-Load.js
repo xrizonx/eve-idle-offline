@@ -6,8 +6,8 @@ async function availablePort(){const server=net.createServer();await new Promise
 async function request(base,route,{cookie,body}={}){const started=performance.now(),response=await fetch(base+route,{method:body?'POST':'GET',headers:{...(cookie?{cookie}:{}),...(body?{'content-type':'application/json',origin:base}: {})},body:body?JSON.stringify(body):undefined});let data;try{data=await response.json();}catch{data={};}return {status:response.status,data,elapsed:performance.now()-started,response};}
 async function main(){
  const clients=Number(process.env.LOAD_CLIENTS||32),rounds=Number(process.env.LOAD_ROUNDS||4);
- assert(Number.isSafeInteger(clients)&&clients>=8&&clients<=64&&clients%8===0,'LOAD_CLIENTS must be a multiple of eight from 8 to the measured 64-client ceiling');
- assert(Number.isSafeInteger(rounds)&&rounds>0&&rounds<=8&&clients/8*rounds<100,'LOAD_ROUNDS must keep per-pilot test sales below 100');
+ assert(Number.isSafeInteger(clients)&&clients>=1&&clients<=50,'LOAD_CLIENTS must be from 1 to the 50-client LAN limit');
+ assert(Number.isSafeInteger(rounds)&&rounds>0&&rounds<=8&&Math.ceil(clients/8)*rounds<100,'LOAD_ROUNDS must keep per-pilot test sales below 100');
  const port=await availablePort(),base='http://127.0.0.1:'+port,child=spawn(process.execPath,['Account-Gateway.js'],{cwd:__dirname,env:{...process.env,PORT:String(port),EVE_IDLE_DATA_DIR:root,EVE_IDLE_MAX_WORKERS:'1'},stdio:['ignore','pipe','pipe']});
  let output='',failure='';child.stdout.on('data',x=>output+=x);child.stderr.on('data',x=>failure+=x);
  try{
@@ -30,7 +30,7 @@ async function main(){
    pilots.push({cookie,id:listed.data.pilots[0].id});
   }
   const latencies=[],work=Array.from({length:clients},(_,client)=>async()=>{
-   const pilot=pilots[Math.floor(client/(clients/8))];
+   const pilot=pilots[client%pilots.length];
    for(let round=0;round<rounds;round++){
     const viewed=await request(base,'/account/economy',{cookie:pilot.cookie,body:{pilot:pilot.id,action:'view',item:'Veldspar'}});
     assert.equal(viewed.status,200,JSON.stringify(viewed.data));latencies.push(viewed.elapsed);
@@ -40,7 +40,7 @@ async function main(){
    }
   });
   const started=performance.now();await Promise.all(work.map(run=>run()));const elapsed=performance.now()-started;
-  for(const pilot of pilots){const final=await request(base,'/account/economy',{cookie:pilot.cookie,body:{pilot:pilot.id,action:'view',item:'Veldspar'}});assert.equal(final.status,200);assert.equal(final.data.inventory.find(x=>x.asset==='Veldspar')?.amount,100-clients/8*rounds);}
+  for(let i=0;i<pilots.length;i++){const pilot=pilots[i],sales=Math.floor((clients-1-i)/pilots.length)+1;const final=await request(base,'/account/economy',{cookie:pilot.cookie,body:{pilot:pilot.id,action:'view',item:'Veldspar'}});assert.equal(final.status,200);assert.equal(final.data.inventory.find(x=>x.asset==='Veldspar')?.amount,100-sales*rounds);}
   latencies.sort((a,b)=>a-b);const p95=latencies[Math.ceil(latencies.length*.95)-1];
   console.log(JSON.stringify({ok:true,pilots:pilots.length,concurrentClients:work.length,roundsPerClient:rounds,requests:latencies.length,elapsedMs:Math.round(elapsed),requestsPerSecond:Math.round(latencies.length/elapsed*1000),medianMs:Number(latencies[Math.floor(latencies.length/2)].toFixed(2)),p95Ms:Number(p95.toFixed(2)),scenario:'authenticated shared-pilot views and atomic NPC sales over the local HTTP gateway',limits:'single local gateway process; eight test accounts; no WAN or long-duration soak'},null,2));
  }finally{

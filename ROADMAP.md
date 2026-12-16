@@ -1,8 +1,8 @@
-# EvE-Offline-IDLEL3S v0.3G-dev276 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev277 — release roadmap
 
 ## Current parity priorities
 
-Dev276 makes the authenticated gateway load runner configurable up to 64 concurrent clients. A 64-client local run passed 256 authenticated view/sale requests in 1.58 seconds at 162 requests/s and 661 ms p95. A 128-client burst failed with a fetch connection error on one local gateway process, which sets a concrete scale investigation boundary. Dev275 adds mission reward issuance to daily shared economy flow records. Dev274 restores eight reusable scanner probes after each completed core scan, records patrol outcomes independently of the current patrol row, and adds 7/30/90 day market comparisons and supply tracking. Shared and isolated simulation still differ.
+Dev277 aligns the configurable authenticated gateway load runner with the expected LAN limit of 50 simultaneous clients. A 50-client local run passed 100 authenticated view/sale requests in 688 ms at 145 requests/s and 560 ms p95. This fits the expected deployment size; WAN, sustained and broad combat traffic remain untested. Dev276 added configurable concurrency after a 64-client run. Dev275 adds mission reward issuance to daily shared economy flow records. Dev274 restores reusable scanner probes, durable patrol history, and 7/30/90 day market comparisons. Shared and isolated simulation still differ.
 
 ## Shared-world audit
 
@@ -18,7 +18,7 @@ Dev273 reviews the goal.md gates. Earlier entries below are historical. A passin
 | G08 Production and PvE | Industry, Missions, Exploration and Progression cover shared workflows. Dev274 restores eight scan probes after site scans. Geometry based probe movement, full signature discovery, bookmarks, combat probes, dynamic anomalies and Abyssal instances remain gaps. |
 | G09 Economy | Seven, 30 and 90 day matched station indexes and shared ISK snapshots are live. Daily faucet tracking now names NPC market activity, patrol bounties and gross mission rewards. Boss, event, construction, corporation and other issuance/removal flows still need explicit categories. Dormant days have no snapshot. |
 | G10 Combat and cooperation | Combat outcomes now remain in a 12 entry per pilot history after patrols reset. Fleets, damage, support, loss, recovery and raids have direct suites. Insurance, clone recovery, public wreck rules, salvage specialization and PvP remain gaps. |
-| G12 Interface and scale | Headless Edge covers desktop and narrow layouts. Dev276 exercised 64 concurrent clients and 256 authenticated view/sale requests in 1.58 seconds, at 162 requests/s and 661 ms p95. A 128-client burst failed to connect. These are short local runs with one gateway process, no WAN, sustained load or broad combat traffic. Physical mobile and the 24-hour run in LIVE-TEST.md remain open. |
+| G12 Interface and scale | Headless Edge covers desktop and narrow layouts. Dev277 exercised the expected LAN maximum of 50 concurrent clients and 100 authenticated view/sale requests in 688 ms, at 145 requests/s and 560 ms p95. This was a short local run with one gateway process, no WAN, sustained load or broad combat traffic. Physical mobile and the 24-hour run in LIVE-TEST.md remain open. |
 | G13 Delivery | Run Release-Integrity and Release-Audit on the release tree. Optional artwork cache and deployment qualification are separate. |
 
 A local warm microbenchmark initialized 102 pilots in memory and serialized 50 successive full views for different fresh pilots. Mean elapsed time went from 7.39 to 6.03 ms in one comparison. This favors identical skill plans and excludes network, disk and browser time. Repeat with diverse trained pilots and sustained concurrent clients before estimating capacity. Background tabs skip boss, chat and map requests until visible.

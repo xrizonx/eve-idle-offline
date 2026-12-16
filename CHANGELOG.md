@@ -1,3 +1,6 @@
+## v0.3G-dev277
+Align multiplayer load validation with the 50-user LAN limit
+
 ## v0.3G-dev276
 Scale the authenticated gateway load runner to the measured 64-client ceiling
 

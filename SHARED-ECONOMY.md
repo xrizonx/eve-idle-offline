@@ -1,4 +1,4 @@
-# Shared economy — dev281
+# Shared economy — dev283
 
 ## Long-term economy pulse
 
@@ -12,7 +12,9 @@ After NPC purchases reach 75% of local refined mineral quota, the bid discount i
 
 ## Shared exploration discoveries
 
-Recovering a completed data or relic scan publishes one independent, single-use cache signature for that class. Each system supports up to three discoveries of each class per UTC day. Every pilot in the system can see the signatures and discoverer, and each cache has its own atomic claim state. Pilots may save up to 50 named bookmarks; bookmarks persist across daily turnover and restart. A pilot can remove only their own bookmark. Dev279 signatures and bookmarks migrate forward. This still lacks probe formations, scan strength/deviation and geometric probe movement.
+Recovering a completed data or relic scan publishes one independent, single-use cache signature for that class. Each system supports up to three discoveries of each class per UTC day. Every pilot in the system can see the signatures and discoverer, and each cache has its own atomic claim state. Pilots may save up to 50 named bookmarks; bookmarks persist across daily turnover and restart. A pilot can remove only their own bookmark. Dev279 signatures and bookmarks migrate forward.
+
+Data/relic scans support **spread**, **pinpoint** and **wide** formations. Pinpoint raises estimated strength and lowers deviation while taking longer; wide reduces strength and elapsed time with less precision; spread is the baseline. Astrometrics, Astrometric Rangefinding, Astrometric Pinpointing and fitted scan modules affect estimates. The selected terms persist with the pending scan and published signature. Probe coordinates and geometric signal convergence remain outstanding.
 
 ## Shared mission progression and industry
 

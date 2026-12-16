@@ -1,3 +1,6 @@
+## v0.3G-dev283
+Add shared scan formations and strength/deviation estimates
+
 ## v0.3G-dev282
 Tidy obsolete release tooling and align the release index
 

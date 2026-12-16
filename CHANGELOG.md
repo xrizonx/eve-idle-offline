@@ -1,3 +1,6 @@
+## v0.3G-dev276
+Scale the authenticated gateway load runner to the measured 64-client ceiling
+
 ## v0.3G-dev275
 Track mission reward issuance in the shared economy ledger
 

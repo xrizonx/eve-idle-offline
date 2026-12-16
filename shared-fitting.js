@@ -5,6 +5,8 @@ const {travelFactor,holdCapacity,SHIPS,MODULES,ITEMS,SKILL_DATA,validateSharedFi
 const {laserFactor}=require('./mining-v03e3'),ice=require('./ice-mining');
 const MAX=1000000000000000;
 const skillBooks=Object.fromEntries(Object.entries(ITEMS).filter(([,item])=>item.skillbook&&SKILL_DATA[item.skillbook]).map(([asset,item])=>[item.skillbook,{asset,price:item.price}]));
+const weaponSpecs=require('./weapon-runtime').specs;
+const recommendedCache=new Map();
 const reqMet=(levels,req)=>Object.entries(req||{}).every(([k,v])=>(levels[k]||0)>=v);
 function open(db){
  db.exec(`CREATE TABLE IF NOT EXISTS world_ship_modules(ship TEXT NOT NULL REFERENCES world_owned_ships(id),slot TEXT NOT NULL CHECK(slot IN('high','medium','low','rig')),position INTEGER NOT NULL CHECK(position>=0 AND position<32),asset TEXT NOT NULL,PRIMARY KEY(ship,slot,position));
@@ -29,6 +31,16 @@ function open(db){
    percent:Math.round(100*(masteryFactor(levels,asset)-1))};
  }
  function fitState(f,includeCatalog=true){const l=levels(f.pilot),mods=fitted.all(f.ship),h=SHIPS[f.hull],used=validateSharedFit(f.hull,mods.map(m=>m.asset),l),stock=includeCatalog?Object.fromEntries(db.prepare("SELECT asset,amount FROM world_ledger_balances WHERE owner=? AND location=? AND amount>0").all(f.pilot,f.system).map(r=>[r.asset,r.amount])):{};return {modules:mods.map(m=>({...m,mastery:mastery(m.asset,l)})),used,capacity:{...h.slots,cpu:h.cpu*(1+.05*(l['CPU Management']||0)),grid:h.grid*(1+.05*(l['Power Grid Management']||0)+.03*(l['Capacitor Systems']||0))},offers:includeCatalog?Object.entries(MODULES).filter(([asset,m])=>ITEMS[asset]&&Number.isSafeInteger(ITEMS[asset].price)&&ITEMS[asset].price>0).map(([asset,m])=>({asset,mastery:mastery(asset,l),slot:m[0],cpu:m[1],grid:m[2],requires:m[3],eligible:reqMet(l,m[3]),price:ITEMS[asset].price,stock:Object.hasOwn(stock,asset)?stock[asset]:0})):[]};}
+ function recommended(hull){if(recommendedCache.has(hull))return recommendedCache.get(hull);const h=SHIPS[hull];if(!h||!h.slots)return [];const trained=Object.fromEntries(Object.keys(SKILL_DATA).map(k=>[k,5])),items=[];function add(asset){if(Array.isArray(asset)){for(const option of asset)if(add(option))return true;return false;}if(!Object.hasOwn(MODULES,asset)||!ITEMS[asset]||items.includes(asset))return false;try{validateSharedFit(hull,[...items,asset],trained);items.push(asset);return true;}catch{return false;}}
+  if(h.role==='mine'){if(h.iceSpecialist)add(['Ice Harvester I','Ice Harvester']);else if(!h.droneMiningOnly)add(['Strip Miner','Mining Laser I','Deep Core Miner']);else add(['Drone Mining Upgrade']);}
+  else{const families=h.hardpoints?.turrets?['laser','hybrid','projectile']:h.hardpoints?.launchers?['missile']:['laser','hybrid','projectile','missile'];const candidates=Object.entries(weaponSpecs).filter(([asset,s])=>s.size===h.weaponSize&&MODULES[asset]?.[0]==='high').sort((a,b)=>families.indexOf(a[1].family)-families.indexOf(b[1].family)||a[0].localeCompare(b[0]));for(const [asset] of candidates)if(add(asset))break;}
+  const tank=h.shield>=h.armor?'Shield Booster':'Armor Repairer';add([tank,tank==='Shield Booster'?'Shield Extender':'Armor Plate']);
+  add(h.role==='mine'?'Mining Upgrade':'Damage Control');
+  if(h.role==='transport'||h.role==='mine')add(['Cargo Expander','Expanded Cargo Rack']);
+  if(items.length<2)add('Afterburner');
+  recommendedCache.set(hull,Object.freeze(items));return recommendedCache.get(hull);
+ }
+ function loadoutQuote(f,hull){if(!Object.hasOwn(SHIPS,hull))throw Error('Unknown hull');const modules=recommended(hull),l=levels(f.pilot),missing={},items=modules.map(asset=>{for(const [skill,n] of Object.entries(MODULES[asset][3]||{}))if((l[skill]||0)<n)missing[skill]=Math.max(missing[skill]||0,n);return {asset,quantity:balance.get(f.pilot,asset,f.system)?.amount>0?0:1,price:ITEMS[asset].price};});for(const [skill,n] of Object.entries(SHIPS[hull].requires||{}))if((l[skill]||0)<n)missing[skill]=Math.max(missing[skill]||0,n);const purchase=items.filter(x=>x.quantity),cost=purchase.reduce((n,x)=>n+x.price*x.quantity,0),wallet=balance.get(f.pilot,'ISK','global')?.amount||0,terms={station:f.system,hull,modules,items,missing,levels:l,cost};return {...terms,wallet,eligible:!Object.keys(missing).length,affordable:wallet>=cost,quote:require('node:crypto').createHash('sha256').update(JSON.stringify(terms)).digest('hex')};}
  const forecasts=new Map();
  function skillState(id,includeCatalog=true){const l=levels(id),q=queue.all(id),current=training.get(id)||null,future={...l};
   for(const t of [current,...q])if(t)future[t.skill]=t.target;
@@ -80,6 +92,7 @@ function open(db){
  function act(f,a){const id=f.pilot,action=a.action,l=levels(id);
   if(action==='train-skill'){const k=a.skill;if(typeof k!=='string'||!Object.hasOwn(SKILL_DATA,k)||!reqMet(l,SKILL_DATA[k].requires)||(l[k]||0)>=5||training.get(id))throw Error('Skill unavailable or training already pending');const target=(l[k]||0)+1,readyAt=Date.now()+seconds(k,target,l)*1000;db.prepare('INSERT INTO world_pilot_training VALUES(?,?,?,?)').run(id,k,target,readyAt);return;}
   if(action==='queue-skill'){const k=a.skill,t=training.get(id),q=queue.all(id),future=projected(id);if(!t||q.length>=10||typeof k!=='string'||!Object.hasOwn(SKILL_DATA,k)||!reqMet(future,SKILL_DATA[k].requires)||(future[k]||0)>=5)throw Error('Skill unavailable or queue full');const target=(future[k]||0)+1,tail=q.at(-1)||t,position=q.length?q.at(-1).position+1:1;db.prepare('INSERT INTO world_pilot_training_queue VALUES(?,?,?,?,?)').run(id,position,k,target,Math.max(Date.now(),tail.readyAt)+seconds(k,target,future)*1000);return;}
+  if(action==='buy-loadout'){if(!f.docked||f.arrival_at)throw Error('Dock to buy a ship fitting');const q=loadoutQuote(f,a.hull);if(a.quote!==q.quote)throw Error('Fitting quote changed; refresh');if(!q.eligible)throw Error('Train the listed hull and module skills first');if(!q.affordable)throw Error('Insufficient ISK for the fitting');for(const item of q.items)if(item.quantity){if(!Number.isSafeInteger(item.price)||item.price<1)throw Error('Invalid fitting price');const amount=balance.get(id,item.asset,f.system)?.amount||0;if(amount+item.quantity>MAX)throw Error('Station stock limit reached');}put.run(id,'ISK','global',q.wallet-q.cost);for(const item of q.items)if(item.quantity)put.run(id,item.asset,f.system,(balance.get(id,item.asset,f.system)?.amount||0)+item.quantity);return {hull:q.hull,modules:q.modules,purchased:q.items.filter(x=>x.quantity).map(x=>x.asset),cost:q.cost};}
   if(action==='clear-training-queue'){clearQueue.run(id);return;}
   // The economy transaction owns all promotions and the replay receipt.
   if(action==='claim-ready-skills'){
@@ -113,6 +126,6 @@ function open(db){
   if(action==='unfit-module'){const found=list.find(x=>x.slot===a.slot&&x.position===a.position&&x.asset===asset);if(!found)throw Error('Module not fitted in that slot');if(stock>=MAX)throw Error('Station stock limit reached');db.prepare('DELETE FROM world_ship_modules WHERE ship=? AND slot=? AND position=?').run(f.ship,found.slot,found.position);put.run(id,asset,f.system,stock+1);return;}
   throw Error('Unknown fitting action');
  }
- return {preview,travel,holds,levels,fitState,skillState,miningBonus,act,reqMet};
+ return {preview,travel,holds,levels,fitState,skillState,miningBonus,recommended,loadoutQuote,act,reqMet};
 }
 module.exports={open};

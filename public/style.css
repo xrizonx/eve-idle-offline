@@ -736,3 +736,6 @@ details[open]>.station-quote strong:before{content:'▾ '}
 .training-rate small{letter-spacing:.12em;font-size:.64rem;color:#83b8c4}
 .training-rate strong{font-size:.95rem;color:#82f5dc;white-space:nowrap}
 .library-list article button+button{border-color:#4d7182;background:#172b3a;color:#d9f5ff}
+.hull-loadout{display:grid;gap:7px;width:100%;padding:10px 12px;border:1px solid #2a5267;border-radius:9px;background:linear-gradient(125deg,#0c202f,#112a3a)}
+.hull-loadout strong{color:#a8dcea}
+.hull-loadout small{line-height:1.45;color:#b9d3e3}

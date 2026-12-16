@@ -1,3 +1,6 @@
+## v0.3G-dev292
+Add skill-gated ship fitting bundles
+
 ## v0.3G-dev291
 Add skillbook purchases and SP rates
 

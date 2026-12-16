@@ -43,7 +43,7 @@ function open(db,creditVictory=()=>{},yieldBonus=()=>0,perks=()=>({}),regions){
  });
  const shipCatalog=Object.entries(SHIPS)
   .filter(([h,s])=>h!==STARTER&&Number.isSafeInteger(s.price)&&s.price>0&&s.cargo>0)
-  .map(([hull,s])=>({hull,weaponSize:s.weaponSize,hardpoints:s.hardpoints,combatBonus:s.combatBonus,shipClass:s.shipClass,faction:s.faction,idleBonus:s.idleBonus,hp:s.hp,slots:s.slots,droneBay:s.droneBay,price:s.price,cargo:s.cargo,oreHold:s.oreHold||0,requires:s.requires||{},
+  .map(([hull,s])=>({hull,weaponSize:s.weaponSize,hardpoints:s.hardpoints,combatBonus:s.combatBonus,shipClass:s.shipClass,faction:s.faction,idleBonus:s.idleBonus,hp:s.hp,slots:s.slots,droneBay:s.droneBay,price:s.price,cargo:s.cargo,oreHold:s.oreHold||0,requires:s.requires||{},recommendedModules:fitting.recommended(hull),
    role:({both:'Multirole',mine:'Mining',combat:'Combat',transport:'Transport'})[s.role]}));
  function offers(id){
   const levels=fitting.levels(id);
@@ -152,6 +152,7 @@ function open(db,creditVictory=()=>{},yieldBonus=()=>0,perks=()=>({}),regions){
   if(result.used)result.travelMs=Math.round(TRAVEL_MS*result.travel);
   return result;
  }
+ function fitBundleQuote(id,hull){const f=row.get(id);if(!f)throw Error('Shared ship not found');return fitting.loadoutQuote(f,hull);}
  function refineQuote(id,asset,quantity){const f=row.get(id);if(!f||!f.docked||f.arrival_at)throw Error('Dock to refine station ore');
   const batch=typeof asset==='string'&&Object.hasOwn(batches,asset)?batches[asset]:0;
   if(typeof asset!=='string'||(!batch&&(!Object.hasOwn(REFINE,asset)||!['Ore','Ice'].includes(MARKET_DIRECTORY[asset]?.path?.[1])))||!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000)throw Error('Invalid refining ore or quantity');
@@ -219,6 +220,7 @@ function open(db,creditVictory=()=>{},yieldBonus=()=>0,perks=()=>({}),regions){
   else if(['buy-blueprint','install-job','transfer-original','transfer-copy','install-copy','install-invention','install-research','deliver-job','deliver-ready-jobs','cancel-job'].includes(action)){const result=industry.act(f,a);return {...state(p.id,false),industryResult:result};}
   else if(action==='refine-ore'){const result=refine(f,a);return {...state(p.id,false),refined:result};}
   else if(['load-ammo','unload-ammo','practice-fire','set-auto-reload'].includes(action)){const result=weapons.act(f,a);return {...state(p.id,false),weaponResult:result};}
+  else if(action==='buy-loadout'){const result=fitting.act(f,a);return {...state(p.id,false),fittingResult:result};}
   else if(['buy-module','fit-module','unfit-module','train-skill','claim-skill','claim-ready-skills','cancel-skill','queue-skill','clear-training-queue'].includes(action)){if(action==='unfit-module')weapons.beforeUnfit(f,a);fitting.act(f,a);
    if(action==='unfit-module'&&used(f,'cargo')>BigInt(limits(f).cargo))
     throw Error('Unload excess cargo before removing this module');
@@ -246,6 +248,6 @@ function open(db,creditVictory=()=>{},yieldBonus=()=>0,perks=()=>({}),regions){
   const path=passages(row.get(id),now).find(x=>x.system===system);
   return path&&!path.locked?path:null;
  }
- return {deliveryRoom,passage,convoy,fitPreview,init,state,act,mine,checkMining,miningPlan,refineQuote,planCycle,inventQuote,copyQuote,industryQuote,researchQuote};
+ return {deliveryRoom,passage,convoy,fitPreview,fitBundleQuote,init,state,act,mine,checkMining,miningPlan,refineQuote,planCycle,inventQuote,copyQuote,industryQuote,researchQuote};
 }
 module.exports={open};

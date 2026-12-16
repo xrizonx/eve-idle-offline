@@ -1,4 +1,8 @@
-# Shared economy — dev291
+# Shared economy — dev292
+
+## Dev292 hull starter fittings
+
+Each published hull receives a deterministic role-aware starter fitting assembled from catalog modules and validated against that hull's slot, CPU, power-grid and weapon-size restrictions using the complete skill ceiling. The shipyard lists the modules, estimates only items absent from local station stock, and shows a training-plan link for any missing hull or module skill. `fit-bundle-quote` binds the hull, station, selected modules, local stock, skill levels and prices. `buy-loadout` checks the quote again and debits ISK plus credits all missing modules in one receipt transaction; it does not fit modules onto a ship automatically.
 
 ## Dev291 skill-library purchases and training rate
 

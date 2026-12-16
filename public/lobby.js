@@ -1581,6 +1581,15 @@ function shipBrowser(v,state,hangar){
     }
     card.append(detail);
    }
+   const preset=s.recommendedModules||[],requirements={...(s.requires||{})};
+   for(const asset of preset){const offer=f.fitting.offers.find(x=>x.asset===asset);for(const [skill,n] of Object.entries(offer?.requires||{}))requirements[skill]=Math.max(requirements[skill]||0,n);}
+   if(preset.length){
+    const fitting=el('div');fitting.className='hull-loadout';fitting.append(el('strong','Recommended starter fitting'),el('small',preset.join(' · ')));
+    const missing=Object.fromEntries(Object.entries(requirements).filter(([skill,n])=>(f.skills.levels[skill]||0)<n));
+    if(Object.keys(missing).length){const plan=el('button','Plan missing hull and module skills');plan.type='button';plan.onclick=()=>state.querySelector('.skill-library').showPlan(s.hull+' recommended fitting',requirements);fitting.append(plan);}
+    const need=preset.map(asset=>f.fitting.offers.find(x=>x.asset===asset)).filter(Boolean).filter(x=>!x.stock),cost=need.reduce((n,x)=>n+x.price,0),buyFit=el('button',need.length?'Buy recommended fit · '+cost.toLocaleString()+' ISK':'Fitting parts already in station');buyFit.type='button';buyFit.disabled=!f.docked||!qualified.has(s.hull)||!!Object.keys(missing).length||!need.length||v.wallet<cost;
+    buyFit.onclick=()=>run(async()=>{const quote=await economyAction('fit-bundle-quote',{hull:s.hull});if(!quote.eligible){state.querySelector('.skill-library').showPlan(s.hull+' recommended fitting',quote.missing);return;}if(!quote.affordable)throw Error('Insufficient ISK for the recommended fitting');if(confirm('Buy the recommended '+s.hull+' fitting at '+quote.station+' for '+quote.cost.toLocaleString()+' ISK? Items already in station are excluded.')){await economyAction('buy-loadout',{hull:s.hull,quote:quote.quote});await refreshEconomy();}});fitting.append(buyFit);card.append(fitting);
+   }
    if(!qualified.has(s.hull)){
     action.textContent='View training path';
     action.onclick=()=>state.querySelector('.skill-library').showPlan(s.hull,s.requires);

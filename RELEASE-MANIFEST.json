@@ -1,5 +1,5 @@
 {
-  "build": "0.3G-dev279",
+  "build": "0.3G-dev280",
   "files": [
     {
       "path": "ARTWORK-v03g23.md",
@@ -13,8 +13,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "bytes": 114127,
-      "sha256": "a3ee0bd952447db4ba126e63002e2dece5e1d6fd79b8a1bcde19f3e3070594e9"
+      "bytes": 114201,
+      "sha256": "3ee3a842c10b2f43d3640623467e33deb2d7a61a0d2707da6362be0c7de51cff"
     },
     {
       "path": "Concurrent-Multiplayer-Load.js",
@@ -88,8 +88,8 @@
     },
     {
       "path": "ROADMAP.md",
-      "bytes": 50274,
-      "sha256": "f659ba62f9e71b7a4ea01dbf28e00f2a06b5812884035eb1434b8de2ddc78af5"
+      "bytes": 50250,
+      "sha256": "2406f627def8209f9f43123b0f9efb7e7ffee3ef3a48308d7f25bac6cfea6d8b"
     },
     {
       "path": "Release-Audit.js",
@@ -99,17 +99,17 @@
     {
       "path": "Release-Health.js",
       "bytes": 4522,
-      "sha256": "ea8903c57868546db9db6d8dc407ae120c7576245b3f40313ad21c0366d338f3"
+      "sha256": "5c57b858da21ee4e3431c80a4672741f5cf670d3fd1bb8c82955cfaa2afa90d9"
     },
     {
       "path": "Release-Integrity.js",
       "bytes": 3131,
-      "sha256": "d96225490ce9300fed88c251176de21d45466e2a8054897807037e20ef092e19"
+      "sha256": "a85e17a23cd7e4d78850738ff08c61a489d09d85dbfab5940855ef7f37aabf2f"
     },
     {
       "path": "Release-Preflight.js",
       "bytes": 2554,
-      "sha256": "a67872f30199baa7bdd184ae29e76c14e940a07de4677a3afe4ad8fd58407d31"
+      "sha256": "ff5496462e88147cdd1df68002d8417420463b1cd2d2669610453ab08b13f629"
     },
     {
       "path": "Release-Qualify.js",
@@ -119,12 +119,12 @@
     {
       "path": "Release-Recovery.js",
       "bytes": 2942,
-      "sha256": "436ef6b05b6b3322daeec11fa4ba55fbd605ff9b25ee2c52cf57617fd88c60d4"
+      "sha256": "512480f3e58eef979b9d5c2b0f7c9885f43b787fedd5ea614ce433c82dbc8c23"
     },
     {
       "path": "Release-Report.js",
       "bytes": 8335,
-      "sha256": "06d45f29381a638f86fead9b455aca0973baa4a57a581f45ce15b4ad26144492"
+      "sha256": "3b594de167fc8403a014788ff69a94837e5c81b57e9fecbd7cc83666174ca56b"
     },
     {
       "path": "SHARED-ECONOMY.md",
@@ -568,8 +568,8 @@
     },
     {
       "path": "goal.md",
-      "bytes": 29034,
-      "sha256": "308380b842950cf96381c1583a4987fb73c113ed7f6731fde53c7c3db0020811"
+      "bytes": 29359,
+      "sha256": "a69565ec04b5f0a719e52f15eff28f244673b8dfb5a3cad83a7e9bec3ac63161"
     },
     {
       "path": "hauler-v03e4.js",
@@ -939,7 +939,7 @@
     {
       "path": "server.js",
       "bytes": 26950,
-      "sha256": "44a00839126138c3edc4c3a63fb2ad7742c0297f2a2518467d7cbf0bae13777c"
+      "sha256": "e8654bae8fe12cf622aedba70a1dbeb1afa3e8535818fcf48254bea46556f5ed"
     },
     {
       "path": "shared-combat.js",

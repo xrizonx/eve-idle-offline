@@ -1,3 +1,629 @@
+## v0.3G-dev294
+Add autonomous multi-cycle mining sorties
+
+## v0.3G-dev293
+Add mining drone durability and repair
+
+## v0.3G-dev292
+Add skill-gated ship fitting bundles
+
+## v0.3G-dev291
+Add skillbook purchases and SP rates
+
+## v0.3G-dev290
+Add per-slot cargo auto reload
+
+## v0.3G-dev290
+Add per-slot cargo auto reload
+
+## v0.3G-dev289
+Scale shared mining yield by hull
+
+## v0.3G-dev288
+Reconcile current roadmap and delivery audit
+
+## v0.3G-dev287
+Add daily shared exploration conditions
+
+## v0.3G-dev286
+Add multi-range exploration convergence
+
+## v0.3G-dev285
+Resolve shared scans through probe geometry
+
+## v0.3G-dev284
+Add bounded geometric probe repositioning
+
+## v0.3G-dev283
+Add shared scan formations and strength/deviation estimates
+
+## v0.3G-dev282
+Tidy obsolete release tooling and align the release index
+
+## v0.3G-dev281
+Add multiple independent shared exploration signatures
+
+## v0.3G-dev280
+Mark shared signatures and bookmarks complete in roadmap
+
+## v0.3G-dev279
+Add shared exploration signatures and persistent bookmarks
+
+## v0.3G-dev278
+Expose mission reward issuance in the economy panel
+
+## v0.3G-dev277
+Align multiplayer load validation with the 50-user LAN limit
+
+## v0.3G-dev276
+Scale the authenticated gateway load runner to the measured 64-client ceiling
+
+## v0.3G-dev275
+Track mission reward issuance in the shared economy ledger
+
+## v0.3G-dev274
+Restore reusable exploration probes, record combat history, monitor long-term supply and test concurrent gateway traffic.
+
+## v0.3G-dev273
+Guide career milestones, compare weekly material prices, tune saturated bids and reduce shared view overhead.
+
+## v0.3G-dev272
+Add phased boss tiers, bounded procurement chains, powered station upgrades, rare sets and the multiplayer social hub.
+
+## v0.3G-dev271
+Add direct live raids, restart catch-up, private station services, crafting and bilateral alliances.
+
+## v0.3G-dev270
+Add persistent outposts, corporate influence, rare modifiers, automated operations and daily cooperative raids.
+
+## v0.3G-dev269
+Expand equipment grades, corporation facilities, courier and exchange contracts, regional encounters and the live gate map.
+
+## v0.3G-dev268
+Add event-driven ore bonuses, corporation arrays, crystal upgrades, funded material contracts and opt-in career rankings.
+
+## v0.3G-dev267
+Add pilot profiles, titles, specialisations, renown, daily and weekly objectives, absence reports and shared events.
+
+## v0.3G-dev266
+Add a shared command centre, six persistent pilot careers and thirty cosmetic achievements.
+
+## v0.3G-dev265
+Update corporation management, contract deadlines, blueprint library and docked station overview.
+
+## v0.3G-dev264
+Modernize shared navigation, drone health, site readiness and trading with live expiry checks.
+
+## v0.3G-dev263
+Improve fleet readiness, mission objectives, inventory search and live production tracking.
+
+## v0.3G-dev262
+Refresh shared training, fitting, regional prices and pilot navigation.
+
+## v0.3G-dev261
+Refresh shared patrol vitals, damage profiles, fleet metrics, electronic controls and industry job status.
+
+## v0.3G-dev260
+Convert a partial single-contributor ECM charge into one defensive effect in advanced fleet encounters.
+
+## v0.3G-dev259
+Persist the eight most recent fleet combat and electronic support actions across waves.
+
+## v0.3G-dev258
+Compare full material quantities across reachable regional stations with both NPC tiers and player orders.
+
+## v0.3G-dev257
+Allow web-assisted and sensor-linked escort interception with shared damage and replay protection.
+
+## v0.3G-dev256
+Compare mixed market sourcing with NPC costs and calculate component build times.
+
+## v0.3G-dev255
+Enable research and copying during queued production and explain original and queue locks.
+
+## v0.3G-dev254
+Scale fitted ECM with training and reward coordinated jams against fleet escorts.
+
+## v0.3G-dev253
+Show regional NPC price tiers and estimate local procurement costs for production plans.
+
+## v0.3G-dev252
+Link fleet sensors to counter escort interference and adaptive defenses.
+
+## v0.3G-dev251
+Allow research alongside scheduled production and reprice NPC matches across local tiers.
+
+## v0.3G-dev250
+Add a separately consented four-wave blockade with adaptive escort defense and fleet counters.
+
+## v0.3G-dev249
+Schedule research and copying and preserve standing NPC order priority across price tiers.
+
+## v0.3G-dev248
+Add second-wave interference, Energy Neutralizer I, passive electronic defenses and matching damage bonuses.
+
+## v0.3G-dev247
+Schedule invention in the shared industry queue and enforce regional NPC price tiers on bulk orders.
+
+## v0.3G-dev246
+Share target painting, webs and tackle across patrols and add a counterable siege regroup.
+
+## v0.3G-dev245
+Activate capacitor boosters, Nosferatu and sensor boosts in shared patrols.
+
+## v0.3G-dev244
+Reward researched invention inputs and reduce local NPC bids at high daily intake.
+
+## v0.3G-dev243
+Add tracking and guidance disruption, hull bonuses and second-wave escort repairs.
+
+## v0.3G-dev242
+Reserve and refund research fees and adjust regional NPC asks as local stock runs low.
+
+## v0.3G-dev241
+Connect fitted ECM and dampeners to shared patrols and alternate siege siphons with escort surges.
+
+## v0.3G-dev240
+Scale mining station quotas for local resources and apply Metallurgy to material research.
+
+## v0.3G-dev239
+Add opt-in three-wave fleet sieges, ECM dampening and Electronic Warfare training bonuses.
+
+## v0.3G-dev238
+Apply blueprint research to copy fees and duration, and show both savings before installation.
+
+## v0.3G-dev237
+Shared ECM support, jam credit and second-wave fleet escort surges.
+
+## v0.3G-dev236
+Persist one courier delivery per agent level, reserve remaining cargo and show stop progress and the return route.
+
+## v0.3G-dev235
+Price locally extracted ore and minerals below Jita at mining stations and show the supply adjustment on the NPC board.
+
+## v0.3G-dev234
+Add 29 invention paths covering every remaining II recipe, preserve legacy sources and check datacore availability.
+
+## v0.3G-dev233
+Support fleet allies with six shield and armor repair drone types, independent cooldowns, trained repair output and credit for actual HP restored.
+
+## v0.3G-dev232
+Award early mission LP, show bonus expiry and apply standing penalties for repeated declines with persistent, replay-safe settlement.
+
+## v0.3G-dev231
+Calculate new manufacturing reservations and durations consistently for equivalent research, training and batch sizes in both modes.
+
+## v0.3G-dev230
+Add separately consented two-wave fleet assaults with shared escorts, fresh target IDs, persistent pilot state and one final reward for active contributors.
+
+## v0.3G-dev229
+Give each deployed combat drone its own five-second cycle and independent choice of primary or escort, including drone-only patrols and shared escort health.
+
+## v0.3G-dev228
+Track individual combat drone health, apply durability and return fire, recover damaged units at stations and enforce drone losses in risk patrols.
+
+## v0.3G-dev227
+Power fleet repairs and transmitter support from ship capacitors, offer direct ally recharge alongside defensive buffering, and show combat contributions.
+
+## v0.3G-dev226
+Share bay and bandwidth between mining and combat drones. Apply trained combat wings to patrol shots with recall, deployment and a persistent five-second cooldown.
+
+## v0.3G-dev225
+Persist ship capacitor charge and regenerate by elapsed time using trained and fitted stats. Show shot costs and charge readiness in shared patrols.
+
+## v0.3G-dev224
+Apply NPC damage profiles through trained and fitted layer resistances and report actual shared HP loss.
+
+## v0.3G-dev223
+Use the same trained and fitted defense capacities for offline ships, shared patrol health, fleet support and shared fit previews.
+
+## v0.3G-dev222
+Group shared patrol health, risk and firing controls and enable actions as server-timed reloads and cooldowns expire.
+
+## v0.3G-dev221
+Show live combat estimates, target resistances and search status in Operations and prevent accidental restarts.
+
+## v0.3G-dev220
+Show the next unqueued hull mastery level and its travel and combat effects, with direct access to skill details and shared training plans.
+
+## v0.3G-dev219
+Apply class and lineage training to ship manufacturing, display matching skills and verify cross-mode quote timing.
+
+## v0.3G-dev218
+Apply ore, ice and gas training to processing quotes and harvest rates, with stale quote protection and cross-mode tests.
+
+## v0.3G-dev217
+Apply matching size, faction, sentry, handling, repair and salvage drone skills and unify the mining drone specialization bonus across modes.
+
+## v0.3G-dev216
+Show trained module mastery and combined combat multipliers in shared fitting and search by matching skill.
+
+## v0.3G-dev215
+Specialize 119 hull training paths, give 194 more combat hulls matching bonuses and label flexible mounts while preserving existing fits.
+
+## v0.3G-dev214
+Apply matched training to all 82 module contributions and show family and specialization levels in hull fitting.
+
+## v0.3G-dev213
+Complete the published skill catalog with 417 trainable additions, eight gameplay bonus pools and live previews for offline and shared pilots.
+
+## v0.3G-dev212
+Align hull size and fitting checks across ship views and combat, apply pilot training and hull bonuses in shared patrols, and test the skill graph and weapon families.
+
+## v0.3G-dev211
+Modernize Operations and Skills with grouped defenses, active combat status, compact queues and a bounded skill library. Refresh fitting and market navigation.
+
+## v0.3G-dev210
+Complete the game rename in the account lobby startup message, reference manager and artwork diagnostics while retaining launcher and save compatibility.
+
+## v0.3G-dev209
+Exercise simultaneous market settlement and validate release cache coverage by catalog identity instead of an obsolete count.
+
+## v0.3G-dev208
+Label slot layouts and trained travel bonuses clearly, preserve catalog position and focus the selected training plan.
+
+## v0.3G-dev207
+Update readiness in place for training, jumps, manufacturing, mining, exploration and drones without polling or automatic claims.
+
+## v0.3G-dev206
+Compact the offline cockpit header and workspace controls so pilot details remain visible on mobile and desktop.
+
+## v0.3G-dev205
+Preserve station recipe selection and run count, clarify stock and blueprint requirements and use one quantity for planning and installation.
+
+## v0.3G-dev204
+Keep pilot panels intact during refresh, retain position after actions and improve spacing, mobile shortcuts and keyboard focus.
+
+## v0.3G-dev203
+Export filtered regional trade history as chronological CSV with volume, value and weighted prices.
+
+## v0.3G-dev202
+Preview material shortages and component build order using pilot efficiency, station inventory and blueprint research.
+
+## v0.3G-dev201
+Recover Sleeper Data from class-scaled archives and process wormhole materials into two invention decryptors.
+
+## v0.3G-dev200
+Give every hull, skill, item and blueprint a local symbol, add offline artwork export, and exclude unsupported image requests.
+
+## v0.3G-dev199
+Include 430 published hull names plus 29 legacy designs with game-specific skill bonuses, shipyard filters and class profiles.
+
+## v0.3G-dev198
+Rename the game EvE-Offline-IDLEL3S and unify both headers and linked Level 3 Solutions credits.
+
+## v0.3G-dev197
+Plan and consent to fleet wormhole travel with individual access checks, shortcut deadlines and stable return passages.
+
+## v0.3G-dev196
+Assign different freight items per stop, reserve combined station stock and track exact remaining cargo volume across deliveries.
+
+## v0.3G-dev195
+Refine four gas grades into Fullerite Condensate in whole batches with skill bonuses and confirmed station fees.
+
+## v0.3G-dev194
+Rotate bidirectional wormhole shortcuts every half hour while preserving fixed exits and flights already underway.
+
+## v0.3G-dev193
+Assign and review individual convoy stop quantities with persistent sealed cargo and independent station deliveries.
+
+## v0.3G-dev192
+Expand invention to 44 paths including twelve drone upgrades, fleet support modules, capacitor recharge and armor upgrades.
+
+## v0.3G-dev191
+Amber, Azure and Violet Fullerite vary by wormhole depth, occupy physical holds and trade at station vendors.
+
+## v0.3G-dev190
+Travel from Tama through six stationless wormhole classes with Astrometrics gates and unrestricted return passages.
+
+## v0.3G-dev189
+Compare regional volumes and weighted prices over 30, 90 or 365 UTC days against the preceding period.
+
+## v0.3G-dev188
+Patrol capacitor transmitters supply allies with defensive charge using finite Energy Storage reserves and shared support cooldowns.
+
+## v0.3G-dev187
+Transfer idle station originals with their research to a co-docked pilot, protecting active jobs and duplicate ownership.
+
+## v0.3G-dev186
+Low-security wormhole expeditions recover shared Sleeper Salvage using scanning skills and relic equipment.
+
+## v0.3G-dev185
+Regional trade history shows daily ranges, volume and weighted prices for 30 UTC days with optional NPC fills.
+
+## v0.3G-dev184
+Group patrols allow remote shield and armor support with skill scaling, shared cooldown and victory credit for effective repairs.
+
+## v0.3G-dev183
+Gift idle blueprint copies to another docked account with confirmation, preserving invention status, research and remaining runs.
+
+## v0.3G-dev182
+Shared low-security gas clouds support timed extraction, Mining and hull bonuses, finite reserves and physical storage.
+
+## v0.3G-dev181
+Regional markets display player depth and optional NPC quotes by station. Compare routes and gate time, expand price levels, and dock locally to trade.
+
+## v0.3G-dev180
+Plan up to five adjacent convoy stops with an equal delivery per ship at each station. Completing an arrival transfers only that stop’s freight and starts the next leg. The full route is shown before consent.
+
+## v0.3G-dev179
+Loss-enabled fleet patrols require separate consent per pilot and ship. Defeated pilots receive replacement hulls and surviving contributors earn personal NPC wrecks. Standard patrols remain available.
+
+## v0.3G-dev178
+Added 23 invention paths for drones, propulsion, cargo, lasers, defenses and capacitor equipment. Source listings show the upgrade. Existing original recipes stay available. Invented copies provide a manufacturing training path.
+
+## v0.3G-dev177
+Assign a different asteroid to each active mining drone. Travel time, extraction and unloading follow each target, so nearby drones can unload before distant drones return.
+
+## v0.3G-dev176
+Optional standing NPC orders remain eligible after placement and restart. The gateway checks both sides every 30 seconds against escrow limits and shared station quotas. Recent fills are visible to the owner.
+
+## v0.3G-dev175
+Propose a one-jump convoy while docked. Every pilot must consent and have room for an equal sealed share. Each arrival credits the original owner at the destination independently.
+
+## v0.3G-dev174
+Fleet members can opt into a shared non-loss NPC patrol. The target scales with group size. Each pilot controls their own turns and active contributors earn their own bounty and mission credit on victory.
+
+## v0.3G-dev173
+Invent three Tech II blueprint copies from station copies using trained sciences, datacores and optional decryptors. Delivery consumes a run even on failure. Existing originals remain owned.
+
+## v0.3G-dev172
+Mining wings carry per-drone payloads. Secure the available ore after extraction or collect directly on return. Individual unloading keeps remaining cargo aboard through restarts.
+
+## v0.3G-dev171
+Research I unlocks limited-run blueprint copying. Station copies retain material and time efficiency, allow parallel manufacturing, and spend runs only on completed delivery.
+
+## v0.3G-dev170
+Opt into NPC quotes when placing limit orders. Better prices execute first and players win ties. Vendor fills consume shared quotas, honor taxes and refund price improvements within the order transaction.
+
+## v0.3G-dev169
+Fleet leaders can propose cooperative mining. Every ship consents to a specific activity and receives its own timed cycle. Fleet Command reduces fleet mining time by 2% per leader level.
+
+## v0.3G-dev168
+Reserve manufacturing materials and schedule batches beyond trained slots. Start dates survive restarts and cancellations. The pilot can hold ten additional outstanding jobs, including finished jobs awaiting delivery.
+
+## v0.3G-dev167
+Launch an independent mining wing and mine with the ship in parallel. Flights use distance, skills, drone modules and industrial hull traits. Separate flights reserve hold capacity and debit shared ore only on collection.
+
+## v0.3G-dev166
+The Station circuit guides shared pilots through five agent specialties with station routes and persistent ordered claim progress. Existing qualifying claims count without duplicate payments.
+
+## v0.3G-dev165
+Distribution agents offer sealed station deliveries. Cargo occupies the accepting hull through travel and restart. Deliver at the destination and return to the issuing agent for payment. Losing the carrier abandons the shipment.
+
+## v0.3G-dev164
+Exploration agents count successful data and relic claims. Salvage agents count fully recovered NPC wrecks. Both objectives require activity in the issuing system. Existing missions migrate on open.
+
+## v0.3G-dev163
+Redeem local corporation LP for equipment, packaged ships and blueprint originals at docked stations. Shared NPC vendors now carry Scrap for loyalty offers.
+
+## v0.3G-dev162
+Trade opens an on-demand NPC board for 139 supplies. Search bids and asks or filter to owned stock. Trade and Broker Relations reduce NPC margins while station quotas remain shared.
+
+## v0.3G-dev161
+Fourteen security and procurement agents now cover levels 1–5. Effective standings use Connections, Social improves future gains, and Contract Negotiation locks the ISK reward when an offer is issued.
+
+## v0.3G-dev160
+Industry starts with one job slot and scales to thirteen through the offline production skills. Existing jobs stay deliverable. Collect multiple local completed jobs in one transaction.
+
+## v0.3G-dev159
+New data and relic scans use the offline 20-node hacking grid. Clear the core to claim a shared cache. Hacking and Archaeology improve coherence. Pending pre-upgrade scans remain claimable.
+
+## v0.3G-dev158
+Survey three shared asteroids per belt. A cycle locks its chosen rock through restarts and cannot take ore from another rock. Existing belt totals and respawn times are preserved.
+
+## v0.3G-dev157
+Recall and deploy individual mining drones between cycles. Recalled units stay with their ship. The Drones shortcut also provides training paths.
+
+## v0.3G-dev156
+Dock and preview a module before purchase. Check compatibility, CPU, power grid, cargo and gate time, or open its training path. The server verifies ownership and current ship without changing the fit.
+
+## v0.3G-dev155
+Sites shows equipment, probe stock and training paths. Shared scans use offline acquisition and scan-duration bonuses, with Relic Analysis applied afterward and a one-second minimum. Ice cycles use offline skill and hull timing.
+
+## v0.3G-dev154
+Shared ore mining uses the offline Astrogeology, Venture, barge and expedition laser factors. Specialist hulls need compatible equipment or mining drones. The shared base remains 100 units per minute.
+
+## v0.3G-dev153
+Solo and fleet jumps use each ship’s propulsion, hull and trained travel bonuses. The pilot overview shows time per jump. Existing arrivals retain their departure schedule.
+
+## v0.3G-dev152
+Shared cargo and ore holds now use the offline skill, hull and module bonuses. Unload excess cargo before removing an expander.
+
+## v0.3G-dev151
+Open Ships in the shared pilot overview to search all offered hulls by role, sort by price or capacity, see wallet shortfalls and follow a locked hull’s training path.
+
+## v0.3G-dev150
+Shared pilots can follow nested skill requirements in training order, with queued levels credited and a clear filters button.
+
+## v0.3G-dev149
+Open a shared pilot to see the flight overview, wallet and hold gauges. Seven keyboard-accessible shortcuts open the Academy, library, queue, fitting, missions, industry and patrol panels. Ships without an ore hold show “Not fitted”. No new server calls or background jobs are required.
+
+Windows 11 with Node 26.13.1 and headless Chromium exercised account registration, pilot creation, keyboard focus on all shortcuts, library filtering, prerequisite training and reloading. Desktop and narrow viewports were checked at 1366, 390 and 320 pixels. Physical mobile testing, 24-hour endurance, and full shared-world parity remain open. Earlier notes are historical.
+
+## v0.3G-dev148
+Shared pilots can filter 127 skills by effect, category and eligibility. Claim completed levels together in one SQLite transaction. Later levels retain their original dates. Search state stays with the current pilot and catalog rows are built on demand. No new timers.
+
+Windows Node 26 and headless Chromium passed registration, pilot creation, prerequisite scheduling and reload. The Academy fit 1366, 390 and 320 CSS pixels without horizontal overflow. DOM checks verified filtering and queueing. Forced failure during the second promotion rolled back the batch. The dated dev146 checkpoint and its remaining parity work are retained below.
+
+## v0.3G-dev147
+Flight Academy brings the catalog to 127 skills. Engineering II unlocks Neural Calibration (+2% training speed per level). Salvaging II unlocks Wreck Sorting (+1 circuit per NPC wreck in shared play, +3 percentage points of base salvage in isolated play). Exploration II unlocks Relic Analysis (400 ms shorter shared scans or +4 percentage points of base relic yield). Each caps at V. Projected training dates include earlier levels in the queue. No background polling or save conversion.
+
+Windows Node 26 checks cover shared queues, failed promotion rollback, restart and replay. A DOM test against a live loopback gateway registered an account, created a shared pilot, scheduled both prerequisite levels and Calibration, then reloaded. Browser rendering and endurance remain unqualified. The dev146 notes below are historical. Insurance and active defensive modules remain open.
+
+## v0.3G-dev146 — Loss-enabled patrols and wreck custody
+- Standard patrols retain non-destructive defeat. The separate **Engage loss-enabled patrol (hull at risk)** action selects a persisted risk flag; existing patrols default to standard on schema upgrade. A nonlethal shot triggers turn-based retaliation as before. Lethal retaliation in loss-enabled mode permanently removes the owned hull, transfers all remaining cargo/ore, fitted modules, assigned mining drones and loaded ammunition to an owner-only wreck, and docks the pilot in a bare recovery Corvette at the same system's station. No free equipment or insurance payout. The consumed round stays consumed. The old ship UUID is recorded on the wreck; the latest patrol refers to the replacement ship to retain its cooldown. Other parked hulls and station holdings are untouched.
+- Victory in a loss-enabled patrol creates a single NPC wreck with three Burned Logic Circuit components. Recover a selected stack or partial quantity while undocked in its system; current ship capacity and ownership enforced. Wrecks expire after 24 hours; expired or empty wrecks are cleaned on the next loss-enabled patrol start. At most 32 nonempty unexpired wrecks per pilot. No background processing. The full recovery of surviving equipment is a simplified development rule, not the final probabilistic loot-drop balance.
+- New `world_wrecks` and `world_wreck_items` tables and `shared-wrecks.js`. Shot, damage, loss, wreck custody, recovery ship, bounty/mission effects and receipt share one SQLite transaction. Loot claim and receipt are atomic; replay returns the original result. No JSON saves, new dependencies or polling. Run `node Shared-Wrecks-SelfTest.js`.
+- Insurance, salvage modules, public wreck access, loot drop balance, clone/pod recovery, capacitor/defensive modules, full tactical and cooperative combat, and full shared-world parity remain outstanding. Standard mode is not removed. Native Windows, browser/mobile UI, physical power-loss and endurance testing remain outstanding.
+
+## v0.3G-dev145 — shared fleet coordination and repackaging
+- Shared pilots can create named fleets (up to eight members, 128 fleets globally), invite active shared pilots, accept/decline one-hour invitations, leave, remove members, transfer leadership or disband. Membership persists across restart; archived or suspended members are unavailable until restored and may be removed by the leader. A leader must transfer or disband before leaving a multi-member fleet. No fleet combat or shared loot yet.
+- Leader proposes one connected station-system gate jump; proposal expires after 60 seconds. Each pilot explicitly consents to the exact proposal and active ship. Normal flight or mining actions and account suspension/archive revoke consent; any membership change cancels the plan. All members must be active, undocked, idle and co-located. The leader's execute action starts all individual ten-second journeys in a single SQLite transaction; a failed member action rolls back all. Arrival remains per pilot, with elapsed server time and existing cargo custody. Refresh to inspect roster and travel; no background polling or timers.
+- Docked pilots may repackage a local inactive catalog hull only if it has no cargo, fitted modules, drones, damage or current/latest encounter/operation reference. A successful transaction deletes that assembled hull and credits exactly one matching packaged hull to station inventory. Starter Corvette has no package. Repair/unload/unfit first; latest encounter references deliberately block repackaging until superseded. Package can be sold and assembled by another pilot, with existing skill/ownership checks. Receipts prevent duplicate conversions.
+- Run `node Shared-Fleets-SelfTest.js` and `node Shared-Repackage-SelfTest.js`. Shared fleet membership, invitations, plan and consent use five normalized SQLite tables. No new dependencies, JSON gameplay saves or hosted CI/CD. Shared tactical encounters, fleet combat and loot distribution, advanced travel, full ship loss and insurance remain outstanding; isolated gameplay stays available.
+
+## v0.3G-dev144
+- Shared exploration: daily finite data/relic cache stocks per system, fitted launcher and analyzer plus a consumed cargo probe, ten-second timed operations, physical salvage delivery and persistent claim/cancel. No probe geometry or hacking minigame yet.
+- Shared ice: eligible high-security systems, Blue Ice or Lonetrek White Glaze, 120 blocks/day, fitted ice equipment and Ice Harvesting skill, 60-second cycles and dedicated ore hold. Station ice refining uses catalog recipes and existing quote/fee logic.
+- All operations persisted in SQLite with shared depletion, restart, claim replay, transaction rollback and conflict guards. Gas requires stationless wormhole navigation, still outstanding. No background timers or new dependencies.
+- Tested on Linux Node 22.16.0: 9 new direct checks, all 12 inherited shared self-test suites (186 checks), 8 recovery checks, and 9 focused HTTP checks. Extended inherited HTTP regression was interrupted by execution timeout after passing its recorded checks; not counted as a complete suite. Synthetic equipment, skills and elapsed time used. Windows/mobile/endurance and complete feature parity outstanding.
+
+## v0.3G-dev143
+
+- Four canonical level-one shared security and procurement agents, persistent mission offers and expiry, local patrol objectives and docked ore delivery.
+- Atomic reward, corporation mission tax, NPC corporation LP, agent standing and replay receipt; no new background polling, timers or JSON saves.
+- Linux Node 22.16.0: 11 mission self-tests, 184 live gateway checks, 175 inherited shared-system checks and eight recovery checks passed.
+- G08/G09/G10 advance; remain partial. Higher agent levels, other mission types, full standings/LP store and bounty taxation remain outstanding.
+
+## v0.3G-dev142
+
+- Added opt-in, per-pilot NPC patrols using existing faction and ammunition definitions; persistent per-hull shield, armor and hull damage, turn-based retaliation, one-time bounty, retreat, cooldown and docked repair. No ship destruction, loot, fleet combat or full tactical effects yet.
+- All combat shots and receipts are atomic with ammunition, damage and bounty changes; active encounters block docking, jumps and mining. No new background polling, timers or JSON saves.
+- Linux Node 22.16.0: 10 combat self-tests, 173 live HTTP checks, ten inherited shared-system suites and eight recovery checks passed.
+- G10 advances to partial. G01–G03 complete; G04–G10 partial; G11–G13 outstanding.
+
+## v0.3G-dev141
+
+- Per-fitted-slot SQLite weapon magazines using canonical weapon/ammunition compatibility, capacity and reload rules; station/cargo loading, docked unloading and per-ship persistence.
+- Non-reward practice firing consumes ordinary rounds, retains reusable crystals and persists a five-second cooldown. No NPC/PvP damage or rewards yet.
+- Loaded/cooling weapons cannot be unfitted; SQL trigger prevents accidental deletion of occupied magazines. Request receipts bind weapon, ship, slot, source and asset. Added shared lobby magazine controls and `Shared-Weapons-SelfTest.js`.
+- G07 advances; G10 combat prerequisites partially delivered, actual encounters/fleets outstanding. No new background polling, JSON saves or dependencies.
+
+## v0.3G-dev140
+
+- Shared corporation treasury in SQLite ledger custody; member deposits, owner withdrawals and configurable sales tax from 0–20%, with immutable financial audit and replay protection.
+- Actual automatic and manual player-market settlements and NPC sales split gross proceeds atomically; direct barter, purchases, deposits and refunds are exempt. Default tax zero.
+- Prevent funded corporation disband; current leadership determines spending authority. Added shared lobby treasury controls and `Shared-Treasury-SelfTest.js`.
+- Updated goal.md; G09 partial. No new gameplay save files, timers or dependencies. Linux tests: 15 treasury, 148 live HTTP, eight inherited shared self-tests. No native Windows or hosted CI/CD.
+
+## v0.3G-dev139
+
+- Added bounded station NPC vendor supply/purchase for 139 catalog materials and ordinary ores, daily per-station/item quotas, catalog spread, quote verification and transactional custody. This is separate from automatic player-order matching; no periodic replenishment writes or NPC order matching. Packaged hulls are excluded; full economic balance and NPC trader simulation remain outstanding.
+- Added authenticated direct station trade, immutable offers, explicit recipient acceptance/decline and sender cancellation, one-hour expiry, two-account docked-state and balance revalidation, exact two-leg atomic settlement and replay receipts. Pending offers do not reserve assets; market/industry actions may consume them before acceptance, which causes settlement to fail safely. No trade across isolated and shared modes.
+- Added normalized `world_npc_vendor_usage` and `world_direct_trades` tables, lobby controls, and `Shared-Commerce-SelfTest.js`. The 17 new direct SQLite checks and 132 HTTP integration checks passed; seven inherited shared-system self-tests passed. Windows/mobile visual, endurance, NPC economy balancing and corporation finance remain outstanding.
+
+## v0.3G-dev138
+
+- All 627 canonical manufacturing recipes are exposed: 362 non-hull products and 265 hull recipes mapped to their existing packaged hull inventory items. Original prices remain max(1,000 ISK, five times catalog price); each run produces one inventory unit. Recipe search and owned-original status are available in the lobby.
+- Docked pilots can research station-local originals to ME 5 and TE 5. ME reduces base material requirements by 2% per level (rounded up per run, minimum one); TE reduces duration by 4% per level. Existing skill modifiers also apply. Research takes 60 seconds times target level, reduced by Research skill; uses a normal concurrent job slot and locks the original until delivery or cancellation. No research fees or skill gates in this initial shared implementation. Quotes bind research level, terms and duration; completed jobs must be delivered. Two new SQLite tables store researched levels and pending research job details.
+- Hull manufacturing delivers a packaged inventory item rather than minting an owned ship. Packages can be sold on the shared market, transported when capacity permits, and consumed by docked assembly into an individual parked ship, subject to existing hull eligibility and 16-ship limit. Assembling never replaces the active ship. Replays cannot create extra ships. Reverse packaging, fitted ship sale and ship loss remain outstanding.
+- All 627 recipes are catalog-available, not necessarily currently obtainable through gameplay: advanced input extraction, invention/copies, facilities, fees, multi-stage supply chains and balanced NPC liquidity are still outstanding. Research and production use elapsed server time with explicit delivery, no new timers/polling or JSON gameplay saves. Run `node Shared-Industry-SelfTest.js` for 15 new direct SQLite assertions.
+
+## v0.3G-dev137
+
+- Each system has one finite shared 20,000-unit ore belt. All pilots draw from the same remaining quantity. Completed claims debit only available ore atomically, so competing miners may receive a partial or zero yield; no resources are reserved on cycle start or consumed on cancellation. A depleted belt respawns after 15 minutes, evaluated lazily without background writes. Capacity and cooldown are initial balancing defaults, not full isolated-game belt parity.
+- Mining drones can be purchased at catalog prices, assigned from station stock to the active ship, and returned while docked. Per-ship bay volume, bandwidth, drone skill requirements and a maximum of five assigned drones are enforced. Assigned mining drones participate automatically and add catalog yield adjusted by Drones and Mining Drone Operation levels; no independent drone travel, HP, combat or recovery mechanics yet.
+- Basic manufacturing: eight T1 ammunition recipes; station-local blueprint originals cost max(1,000 ISK, five times catalog item price). Up to five concurrent jobs per pilot, one outstanding job per original, 1–100 runs. Materials use the existing catalog recipe and Material Efficiency skill; duration uses Industry, Production Management, Research and Advanced Industry skill modifiers. Quote and install reserve inputs atomically. Cancel before completion to return materials, or deliver after the server timestamp for one output unit per run. Originals remain station-local; no research, invention, facility fees, advanced recipes, or full production parity yet. No new timers/polling or JSON saves.
+- New tables: world_asteroid_belts, world_ship_mining_drones, world_industry_blueprints, world_industry_jobs, world_industry_reserved. Shared wallet, cargo and market authority unchanged. Run `node Shared-Resources-SelfTest.js` for the new direct SQLite tests.
+
+## v0.3G-dev136
+
+- Add a persistent shared skill queue (ten waiting levels), projected prerequisite checks, scheduled promotion, queue clear and cancellation.
+- Apply mining-yield modules and skills to shared extraction; persist planned yield at cycle start. Keep 100-unit base and 60-second cycle.
+- Add docked ordinary-ore refining with catalog-reference fees, explicit quote, skill output bonus, atomic custody and replay protection.
+- Update goal.md and add Shared-Progression-SelfTest.js. No extra background timers. Linux Node 22.16.0: 13/13 progression and 84/84 HTTP checks, 19/19 fitting, 23/23 flight, 23/23 market, 10/10 matching. Advanced mining and refining, ammunition, manufacturing and remaining parity outstanding.
+
+## v0.3G-dev135
+
+- Add shared SQLite per-ship fitting and station vendor module purchases, canonical hull/slot/CPU/grid/skill validation, explicit unfit, and stale ship and replay protection.
+- Add rank-based persistent single-skill training with prerequisite checks and explicit claim/cancel; skills unlock hulls and fitting budgets. No extra timers.
+- Shared fitting self-test 19/19, live HTTP 72/72, flight 23/23, market 23/23, matching 10/10 and SQLite recovery passed under Linux Node 22.16.0. Module effects, ammunition, drones and full training parity outstanding. Update goal.md.
+
+## v0.3G-dev134
+
+- Persist up to 16 individual shared ships per pilot, with docked same-station boarding, parked hull locations, skill-free catalog hull purchases and ship-specific cargo/ore holds. Starter hull remains owned.
+- Replace instant gate jumps with ten-second durable travel and explicit arrival. Block movement, docking and mining during travel. Preserve station stock and automatic market matching.
+- Transactionally upgrade dev133 experimental ship tables; keep replay receipts. Add hangar controls and manual travel status refresh, no new polling or timers.
+- Flight self-test 23/23, live HTTP 61/61 (real travel across server restart), market 23/23, matching 10/10, dev133 schema migration and recovery passed on Linux Node 22.16.0. Full fitting/skill/combat/industry parity remains outstanding.
+
+## v0.3G-dev133
+
+- Add persistent goal.md with measurable full shared-world migration acceptance gates.
+- Shared pilots own a Corvette or Venture, dock/undock, jump along catalog-connected station systems, move inventory between station and capacity-checked physical holds, and mine local ore into the ship. Market placement/fill requires docking.
+- Flight actions use transactional receipts; station stock stays in its system. Add shared flight self-test. Existing isolated simulation stays until shared feature parity.
+
+## v0.3G-dev132
+
+- Replace full-game pilot JSON saves with transactional SQLite snapshots, checksummed primary/backup/previous/preRestore slots, and persistent action receipts. Fresh-start only; legacy saves are not imported. Remove obsolete account manager, legacy account import, JSON migrate/recover utilities and legacy launcher flags.
+- Shared market automatically crosses compatible orders at resting price with price-time priority, escrow refunds, partial fills, cancellation and atomic receipts. Preserve full isolated gameplay in SQLite.
+- Add matching and revised recovery self-tests. No new runtime dependencies or periodic polling.
+
+## v0.3G-dev131
+
+- New permanent opt-in shared-economy pilot mode with exclusive SQLite custody, atomic starter grant and authenticated single-port lobby market.
+- Real cross-account buy/sell escrow, partial/full explicit fills, cancellation, station stock and timed Veldspar mining. No legacy import or isolated flight worker for shared pilots.
+- Two-account integration tests exercise permissions, replay, insufficient custody, competing fills, archive/restore and restart. Full ship gameplay remains isolated; automatic matching and shared travel are outstanding.
+
+## v0.3G-dev130
+
+- Developer-only shared regional market engine: buy/sell escrow, explicit partial and full fills, owner-only cancellation, location-scoped books, exact integer order amounts, atomic order+ledger receipts, duplicate and stale-request rejection.
+- Ledger movements use nested SQLite savepoints so order updates and custody changes roll back together. Added a self-contained temporary-database test including process termination between escrow debit and order commit, restart reconciliation and conservation. No live asset migration, order matching or gateway endpoints enabled.
+- Documented shared-world custody handoff and recovery requirements. Existing LAN startup, three pilot slots, account and corporation features and 60-second routine gameplay saves unchanged.
+
+## v0.3G-dev129
+
+- Corporation recruitment: owner/officer pilot search, 24-hour invitations, accept/decline, revocation, owner-only member bans/unbans; per-pilot UUID ban survives archive/restore. Existing corporation roles retained.
+- Developer-only SQLite custody ledger: bounded integer amounts, atomic multi-asset moves, idempotent request receipts, rollback and restart persistence. No production gateway integration, wallet migration or asset creation.
+- Single-port LAN-default startup, three pilot slots, open registration and routine 60-second gameplay saves retained. No new dependencies or periodic polling.
+
+## v0.3G-dev128
+
+- Shared corporation leadership transfer, officer/member roles, recruitment control, member removal, private rosters and bounded activity audit; transactional SQLite migration preserves existing memberships.
+- Shared trade notice board with station/catalog validation, indicative whole-ISK price, quantity, region/system/item filtering, 24-row pages, ownership-checked cancellation and 24-hour expiry. Non-binding only; no asset transfer, escrow, matching or gameplay wallet changes.
+- LAN-default unified launcher retained; no new timers, dependencies or game-save changes. Updated release identity and documentation.
+
+## v0.3G-dev127
+
+- Unified CMD startup defaults to LAN account lobby. Explicit local and legacy modes replace six redundant wrappers. Old save import and account CLI retained.
+- SQLite shared corporation directory and open membership, unique names/tickers, bounded membership, owner-only confirmed empty disband; authenticated pilot ownership and atomic mutations. No shared economy or combat yet.
+- Updated current guide, manifest and release identity. Qualification runner remains legacy-only.
+
+## v0.3G-dev126
+
+- Open browser registration without an invitation key; existing credentials, three slots, account limits and login throttling retained. Host administration remains loopback-only and keyed.
+- SQLite schema migration adds suspension and archived pilot records. Admin password reset revokes sessions; suspension revokes sessions and stops pilot workers. Archiving requires exact name confirmation, waits for active pilot shutdown and retains all saves; owners can restore to a free slot.
+- Optional HTTPS with supplied trusted certificate/key; Secure session cookies, scheme-aware origin protection. Added host gateway metrics. No new dependencies, routine gameplay save interval unchanged.
+- Shared-world architecture remains a separate planned migration; no player-to-player gameplay claimed.
+
+## v0.3G-dev125
+
+- SQLite account registry and persistent salted scrypt credentials, three independently saved pilots per account, one-port browser lobby with opt-in private LAN access, session cookies, invitation registration, password changes and session revocation. Private loopback pilot workers use a per-worker secret and selected-pilot context; bounded worker count and idle shutdown. Host-only read-only administration status.
+- Explicit stopped-server migration from legacy single-pilot and dev124 named profiles into unused slots without modifying sources. Old launchers remain available. JSON game saves and 60-second routine cadence retained.
+- Default/Midnight/Contrast browser themes, collapsible mining intelligence and exact disclosure-state preservation. Existing fitting QoL retained. No shared universe or player trading; physical Windows/mobile browser and endurance acceptance pending.
+
+## v0.3G-dev124
+
+- Named account launcher with independent profile directories, per-account ports, optional explicitly confirmed legacy-save copy, and initial pilot naming. Named LAN instances require account-specific randomly rotated launch credentials, distinct action tokens and origin checks. Local-only mode remains loopback and trusts the host. No shared multiplayer world or remote registration.
+- Fitting favourites, indicative skills/slot/CPU/grid filter, direct station-stock fitting, and atomic quoted consumable ammo reserve shopping. Saved fittings expose an advanced-market missing-equipment purchase-only path; existing saved-fit quote/buy/apply remains authoritative. Mobile fitting filter layout refined.
+- No gameplay save schema changes or additional per-instance routine save cadence; each active profile adds its own simulation process and writes.
+
+## v0.3G-dev123
+
+- Direct fitting purchases for modules, drones, ammunition, charges and scanning probes; local offers, station/cargo stock, quantity confirmation and existing server-side validation. Purchased items stay in station inventory; Load 1 explicitly transfers to cargo. Advanced purchases use the existing quote token; legacy market uses current server price.
+- Module library paginates 24 cards at a time (202 modules retained); fitting rack and comparison results are prioritized, responsive controls retained.
+- Ordinary Operations precede inactive Abyssals. Active Abyssal survival controls remain first. No new background timers, polling, persistent fields or routine save writes.
+
+## v0.3G-dev122
+
+- Opt-in private IPv4 LAN access with per-launch credentials, matching Host/Origin checks and mobile HTTP command IDs.
+- Mining extraction-hour estimates, escort readiness and defense gauges, tactical contact filtering, touch layout improvements. No new save fields or routine polling.
+
+## v0.3G-dev121
+
+- Manual batch shortage planner with remote stock sourcing and asset finder handoff.
+- Filtered asset price reference, priced/unpriced coverage, value sorting.
+- Modernized command surfaces and responsive planner. No simulation or persistence changes.
+
+## v0.3G-dev120
+- Added Personal assets workspace: searchable cross-system commodity stacks, active and stored ship holds, recovery storage, quantity and volume sorting, 40-row pagination and navigation hand-off. No automatic transfer or travel.
+- Added Overview operations checklist for training, industry deliveries, near-full holds, recovery stock and docked idle state.
+- Browser-side only; no new server queries, runtime timers, persistence fields or routine write changes. Reopened development at user request; final qualification remains pending.
+
+## v0.3G-dev119
+- Added read-only release inventory audit: verify packaged hashes, report unexpected paths and identify local data/cache/evidence without deleting or following extra links.
+- Maintained feature freeze, current documentation and compact distribution; no gameplay or save changes.
+
 ## v0.3G-dev118
 - Consolidated versioned release documents into stable current files; archived superseded checklists, roadmaps, market audits, qualification reports, tracker snapshots and obsolete artwork patch instructions.
 - Replaced the accumulated README with a current entry point. Preserved historical notes, gameplay sources, artwork mappings, optional importers, recovery tools and copyright link.

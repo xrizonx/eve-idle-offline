@@ -9,6 +9,6 @@ if "%~1"=="" (
 )
 set "RESULT=%ERRORLEVEL%"
 if not "%RESULT%"=="0" echo Some artwork is missing or unavailable. Existing valid cache is preserved.
-echo Restart EvE-Idle after importing artwork.
+echo Restart EvE-Offline-IDLEL3S after importing artwork.
 if "%~1"=="" pause
 exit /b %RESULT%

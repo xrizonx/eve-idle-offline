@@ -1,4 +1,5 @@
 'use strict';
+const {droneFactor:trainedDroneFactor}=require('./skill-effects');
 // Opt-in encounter flight state on existing physical bay records. No second inventory.
 const C=require('./combat-profile'), T=require('./tactical-combat'), W=require('./advanced-ewar');
 const {drones:specs}=require('./item-catalog');
@@ -12,8 +13,8 @@ const active=s=>enabled(s)&&s.site===`${s.mission.encounter.id}-r-${complex(s).r
 const bay=s=>s.drones[s.ship];
 const hasFlights=s=>enabled(s)&&bay(s).some(d=>d.flight);
 const bonus=(s,e)=>s.modules.reduce((n,k)=>n+(modules[k][4]===e?modules[k][5]:0),0);
-const controlRange=s=>25+5*s.skills.Drones+bonus(s,'droneRange');
-function attributes(s,d){const p=specs[d.type],heavy=p.bandwidth>=25,medium=p.bandwidth>=10;return {speed:p.sentry?0:(heavy?1.1:medium?1.8:2.8)*(1+bonus(s,'droneSpeed')),tracking:(p.sentry?12:heavy?35:medium?75:150)*(1+bonus(s,'droneTracking')),optimal:p.sentry?p.optimal:heavy?3:medium?2:1,falloff:p.sentry?p.falloff:heavy?3:medium?2:1.5,cycle:heavy?10000:5000,range:controlRange(s),raw:p.dps*(1+.1*s.skills.Drones+.1*s.skills['Drone Interfacing']+s.modules.reduce((n,k)=>n+(modules[k][4]==='droneDps'?modules[k][5]:0),0))*require('./expansion-v03d3').droneFactor(s)};}
+const controlRange=s=>25+5*s.skills.Drones+2*(s.skills['Drone Avionics']||0)+(s.skills['Advanced Drone Avionics']||0)+bonus(s,'droneRange');
+function attributes(s,d){const p=specs[d.type],heavy=p.bandwidth>=25,medium=p.bandwidth>=10;return {speed:p.sentry?0:(heavy?1.1:medium?1.8:2.8)*(1+bonus(s,'droneSpeed'))*(1+.05*(s.skills['Drone Navigation']||0)),tracking:(p.sentry?12:heavy?35:medium?75:150)*(1+bonus(s,'droneTracking')),optimal:(p.sentry?p.optimal:heavy?3:medium?2:1)*(1+.05*(s.skills['Drone Sharpshooting']||0)),falloff:p.sentry?p.falloff:heavy?3:medium?2:1.5,cycle:heavy?10000:5000,range:controlRange(s),raw:p.dps*trainedDroneFactor(s.skills,d.type,p)*(1+.1*s.skills.Drones+.1*s.skills['Drone Interfacing']+s.modules.reduce((n,k)=>n+(modules[k][4]==='droneDps'?modules[k][5]:0),0))*require('./expansion-v03d3').droneFactor(s)};}
 function caps(d){const hp=specs[d.type].hp;return {shield:hp*.4,armor:hp*.3,hull:hp*.3};}
 function layers(d){if(d.layers)return d.layers;const l=caps(d),h=Math.min(l.hull,d.hp),a=Math.min(l.armor,Math.max(0,d.hp-h));return {shield:Math.max(0,d.hp-h-a),armor:a,hull:h};}
 function damage(d,raw){if(d.layers){for(const k of ['shield','armor','hull']){const used=Math.min(d.layers[k],raw);d.layers[k]-=used;raw-=used;}d.hp=d.layers.shield+d.layers.armor+d.layers.hull;}else d.hp-=raw;}

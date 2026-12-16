@@ -36,4 +36,22 @@ function groupIds(key){if(typeof key!=='string'||!/^\d+(,\d+){1,3}$/.test(key))f
 function group(s,key,remove=false){const ids=groupIds(key),existing=groups(s),old=existing.find(g=>g.join(',')===key);if(remove){if(!old)fail('Unknown weapon group');const next=existing.filter(g=>g!==old);if(next.length)s.weaponGroups[s.ship]=next;else removeGroups(s,s.ship);return;}if(!own(specs,s.modules[ids[0]])||ids.some(i=>s.modules[i]!==s.modules[ids[0]]||existing.some(g=>g.includes(i))))fail('Group only ungrouped identical weapons');(s.weaponGroups??={})[s.ship]=[...existing,ids];}
 function validateGroups(s){if(s.weaponGroups===undefined)return;if(!s.weaponGroups||Array.isArray(s.weaponGroups)||typeof s.weaponGroups!=='object')fail('Invalid weapon groups');for(const [ship,gs] of Object.entries(s.weaponGroups)){if(!s.owned.includes(ship)||!Array.isArray(gs)||!gs.length||gs.length>6)fail('Invalid weapon group owner');const fit=ship===s.ship?s.modules:s.fittings[ship],used=new Set();for(const g of gs){if(!Array.isArray(g)||g.length<2||g.length>4||!own(specs,fit[g[0]])||g.some((i,j)=>!Number.isInteger(i)||i<0||j>0&&i<=g[j-1]||used.has(i)||fit[i]!==fit[g[0]]))fail('Invalid weapon group members');for(const i of g)used.add(i);}}}
 function magazines(s){return s.modules.flatMap((name,index)=>own(specs,name)?[{name,index,...specs[name],...(find(s,index)||{ammo:null,quantity:0,autoReload:false,reloadAt:0,readyAt:0}),reloadRemaining:Math.max(0,((find(s,index)?.reloadAt??0)-clock(s))/1000),cooldownRemaining:Math.max(0,((find(s,index)?.readyAt??0)-clock(s))/1000),compatible:Object.keys(ammo).filter(k=>compatible(name,k))}]:[]);}
-module.exports={ammo,specs,compatible,clock,list,find,ensure,reserve,next,complete,auto,validate,beforeUnfit,afterUnfit,removeShip,migrateOldRack,groups,groupIds,group,validateGroups,magazines};
+// Idle mastery modifies only the fitted module contribution.
+function mastery(name,{family,size,subtype}){
+ const tier=size[0].toUpperCase()+size.slice(1);
+ if(family==='missile'){
+  const kind=subtype||({small:'Light',medium:'Heavy',large:'Cruise'})[size]+' Missile';
+  return {skill:kind==='Torpedo'?'Torpedoes':kind+'s',specialty:kind+' Specialization'};
+ }
+ const skill=tier+' '+({laser:'Energy',hybrid:'Hybrid',projectile:'Projectile'})[family]+' Turret';
+ const kind=/Pulse/.test(name)?'Pulse Laser':/Beam/.test(name)?'Beam Laser':
+  /Blaster/.test(name)?'Blaster':/Railgun/.test(name)?'Railgun':
+  /Howitzer|Artillery/.test(name)?'Artillery':/AutoCannon|Repeating Cannon/.test(name)?'Autocannon':null;
+ return {skill,specialty:kind?tier+' '+kind+' Specialization':null};
+}
+const masteries=Object.fromEntries(Object.entries(specs).map(([k,w])=>[k,mastery(k,w)]));
+function masteryFactor(levels,name){
+ const m=masteries[name];
+ return m?1+.05*(levels[m.skill]||0)+.02*(m.specialty?levels[m.specialty]||0:0):1;
+}
+module.exports={ammo,specs,masteries,masteryFactor,compatible,clock,list,find,ensure,reserve,next,complete,auto,validate,beforeUnfit,afterUnfit,removeShip,migrateOldRack,groups,groupIds,group,validateGroups,magazines};

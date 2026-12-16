@@ -5,11 +5,11 @@ function group(category,rows){for(const [name,rank,description,requires={}] of r
 group('Core',[['Mining',1,'5% mining yield per level'],['Gunnery',1,'8% damage per level'],['Engineering',1,'8% durability per level'],['Industry',1,'5% manufacturing speed per level'],['Trade',1,'2% better market spread per level'],['Navigation',1,'8% shorter travel per level'],['Exploration',1,'10% relic yield per level'],['Salvaging',1,'15% salvage yield per level']]);
 group('Ships',[['Electronic Attack Ships',4,'Specialist frigate electronic warfare',{'Spaceship Command':3,'Electronic Warfare':4,'Targeting':4}],['Recon Ships',6,'Specialist cruiser electronic warfare',{'Spaceship Command':5,'Electronic Warfare':4,'Targeting':4}],['Logistics Frigates',4,'Specialist local escort repair operation',{'Spaceship Command':3,'Targeting':4,'Energy Storage':4}],['Transport Ships',6,'Specialized Tech II gate transport operation',{'Industrial Ships':5,'Spaceship Command':3}],['Upwell Hauler',4,'Upwell transport operation and hold capacity',{'Spaceship Command':1}]]);
 group('Ships',['Amarr','Caldari','Gallente','Minmatar','Upwell'].map(f=>[f+' Freighter',10,'Gate freighter operation and capacity',{'Freighters':1,'Spaceship Command':5,...(f==='Upwell'?{'Industrial Ships':5}:{[f+' Hauler']:5})}]));
-group('Ships',[['Spaceship Command',1,'Basic hull unlocks'],['Destroyers',2,'Destroyer unlock',{'Spaceship Command':2}],['Cruisers',3,'Cruiser unlock',{'Spaceship Command':3}],['Battlecruisers',4,'Battlecruiser unlock',{Cruisers:2}],['Battleships',5,'Battleship unlock',{Battlecruisers:2}],['Advanced Hulls',5,'Specialist hull unlock',{Cruisers:3}],['Heavy Assault Cruisers',6,'Specialist heavy assault cruiser operation',{'Spaceship Command':5,'Weapon Upgrades':5,'Engineering':4}],['Interceptors',4,'Interceptor operation, tactical speed and reduced MWD signature bloom',{'Spaceship Command':3,Navigation:5}],['Assault Frigates',4,'Specialist assault frigate operation and matching active repairs',{'Spaceship Command':3,'Engineering':3}],['Mining Barges',3,'Barge unlock',{Mining:2}],['Exhumers',5,'Exhumer unlock',{'Mining Barges':3}],['Industrial Ships',2,'Hauler unlock',{'Spaceship Command':1}],['Freighters',5,'Freighter unlock',{'Industrial Ships':4}],['Capital Ships',8,'Reserved for v0.7',{Battleships:4}]]);
+group('Ships',[['Spaceship Command',1,'Basic hull unlocks'],['Destroyers',2,'Destroyer unlock',{'Spaceship Command':2}],['Cruisers',3,'Cruiser unlock',{'Spaceship Command':3}],['Battlecruisers',4,'Battlecruiser unlock',{Cruisers:2}],['Battleships',5,'Battleship unlock',{Battlecruisers:2}],['Advanced Hulls',5,'Specialist hull unlock',{Cruisers:3}],['Heavy Assault Cruisers',6,'Specialist heavy assault cruiser operation',{'Spaceship Command':5,'Weapon Upgrades':5,'Engineering':4}],['Interceptors',4,'Interceptor operation, tactical speed and reduced MWD signature bloom',{'Spaceship Command':3,Navigation:5}],['Assault Frigates',4,'Specialist assault frigate operation and matching active repairs',{'Spaceship Command':3,'Engineering':3}],['Mining Barges',3,'Barge unlock',{Mining:2}],['Exhumers',5,'Exhumer unlock',{'Mining Barges':3}],['Industrial Ships',2,'Hauler unlock',{'Spaceship Command':1}],['Freighters',5,'Freighter unlock',{'Industrial Ships':4}],['Capital Ships',8,'Capital hull access and travel efficiency',{Battleships:4}]]);
 group('Mining',[['Mining Upgrades',2,'3% mining yield per level',{Mining:2}],['Ore Handling',2,'5% cargo capacity per level',{Mining:1}],['Deep Core Mining',4,'4% mining yield per level',{Mining:3}]]);
 group('Combat',[['Missiles',2,'2% damage per level',{Gunnery:1}],['Drones',2,'2% damage per level',{Gunnery:1}],['Weapon Upgrades',2,'3% damage per level',{Gunnery:2}],['Shield Operation',2,'3% durability per level',{Engineering:1}],['Armor Repair',2,'4% active repair amount per level',{Engineering:1}],['Targeting',1,'2% damage per level'],['Electronic Warfare',3,'2% incoming damage reduction per level',{Targeting:2}],['Resistance Training',3,'2% incoming damage reduction per level',{Engineering:2}],['Capacitor Systems',2,'3% grid capacity per level',{Engineering:1}],['CPU Management',1,'5% fitting CPU per level'],['Power Grid Management',1,'5% fitting grid per level']]);
 group('Industry',[['Refining',2,'10% refining yield per level',{Industry:1}],['Material Efficiency',3,'3% lower material cost per level',{Industry:2}],['Production Management',3,'3% faster jobs per level',{Industry:2}],['Science',1,'Unlock advanced manufacturing'],['Research',3,'2% faster jobs per level',{Science:2}]]);
-group('Support',[['Warp Drive',2,'4% faster travel per level',{Navigation:2}],['Broker Relations',2,'1% better market spread per level',{Trade:2}],['Contract Negotiation',2,'5% mission rewards per level',{Trade:1}],['Astrometrics',2,'5% relic yield per level',{Exploration:1}],['Salvage Recovery',2,'5% salvage yield per level',{Salvaging:1}],['Corporation Management',3,'Reserved for v0.4'],['Fleet Command',4,'Reserved for v0.4',{'Corporation Management':2}]]);
+group('Support',[['Warp Drive',2,'4% faster travel per level',{Navigation:2}],['Broker Relations',2,'1% better market spread per level',{Trade:2}],['Contract Negotiation',2,'5% mission rewards per level',{Trade:1}],['Astrometrics',2,'5% relic yield per level',{Exploration:1}],['Salvage Recovery',2,'5% salvage yield per level',{Salvaging:1}],['Corporation Management',3,'Level II unlocks Fleet Command training'],['Fleet Command',4,'2% shorter shared fleet mining cycles per leader level',{'Corporation Management':2}]]);
 group('Engineering',[['Shield Management',2,'4% shield capacity per level',{Engineering:1}],['Hull Plating',2,'4% armor capacity per level',{Engineering:1}],['Energy Storage',2,'5% capacitor capacity per level',{Engineering:1}],['Energy Recharge',2,'5% capacitor recharge per level',{Engineering:1}],['Shield Recharge',2,'5% shield recharge per level',{Engineering:1}],['Energy Weapons',2,'5% less energy weapon capacitor cost per level',{Gunnery:1}],['Repair Efficiency',2,'5% less repair capacitor cost per level',{'Armor Repair':1}]]);
 group('Combat',[['Drone Interfacing',3,'10% drone combat damage per level',{Drones:2}],['Drone Durability',2,'8% less drone damage taken per level',{Drones:1}]]);
 group('Mining',[['Mining Drone Operation',2,'10% drone mining yield per level',{Drones:1,Mining:1}]]);
@@ -64,4 +64,40 @@ const defaults={skillRate:1,miningRate:1,combatRate:1,missionRate:1,industryRate
 Object.assign(skills,require('./expansion-v03d1').skills,require('./expansion-v03d3').skills,require('./expansion-v03d4').skills,require('./expansion-v03d6').skills,require('./industry-v03e').skills,require('./industry-v03e1').skills,require('./mining-v03e3').skills,require('./planetary').skills,require('./hauler-v03e4').skills);
 Object.assign(skills,require('./expansion-v03g42').skills);
 Object.assign(skills,require("./expansion-v03g76").skills,require("./ice-mining").skills);
+for(const [name,base,category,rank,description] of [
+  [
+    "Neural Calibration",
+    "Engineering",
+    "Core",
+    2,
+    "2% faster skill training per level after completion"
+  ],
+  [
+    "Wreck Sorting",
+    "Salvaging",
+    "Industry",
+    3,
+    "3% extra base salvage yield per level"
+  ],
+  [
+    "Relic Analysis",
+    "Exploration",
+    "Core",
+    3,
+    "4% extra base relic yield per level"
+  ]
+]){
+  if(Object.hasOwn(skills,name)||!Object.hasOwn(skills,base)) throw Error('Invalid academy skill '+name);
+  skills[name]={category,rank,description,requires:{[base]:2}};
+}
+require('./skill-effects').install(skills);
+const masteryRates=new Map();
+for(const {skill,specialty} of Object.values(require('./weapon-runtime').masteries)){
+ masteryRates.set(skill,5);
+ if(specialty)masteryRates.set(specialty,2);
+}
+for(const [key,rate] of masteryRates){
+ const d=skills[key];
+ d.description='+'+rate+'% matching module damage per level.'+(d.effect?' '+d.description:'');
+}
 module.exports={skills,extraShips,modules,defaults};

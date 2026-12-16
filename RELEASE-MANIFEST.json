@@ -753,8 +753,8 @@
     },
     {
       "path": "public/app.js",
-      "bytes": 369668,
-      "sha256": "8ebb5571afb681afb886bd4e63f4aca736b7cbb4277cc17136367bbbaec234e2"
+      "bytes": 369621,
+      "sha256": "84c370f6521a271f9b282c8163c01eb3f8d616cb75d0b0b25f2cab2197b7e57a"
     },
     {
       "path": "public/favicon.ico",
@@ -768,8 +768,8 @@
     },
     {
       "path": "public/index.html",
-      "bytes": 4781,
-      "sha256": "133bdb7e25a0fbc932e57159da587d6d378a26e05017bf4654d1c8d31b22f1a4"
+      "bytes": 4771,
+      "sha256": "ffcab82eb2089f945ad6ad58f6d6dd61428a1070530979938efc1620e1b3a758"
     },
     {
       "path": "public/lobby.html",

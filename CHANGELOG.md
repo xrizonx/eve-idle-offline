@@ -1,3 +1,6 @@
+## v0.3G-dev278
+Expose mission reward issuance in the economy panel
+
 ## v0.3G-dev277
 Align multiplayer load validation with the 50-user LAN limit
 

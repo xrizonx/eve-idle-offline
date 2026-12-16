@@ -2179,7 +2179,7 @@ function marketPulse(v){
    const metrics=el('article');metrics.className='market-pulse-supply';
    const change=x=>x?((x.percent>0?'+':'')+x.percent+'% over '+x.days+' sampled days'):'No baseline yet';
    metrics.append(el('small','Shared ISK supply'),el('strong',supply.isk.toLocaleString()+' ISK'),el('span','30 days · '+change(supply.change30)),el('span','90 days · '+change(supply.change90)));
-   metrics.append(el('span','NPC market issued '+flows.npc_market_issued.toLocaleString()+' · removed '+flows.npc_market_removed.toLocaleString()+' ISK in 30 days'),el('span','Patrol bounties '+flows.patrol_bounties.toLocaleString()+' ISK in 30 days · '+supply.samples+' daily supply samples'));
+   metrics.append(el('span','NPC market issued '+flows.npc_market_issued.toLocaleString()+' · removed '+flows.npc_market_removed.toLocaleString()+' ISK in 30 days'),el('span','Patrol bounties '+flows.patrol_bounties.toLocaleString()+' ISK in 30 days'),el('span','Mission rewards '+flows.mission_rewards.toLocaleString()+' ISK in 30 days · '+supply.samples+' daily supply samples'));
    body.append(metrics,el('small','Material prices use Veldspar, Scordite, Tritanium, Pyerite and Mexallon. NPC bid reductions respond to sustained money supply growth above 10% per 30-day sample, capped at 15 percentage points. The signal is an index, and thin trading can distort it.'));
   }catch(e){status.textContent='Prices unavailable. Close and reopen to retry.';}
   finally{busy=false;}

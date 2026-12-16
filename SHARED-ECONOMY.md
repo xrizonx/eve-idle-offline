@@ -1,4 +1,8 @@
-# Shared economy — dev285
+# Shared economy — dev286
+
+## Dev286 multi-range shared exploration
+
+Data and relic signatures support 32, 16, 8, 4, 2 and 1 AU probe scans. Scan confidence accounts for scan strength, deviation, range and signal difficulty; narrower ranges improve both confidence and estimate precision. Each operation retains its best radius and confidence so a later broad scan cannot undo tighter convergence. The actual target coordinates remain private to the server. Probe custody and scan progress continue to persist through the shared SQLite transaction and receipt flow.
 
 ## Long-term economy pulse
 

@@ -1,3 +1,6 @@
+## v0.3G-dev286
+Add multi-range exploration convergence
+
 ## v0.3G-dev285
 Resolve shared scans through probe geometry
 

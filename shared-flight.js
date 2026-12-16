@@ -192,7 +192,7 @@ function open(db,creditVictory=()=>{},yieldBonus=()=>0,perks=()=>({}),regions){
   if(f.arrival_at&&action!=='arrive')throw Error('Complete travel before other flight actions');
   const wingCommand=['deploy-drone','recall-drone'].includes(action)&&Object.hasOwn(require('./game').DRONES,a.asset)&&!!(require('./game').DRONES[a.asset].dps||require('./game').DRONES[a.asset].supportLayer||require('./game').DRONES[a.asset].ecm);
   if(combat.active(f)&&!wingCommand&&!['support-patrol','ewar-patrol','convert-signal','fire-patrol','drone-strike','retreat-patrol','load-ammo'].includes(action))combat.guard(f);
-  if(['hack-exploration','start-exploration','recover-exploration','claim-exploration','cancel-exploration','bookmark-exploration','remove-exploration-bookmark','move-exploration-probes'].includes(action)){
+  if(['hack-exploration','start-exploration','recover-exploration','claim-exploration','cancel-exploration','bookmark-exploration','remove-exploration-bookmark','move-exploration-probes','scan-probes'].includes(action)){
    const explorationResult=exploration.act(f,a);
    if(action==='claim-exploration'&&['data','relic'].includes(a.kind)&&explorationResult.quantity>0)missions.victory(f,'exploration');
    return {explorationResult};

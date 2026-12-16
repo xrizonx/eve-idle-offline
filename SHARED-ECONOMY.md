@@ -1,4 +1,4 @@
-# Shared economy — dev284
+# Shared economy — dev285
 
 ## Long-term economy pulse
 
@@ -16,7 +16,7 @@ Recovering a completed data or relic scan publishes one independent, single-use 
 
 Data/relic scans support **spread**, **pinpoint** and **wide** formations. Pinpoint raises estimated strength and lowers deviation while taking longer; wide reduces strength and elapsed time with less precision; spread is the baseline. Astrometrics, Astrometric Rangefinding, Astrometric Pinpointing and fitted scan modules affect estimates. The selected terms persist with the pending scan and published signature. Probe coordinates and geometric signal convergence remain outstanding.
 
-While a data/relic scan is pending, pilots can move the saved formation center within ±20 scan units in quarter-unit steps. Coordinates persist and movement requests are replay-safe. Current scan estimates do not yet use probe position; position-based signal convergence is the next step.
+While a data/relic scan is pending, pilots can move the saved formation center within ±20 scan units in quarter-unit steps. Coordinates persist and movement requests are replay-safe. Each scan computes progress from target distance, formation strength and deviation. Closer positions resolve more signal; the estimate radius shrinks as progress advances. The target coordinates are never returned to clients, and probes can only be recovered at 100% resolution. Multi-range convergence and varying difficulty/confidence remain outstanding.
 
 ## Shared mission progression and industry
 

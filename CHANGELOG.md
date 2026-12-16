@@ -1,3 +1,6 @@
+## v0.3G-dev285
+Resolve shared scans through probe geometry
+
 ## v0.3G-dev284
 Add bounded geometric probe repositioning
 

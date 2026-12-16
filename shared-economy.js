@@ -307,8 +307,8 @@ function open(db){
   SUM(CASE WHEN day>=?3 AND day<?4 THEN volume ELSE 0 END) cq
   FROM world_market_history WHERE asset IN ('Veldspar','Scordite','Tritanium','Pyerite','Mexallon')
   AND day>=?5 AND day<?6 GROUP BY asset,station,npc`);
- const supplyHistory=db.prepare('SELECT s.day,s.isk,COALESCE(f.npc_market_issued,0) npc_market_issued,COALESCE(f.npc_market_removed,0) npc_market_removed,COALESCE(f.patrol_bounties,0) patrol_bounties FROM world_economic_supply s LEFT JOIN world_economic_flows f USING(day) WHERE s.day>=? ORDER BY s.day');
- const flows=db.prepare('SELECT COALESCE(SUM(npc_market_issued),0) npc_market_issued,COALESCE(SUM(npc_market_removed),0) npc_market_removed,COALESCE(SUM(patrol_bounties),0) patrol_bounties FROM world_economic_flows WHERE day BETWEEN ? AND ?');
+ const supplyHistory=db.prepare('SELECT s.day,s.isk,COALESCE(f.npc_market_issued,0) npc_market_issued,COALESCE(f.npc_market_removed,0) npc_market_removed,COALESCE(f.patrol_bounties,0) patrol_bounties,COALESCE(f.mission_rewards,0) mission_rewards FROM world_economic_supply s LEFT JOIN world_economic_flows f USING(day) WHERE s.day>=? ORDER BY s.day');
+ const flows=db.prepare('SELECT COALESCE(SUM(npc_market_issued),0) npc_market_issued,COALESCE(SUM(npc_market_removed),0) npc_market_removed,COALESCE(SUM(patrol_bounties),0) patrol_bounties,COALESCE(SUM(mission_rewards),0) mission_rewards FROM world_economic_flows WHERE day BETWEEN ? AND ?');
  let pulse;
  function economyPulse(){
   const now=Date.now(),day=Math.floor(now/86400000);

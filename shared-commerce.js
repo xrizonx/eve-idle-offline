@@ -19,10 +19,11 @@ function open(db,{saleTax=()=>null,surge=()=>false,deliveryRoom}={}){
  CREATE INDEX IF NOT EXISTS world_trade_recipient ON world_direct_trades(recipient,status,expires);
  CREATE TABLE IF NOT EXISTS world_economic_supply(day INTEGER PRIMARY KEY,isk INTEGER NOT NULL CHECK(isk>=0));
  CREATE TABLE IF NOT EXISTS world_economic_flows(day INTEGER PRIMARY KEY,npc_market_issued INTEGER NOT NULL DEFAULT 0,npc_market_removed INTEGER NOT NULL DEFAULT 0,patrol_bounties INTEGER NOT NULL DEFAULT 0);`);
+ if(!db.prepare('PRAGMA table_info(world_economic_flows)').all().some(c=>c.name==='mission_rewards'))db.exec('ALTER TABLE world_economic_flows ADD COLUMN mission_rewards INTEGER NOT NULL DEFAULT 0 CHECK(mission_rewards>=0)');
  const supplySnapshot=db.prepare("INSERT OR IGNORE INTO world_economic_supply(day,isk) SELECT ?,COALESCE(SUM(amount),0) FROM world_ledger_balances WHERE asset='ISK'");
  const supplyAt=db.prepare('SELECT day,isk FROM world_economic_supply WHERE day<=? ORDER BY day DESC LIMIT 1');
  const supplyNow=db.prepare("SELECT COALESCE(SUM(amount),0) isk FROM world_ledger_balances WHERE asset='ISK'");
- const supplyFlow=db.prepare(`INSERT INTO world_economic_flows VALUES(?,?,?,?) ON CONFLICT(day) DO UPDATE SET
+ const supplyFlow=db.prepare(`INSERT INTO world_economic_flows(day,npc_market_issued,npc_market_removed,patrol_bounties) VALUES(?,?,?,?) ON CONFLICT(day) DO UPDATE SET
   npc_market_issued=npc_market_issued+excluded.npc_market_issued,
   npc_market_removed=npc_market_removed+excluded.npc_market_removed,
   patrol_bounties=patrol_bounties+excluded.patrol_bounties`);

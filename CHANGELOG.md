@@ -1,3 +1,6 @@
+## v0.3G-dev275
+Track mission reward issuance in the shared economy ledger
+
 ## v0.3G-dev274
 Restore reusable exploration probes, record combat history, monitor long-term supply and test concurrent gateway traffic.
 

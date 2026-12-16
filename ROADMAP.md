@@ -1,8 +1,8 @@
-# EvE-Offline-IDLEL3S v0.3G-dev274 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev275 — release roadmap
 
 ## Current parity priorities
 
-Dev274 restores eight reusable scanner probes after each completed core scan, records patrol outcomes independently of the current patrol row, adds 7/30/90 day market comparisons and supply tracking, and introduces a short authenticated gateway load runner. These are incremental parity and observability steps. Shared and isolated simulation still differ.
+Dev275 adds mission reward issuance to daily shared economy flow records. Dev274 restores eight reusable scanner probes after each completed core scan, records patrol outcomes independently of the current patrol row, adds 7/30/90 day market comparisons and supply tracking, and introduces a short authenticated gateway load runner. These are incremental parity and observability steps. Shared and isolated simulation still differ.
 
 ## Shared-world audit
 
@@ -16,7 +16,7 @@ Dev273 reviews the goal.md gates. Earlier entries below are historical. A passin
 | G06 Mining | Resources and Flight cover depletion, drones and extraction. Compare long offline runs with online cycles under contested belt demand. |
 | G07 Ships and training | Academy, Fitting and Weapons exercise eligibility, effects and queues. Forecasts are shared only for matching learned and projected levels. Timers remain per pilot. Exhaustive hull and module combinations remain unverified. |
 | G08 Production and PvE | Industry, Missions, Exploration and Progression cover shared workflows. Dev274 restores eight scan probes after site scans. Geometry based probe movement, full signature discovery, bookmarks, combat probes, dynamic anomalies and Abyssal instances remain gaps. |
-| G09 Economy | Seven, 30 and 90 day matched station indexes and shared ISK snapshots are live. Current faucet tracking names NPC market activity and patrol bounties. Mission, boss, event, construction and other issuance flows still need explicit categories. Dormant days have no snapshot. |
+| G09 Economy | Seven, 30 and 90 day matched station indexes and shared ISK snapshots are live. Daily faucet tracking now names NPC market activity, patrol bounties and gross mission rewards. Boss, event, construction, corporation and other issuance/removal flows still need explicit categories. Dormant days have no snapshot. |
 | G10 Combat and cooperation | Combat outcomes now remain in a 12 entry per pilot history after patrols reset. Fleets, damage, support, loss, recovery and raids have direct suites. Insurance, clone recovery, public wreck rules, salvage specialization and PvP remain gaps. |
 | G12 Interface and scale | Headless Edge covers desktop and narrow layouts. Dev274's Windows gateway run exercised 8 accounts, 32 concurrent clients and 256 authenticated view/sale requests in 1.69 seconds, at 152 requests/s and 355 ms p95. This is a short local test, with no WAN, sustained load or broad combat traffic. Physical mobile and the 24-hour run in LIVE-TEST.md remain open. |
 | G13 Delivery | Run Release-Integrity and Release-Audit on the release tree. Optional artwork cache and deployment qualification are separate. |

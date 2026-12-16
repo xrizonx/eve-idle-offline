@@ -38,6 +38,9 @@ function route(agent){
  return {stops,destination:stops[0],volume:25*agent.level};
 }
 function open(db,treasury,fitting,room){
+ db.exec('CREATE TABLE IF NOT EXISTS world_economic_flows(day INTEGER PRIMARY KEY,npc_market_issued INTEGER NOT NULL DEFAULT 0,npc_market_removed INTEGER NOT NULL DEFAULT 0,patrol_bounties INTEGER NOT NULL DEFAULT 0)');
+ if(!db.prepare('PRAGMA table_info(world_economic_flows)').all().some(c=>c.name==='mission_rewards'))db.exec('ALTER TABLE world_economic_flows ADD COLUMN mission_rewards INTEGER NOT NULL DEFAULT 0 CHECK(mission_rewards>=0)');
+ const missionFlow=db.prepare('INSERT INTO world_economic_flows(day,mission_rewards) VALUES(?,?) ON CONFLICT(day) DO UPDATE SET mission_rewards=mission_rewards+excluded.mission_rewards');
  const schema='CREATE TABLE IF NOT EXISTS world_agent_missions(id TEXT PRIMARY KEY,pilot TEXT NOT NULL REFERENCES world_flight_pilots(pilot),agent TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN (\'security\',\'mining\',\'exploration\',\'salvage\',\'distribution\')),system TEXT NOT NULL,asset TEXT,target INTEGER NOT NULL CHECK(target>0),progress INTEGER NOT NULL DEFAULT 0 CHECK(progress>=0 AND progress<=target),reward INTEGER NOT NULL CHECK(reward>0),lp INTEGER NOT NULL CHECK(lp>0),status TEXT NOT NULL CHECK(status IN (\'offered\',\'active\',\'claimed\',\'declined\',\'abandoned\',\'expired\')),expires INTEGER NOT NULL,ended_at INTEGER NOT NULL DEFAULT 0);';
  const prior=db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='world_agent_missions'").get();
  if(prior&&!prior.sql.includes("'distribution'")){
@@ -211,7 +214,7 @@ function open(db,treasury,fitting,room){
  if(a.action==='abandon-mission'&&r.status==='active'){status.run('abandoned',now,r.id);return {status:'abandoned'};}
  if(a.action!=='claim-mission'||r.status!=='active')throw Error('Invalid mission action');
  if(r.kind!=='mining'){if(r.progress!==r.target)throw Error('Mission objective incomplete');}else{const n=balance.get(f.pilot,r.asset,r.system)?.amount||0;if(n<r.target)throw Error('Insufficient procurement stock');put.run(f.pilot,r.asset,r.system,n-r.target);}
- const tax=treasury.sale(f.pilot,r.reward,'mission-tax');money(f.pilot,r.reward-(tax?.amount||0));if(tax)money(tax.to,tax.amount);
+ const tax=treasury.sale(f.pilot,r.reward,'mission-tax');money(f.pilot,r.reward-(tax?.amount||0));if(tax)money(tax.to,tax.amount);missionFlow.run(Math.floor(now/86400000),r.reward);
  const bonus=now<r.bonus_until?bonusLP(r):0;
  const agent=AGENTS[r.agent];db.prepare('INSERT INTO world_agent_lp VALUES(?,?,?) ON CONFLICT(pilot,corporation) DO UPDATE SET amount=amount+excluded.amount').run(f.pilot,agent.corporation,r.lp+bonus);
  db.prepare('INSERT INTO world_agent_progress VALUES(?,?,1,10) ON CONFLICT(pilot,agent) DO UPDATE SET completed=completed+1').run(f.pilot,r.agent);

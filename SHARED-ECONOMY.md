@@ -1,10 +1,10 @@
-# Shared economy — dev274
+# Shared economy — dev275
 
 ## Long-term economy pulse
 
 The authenticated economy-pulse action returns 7, 30 and 90 day matched price indexes for player and NPC trades. Each window compares its latest period with the preceding equal-length period. A material counts when the same station has volume in both windows. Station volume-weighted price ratios are averaged geometrically by material, then across materials. Fewer than three matched materials gives a null index. The five tracked materials are Veldspar, Scordite, Tritanium, Pyerite and Mexallon.
 
-Shared ISK supply sums every ISK balance in the shared ledger, including escrow and corporation accounts. A daily supply snapshot is taken on the first shared market quote or economy-pulse query of an active UTC day. The view reports change against the most recent sample at least 30 or 90 days old and the last 90 sampled days. Dormant days have no sample. Daily flows separately record NPC market ISK issued and removed, and patrol bounties. Other issuance and removal categories remain unclassified in the flow breakdown, though their balances are included in the supply total.
+Shared ISK supply sums every ISK balance in the shared ledger, including escrow and corporation accounts. A daily supply snapshot is taken on the first shared market quote or economy-pulse query of an active UTC day. The view reports change against the most recent sample at least 30 or 90 days old and the last 90 sampled days. Dormant days have no sample. Daily flows separately record NPC market ISK issued and removed, patrol bounties, and gross mission rewards before corporation tax. Other issuance and removal categories remain unclassified in the flow breakdown, though their balances are included in the supply total.
 
 When measured supply has grown more than 10% against the 30 day snapshot, NPC payouts for player sales fall by 0.5 percentage points per additional percentage point of growth, up to 15 points. This is a bounded balancing response with integer ISK quotes. NPC purchase prices, player orders, mission and boss awards, taxes and corporation transfers are unaffected. The change is shown in the NPC bid quote. Price indexes are sensitive to sparse or coordinated trading, and the control only observes one world supply measure. Review trends and transaction volume over time before changing thresholds.
 

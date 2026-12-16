@@ -1,8 +1,8 @@
-# EvE-Offline-IDLEL3S v0.3G-dev287 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev288 — release roadmap
 
 ## Current parity priorities
 
-Dev287 adds shared signal conditions that rotate daily by UTC day and system, applying clear-window, ionized-field and relic-echo strength modifiers to scans. Dev286 adds six selectable ranges, scan confidence, relic difficulty and best-radius retention; Dev285 makes position affect signal progress and gates probe recovery on full resolution. Dev284 adds bounded probe movement; Dev283 adds spread, pinpoint and wide formations. Combat probe discovery, anomaly encounters and Abyssal instances remain gaps. Shared and isolated simulation still differs.
+Dev288 reconciles the active open-item list with current subsystems and test coverage. Dev287 adds shared signal conditions that rotate daily by UTC day and system, applying clear-window, ionized-field and relic-echo strength modifiers to scans. Dev286 adds six selectable ranges, scan confidence, relic difficulty and best-radius retention; Dev285 makes position affect signal progress and gates probe recovery on full resolution. Dev284 adds bounded probe movement; Dev283 adds spread, pinpoint and wide formations. Combat-probe discovery, anomaly encounters and Abyssal instances remain gaps. Shared and isolated simulation still differs.
 
 ## Shared-world audit
 
@@ -19,16 +19,16 @@ Dev273 reviews the goal.md gates. Earlier entries below are historical. A passin
 | G09 Economy | Seven, 30 and 90 day matched station indexes and shared ISK snapshots are live. Daily faucet tracking now names NPC market activity, patrol bounties and gross mission rewards. Boss, event, construction, corporation and other issuance/removal flows still need explicit categories. Dormant days have no snapshot. |
 | G10 Combat and cooperation | Combat outcomes now remain in a 12 entry per pilot history after patrols reset. Fleets, damage, support, loss, recovery and raids have direct suites. Insurance, clone recovery, public wreck rules, salvage specialization and PvP remain gaps. |
 | G12 Interface and scale | Headless Edge covers desktop and narrow layouts. Dev277 exercised the expected LAN maximum of 50 concurrent clients and 100 authenticated view/sale requests in 688 ms, at 145 requests/s and 560 ms p95. This was a short local run with one gateway process, no WAN, sustained load or broad combat traffic. Physical mobile and the 24-hour run in LIVE-TEST.md remain open. |
-| G13 Delivery | Run Release-Integrity and Release-Audit on the release tree. Optional artwork cache and deployment qualification are separate. |
+| G13 Delivery | Dev288 source, notes and branch are synced; Release-Integrity passes 221/221. Release-Audit completes with six non-manifest paths for manual classification: `.gitattributes`, `.gitignore`, `docs/`, `migrate-save.js`, `recover-save.js`, `Start-EvE-Idle.ps1`. The optional artwork cache and deployment qualification are separate. |
 
 A local warm microbenchmark initialized 102 pilots in memory and serialized 50 successive full views for different fresh pilots. Mean elapsed time went from 7.39 to 6.03 ms in one comparison. This favors identical skill plans and excludes network, disk and browser time. Repeat with diverse trained pilots and sustained concurrent clients before estimating capacity. Background tabs skip boss, chat and map requests until visible.
 
 ### Recommended missing features
 
-1. Shared signature scanning with probe formations, scan strength/deviation, reusable probe recovery, bookmarks and shared site discoveries. This closes the largest exploration play loop gap.
-2. Shared combat anomalies and Abyssal sites that use distinct encounter rules and cooperative fleet entry. Persist rewards and site ownership through restarts.
-3. Explicit daily tracking for every ISK source and sink, including missions, raids, events, corporations, construction and market fees. Add 30 minute and 24 hour multi-host load runs before any global balancing changes.
-4. Ship insurance and clone recovery, public salvage rules and persistent kill reports. These follow the newly durable NPC patrol history and existing wreck custody.
+1. Add combat-probe discovery, then shared combat anomalies and Abyssal sites with distinct rules, cooperative fleet entry and restart-safe rewards.
+2. Expand agent levels and mission templates; connect exploration and resource sites to more career objectives.
+3. Complete NPC liquidity and explicit source/sink categories, then tune economic controls against sustained LAN observations.
+4. Add insurance and clone recovery, salvager tools, public wreck rules and kill history independent of wreck retention; then qualify PvP rules.
 
 To repeat the regression suite in PowerShell, run `node --test --test-concurrency=4 (Get-ChildItem *SelfTest.js -Name)`, `node Release-Recovery.js` and `node Concurrent-Multiplayer-Load.js`.
 

@@ -1,3 +1,6 @@
+## v0.3G-dev288
+Reconcile current roadmap and delivery audit
+
 ## v0.3G-dev287
 Add daily shared exploration conditions
 

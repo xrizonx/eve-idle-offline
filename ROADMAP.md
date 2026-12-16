@@ -1,8 +1,8 @@
-# EvE-Offline-IDLEL3S v0.3G-dev283 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev284 — release roadmap
 
 ## Current parity priorities
 
-Dev283 adds three scan formations with explicit duration, strength and deviation tradeoffs. Skill and module scan effects are stored with each recovered signature. Dev281 adds independent one-use cache state, with up to three signatures of each class per system per UTC day. Dev279 signatures and bookmarks migrate forward. The next exploration step is geometric probe movement and signal progress. Dynamic anomalies and Abyssal instances remain gaps. Shared and isolated simulation still differs.
+Dev284 persists bounded two-dimensional probe-center movement in quarter-unit steps. Dev283 adds spread, pinpoint and wide formations with strength/deviation estimates and duration tradeoffs. The next exploration step is to make probe geometry affect scan progress and target estimates. Multi-range convergence, dynamic anomalies and Abyssal instances remain gaps. Shared and isolated simulation still differs.
 
 ## Shared-world audit
 
@@ -15,7 +15,7 @@ Dev273 reviews the goal.md gates. Earlier entries below are historical. A passin
 | G05 Flight and custody | Flight, Repackage and Frontier cover travel, active ships and infrastructure. Repeat interrupted travel with several live clients and verify station and cargo custody. |
 | G06 Mining | Resources and Flight cover depletion, drones and extraction. Compare long offline runs with online cycles under contested belt demand. |
 | G07 Ships and training | Academy, Fitting and Weapons exercise eligibility, effects and queues. Forecasts are shared only for matching learned and projected levels. Timers remain per pilot. Exhaustive hull and module combinations remain unverified. |
-| G08 Production and PvE | Industry, Missions, Exploration and Progression cover shared workflows. Dev279 shared discovery/bookmarks, Dev281 independent caches and Dev283 formation/scan metrics are complete. Geometric movement, combat probes, dynamic anomalies and Abyssal instances remain gaps. |
+| G08 Production and PvE | Industry, Missions, Exploration and Progression cover shared workflows. Dev279 discovery/bookmarks, Dev281 independent caches, Dev283 formations/scan estimates and Dev284 bounded probe repositioning are implemented. Position-based scan progress, multi-range convergence, combat probes, dynamic anomalies and Abyssal instances remain gaps. |
 | G09 Economy | Seven, 30 and 90 day matched station indexes and shared ISK snapshots are live. Daily faucet tracking now names NPC market activity, patrol bounties and gross mission rewards. Boss, event, construction, corporation and other issuance/removal flows still need explicit categories. Dormant days have no snapshot. |
 | G10 Combat and cooperation | Combat outcomes now remain in a 12 entry per pilot history after patrols reset. Fleets, damage, support, loss, recovery and raids have direct suites. Insurance, clone recovery, public wreck rules, salvage specialization and PvP remain gaps. |
 | G12 Interface and scale | Headless Edge covers desktop and narrow layouts. Dev277 exercised the expected LAN maximum of 50 concurrent clients and 100 authenticated view/sale requests in 688 ms, at 145 requests/s and 560 ms p95. This was a short local run with one gateway process, no WAN, sustained load or broad combat traffic. Physical mobile and the 24-hour run in LIVE-TEST.md remain open. |

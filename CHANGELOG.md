@@ -1,3 +1,6 @@
+## v0.3G-dev284
+Add bounded geometric probe repositioning
+
 ## v0.3G-dev283
 Add shared scan formations and strength/deviation estimates
 

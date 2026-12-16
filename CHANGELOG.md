@@ -1,3 +1,6 @@
+## v0.3G-dev294
+Add autonomous multi-cycle mining sorties
+
 ## v0.3G-dev293
 Add mining drone durability and repair
 

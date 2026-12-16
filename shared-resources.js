@@ -14,7 +14,8 @@ function open(db,fitting){
  db.exec(`CREATE TABLE IF NOT EXISTS world_drone_flights(
   ship TEXT PRIMARY KEY REFERENCES world_owned_ships(id) ON DELETE CASCADE,
   id TEXT NOT NULL UNIQUE, target TEXT NOT NULL, quantity INTEGER NOT NULL CHECK(quantity>0),
-  started INTEGER NOT NULL, travel INTEGER NOT NULL CHECK(travel>0))`);
+  started INTEGER NOT NULL, travel INTEGER NOT NULL CHECK(travel>0),cycles INTEGER NOT NULL DEFAULT 1 CHECK(cycles BETWEEN 1 AND 20))`);
+ if(!db.prepare('PRAGMA table_info(world_drone_flights)').all().some(c=>c.name==='cycles'))db.exec('ALTER TABLE world_drone_flights ADD COLUMN cycles INTEGER NOT NULL DEFAULT 1');
  db.exec(`CREATE TABLE IF NOT EXISTS world_drone_payloads(
   flight TEXT NOT NULL REFERENCES world_drone_flights(id) ON DELETE CASCADE,
   slot INTEGER NOT NULL CHECK(slot BETWEEN 1 AND 5),asset TEXT NOT NULL,
@@ -48,7 +49,7 @@ function open(db,fitting){
   for(const d of ready){
    const n=extract(f.system,d.planned,d.target);
    const unit=d.unit?miningRoster.all(f.ship).find(x=>x.id===d.unit):null;
-   if(unit){const skill=fitting.levels(f.pilot)['Drone Durability']||0,damage=Math.max(1,Math.round((1+Math.ceil((d.travel||wing.travel)/5000))*(1-.08*skill))),hp=unit.hp-damage,lost=hp<=0;
+   if(unit){const skill=fitting.levels(f.pilot)['Drone Durability']||0,damage=Math.max(1,Math.round((1+Math.ceil((d.travel||wing.travel)/5000))*(wing.cycles||1)*(1-.08*skill))),hp=unit.hp-damage,lost=hp<=0;
     if(lost){db.prepare('DELETE FROM world_mining_drone_units WHERE id=?').run(unit.id);const row=list.all(f.ship).find(x=>x.asset===unit.asset);if(row.amount===1)db.prepare('DELETE FROM world_ship_mining_drones WHERE ship=? AND asset=?').run(f.ship,unit.asset);else db.prepare('UPDATE world_ship_mining_drones SET amount=amount-1 WHERE ship=? AND asset=?').run(f.ship,unit.asset);}
     else db.prepare('UPDATE world_mining_drone_units SET hp=? WHERE id=?').run(hp,unit.id);
     db.prepare('UPDATE world_drone_payloads SET amount=?,drone_damage=?,drone_lost=? WHERE flight=? AND slot=?').run(n,Math.min(damage,unit.hp),Number(lost),wing.id,d.slot);
@@ -72,22 +73,23 @@ function open(db,fitting){
   const r=airborne.get(ship);
   if(!r)return null;
   const payloads=loads.all(r.id).map(d=>{
-   const travel=d.travel||r.travel,arrival=r.started+travel,returnAt=arrival+10000,readyAt=returnAt+travel;
+   const travel=d.travel||r.travel,arrival=r.started+travel,returnAt=arrival+10000*(r.cycles||1),readyAt=returnAt+travel;
    return {...d,hp:d.unit?(getMiningUnit.get(d.unit)?.hp||0):null,maxHp:d.unit?DRONES[d.asset].hp:null,target:d.target||r.target,returnAt,readyAt,phase:now<arrival?'Outbound':now<returnAt?'Mining':now<readyAt?'Returning':'Ready'};
   });
   const pending=payloads.filter(d=>d.amount===null);
   const quantity=payloads.length?payloads.reduce((n,d)=>n+(d.amount??d.planned),0):r.quantity;
-  const readyAt=payloads.length?Math.max(...payloads.map(d=>d.readyAt)):r.started+2*r.travel+10000;
-  const returnAt=pending.length?Math.min(...pending.map(d=>d.returnAt)):r.started+r.travel+10000;
+  const readyAt=payloads.length?Math.max(...payloads.map(d=>d.readyAt)):r.started+2*r.travel+10000*(r.cycles||1);
+  const returnAt=pending.length?Math.min(...pending.map(d=>d.returnAt)):r.started+r.travel+10000*(r.cycles||1);
   const phases=new Set(payloads.map(d=>d.phase));
   return {...r,quantity,payloads,secured:!!payloads.length&&!pending.length,returnAt,readyAt,
    phase:phases.size>1?'Split flight':payloads[0]?.phase||(now>=readyAt?'Ready':'In flight')};
  }
- function launch(f,target,quantity,targets){
+ function launch(f,target,quantity,targets,cycles=1){
+  if(!Number.isInteger(cycles)||cycles<1||cycles>20)throw Error('Choose 1–20 autonomous extraction cycles');
   const rock=belt(f.system).asteroids.find(x=>x.id===target);
   if(!rock?.remaining)throw Error('Select an asteroid with ore remaining');
   const travel=Math.ceil(rock.distance/5)*5000;
-  db.prepare('INSERT INTO world_drone_flights VALUES(?,?,?,?,?,?)').run(f.ship,require('node:crypto').randomUUID(),target,quantity,Date.now(),travel);
+  db.prepare('INSERT INTO world_drone_flights(ship,id,target,quantity,started,travel,cycles) VALUES(?,?,?,?,?,?,?)').run(f.ship,require('node:crypto').randomUUID(),target,quantity,Date.now(),travel,cycles);
   manifest(f.ship,airborne.get(f.ship).id,quantity);
   if(targets!=null){
    const wing=flight(f.ship),rocks=belt(f.system).asteroids;

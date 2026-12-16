@@ -1,4 +1,8 @@
-# Shared economy — dev293
+# Shared economy — dev294
+
+## Dev294 autonomous mining sorties
+
+Mining-wing launches accept 1–20 consecutive extraction cycles. The selected asteroid targets, cycle count and return schedule persist in SQLite; drones stay at the site for ten seconds per cycle between travel legs, then return with the combined ore. Cargo capacity and shared asteroid stock remain enforced, and each drone accumulates wear for every cycle before damage/destruction is settled with its secured payload. Receipt replay cannot alter or duplicate the queued cycle count. A chained queue of separate future sorties remains open.
 
 ## Dev293 mining-drone durability
 

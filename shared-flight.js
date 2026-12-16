@@ -178,16 +178,16 @@ function open(db,creditVictory=()=>{},yieldBonus=()=>0,perks=()=>({}),regions){
   if(wing)throw Error('Collect or recall the mining wing first');
   if(action==='launch-wing'){
    if(a.ship!==f.ship||p.cycle_ready)throw Error('Choose the current idle ship');
-   const amount=resources.drones(f,false).yield;
+   const cycles=a.cycles??1;if(!Number.isInteger(cycles)||cycles<1||cycles>20)throw Error('Choose 1–20 autonomous extraction cycles');const amount=resources.drones(f,false).yield*cycles;
    if(!amount)throw Error('Assign active mining drones first');
    if(a.targets!=null){
     if(!Array.isArray(a.targets)||!a.targets.length||a.targets.length>5)throw Error('Invalid drone targets');
-    const wing=resources.launch(f,a.targets[0],amount,a.targets);
+    const wing=resources.launch(f,a.targets[0],amount,a.targets,cycles);
     checkMining(p,wing.quantity);
     return {wing};
    }
    const plan=planCycle(p,amount,a.target);
-   return {wing:resources.launch(f,plan.target,plan.planned)};
+   return {wing:resources.launch(f,plan.target,plan.planned,null,cycles)};
   }
   if(p.cycle_ready)throw Error('Claim or cancel mining before moving or changing cargo');
   if(f.arrival_at&&action!=='arrive')throw Error('Complete travel before other flight actions');

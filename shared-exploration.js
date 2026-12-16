@@ -76,6 +76,11 @@ function open(db,fitting,add,room){
   pilot TEXT PRIMARY KEY REFERENCES world_exploration_ops(pilot) ON DELETE CASCADE,
   attempt TEXT NOT NULL UNIQUE,seed TEXT NOT NULL,coherence INTEGER NOT NULL,strength INTEGER NOT NULL,
   moves TEXT NOT NULL DEFAULT '[]')`);
+ db.exec(`CREATE TABLE IF NOT EXISTS world_exploration_signatures(system TEXT NOT NULL,day INTEGER NOT NULL,kind TEXT NOT NULL CHECK(kind IN('data','relic')),signature TEXT NOT NULL UNIQUE,discoverer TEXT NOT NULL,discovered_at INTEGER NOT NULL,PRIMARY KEY(system,day,kind));
+ CREATE TABLE IF NOT EXISTS world_exploration_bookmarks(id TEXT PRIMARY KEY,pilot TEXT NOT NULL REFERENCES world_flight_pilots(pilot) ON DELETE CASCADE,signature TEXT NOT NULL REFERENCES world_exploration_signatures(signature),name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 48),created_at INTEGER NOT NULL,UNIQUE(pilot,signature));
+ CREATE INDEX IF NOT EXISTS world_exploration_bookmarks_pilot ON world_exploration_bookmarks(pilot,created_at DESC);`);
+ const signatures=db.prepare("SELECT s.*,COALESCE(p.name,'Former pilot') AS discoverer_name FROM world_exploration_signatures s LEFT JOIN pilots p ON p.id=s.discoverer WHERE s.system=? AND s.day=? ORDER BY s.kind");
+ const bookmarks=db.prepare('SELECT b.id,b.signature,b.name,b.created_at,s.system,s.day,s.kind,s.discovered_at FROM world_exploration_bookmarks b JOIN world_exploration_signatures s USING(signature) WHERE b.pilot=? ORDER BY b.created_at DESC LIMIT 50');
  const hack=db.prepare('SELECT * FROM world_site_hacks WHERE pilot=?');
  function encounter(row,kind){
   const board=exploration.board({seed:row.seed},kind,0,0,row.coherence,row.strength);
@@ -126,11 +131,23 @@ function open(db,fitting,add,room){
   const probeStock=cargo.get(f.ship,PROBE)?.amount||0;
   const gasRun=run.get(f.pilot);
   return {pending:gasRun?gasState(gasRun,now):pending?{...pending,hack:visibleHack(pending,now),expired:pending.day!==day(now)}:null,
+   signatures:signatures.all(f.system,day(now)),bookmarks:bookmarks.all(f.pilot),
    sites:kinds.map(kind=>({...site(f,kind,now),...describe(kind),probeStock})).concat(gasZone(f)?[gasSite(f,now),gasSite(f,now,'wormhole')]:[],SYSTEMS[f.system].wormholeClass?[gasSite(f,now,'archive')]:[])};
  }
  function guard(f){if(run.get(f.pilot)||op.get(f.pilot))throw Error('Claim or cancel the exploration operation first');}
  function act(f,a){const now=Date.now(),d=day(now),pending=op.get(f.pilot);if(a.ship!==f.ship||f.docked||f.arrival_at)throw Error('Use the selected undocked ship');
  const gasRun=run.get(f.pilot);if(gasRun||(typeof a.kind==='string'&&Object.hasOwn(prefixes,a.kind)))return harvest(f,a,now,gasRun);
+ if(a.action==='bookmark-exploration'){
+  const signature=signatures.all(f.system,d).find(x=>x.signature===a.signature);
+  if(!signature||typeof a.name!=='string'||a.name.trim().length<1||a.name.trim().length>48)throw Error('Choose a discovered signature and a bookmark name of 1–48 characters');
+  if(bookmarks.all(f.pilot).length>=50&&!db.prepare('SELECT 1 FROM world_exploration_bookmarks WHERE pilot=? AND signature=?').get(f.pilot,a.signature))throw Error('Bookmark limit reached');
+  const id=require('node:crypto').randomUUID();db.prepare('INSERT INTO world_exploration_bookmarks VALUES(?,?,?,?,?) ON CONFLICT(pilot,signature) DO UPDATE SET name=excluded.name').run(id,f.pilot,a.signature,a.name.trim(),now);
+  return {bookmarked:true,signature:a.signature};
+ }
+ if(a.action==='remove-exploration-bookmark'){
+  const result=db.prepare('DELETE FROM world_exploration_bookmarks WHERE id=? AND pilot=?').run(a.bookmark,f.pilot);
+  if(!result.changes)throw Error('Bookmark not found');return {removed:true};
+ }
  if(a.action==='cancel-exploration'){if(!pending||pending.ship!==f.ship||pending.system!==f.system)throw Error('No matching exploration operation');if(pending.probes)add(f,PROBE,pending.probes);db.prepare('DELETE FROM world_exploration_ops WHERE pilot=?').run(f.pilot);return {cancelled:true,recovered:pending.probes||0};}
  if(a.action==='start-exploration'){if(pending)throw Error('Exploration already pending');const s=site(f,a.kind,now),def=spec(f,a.kind);const info=profile(f)(a.kind);if(!s.remaining||!info.equipped)throw Error('Site depleted or required equipment/skills missing');const duration=info.duration;if(now+duration>=s.resetAt)throw Error('Site resets before cycle completes');let probes=0;if(a.kind!=='ice'){const n=cargo.get(f.ship,PROBE)?.amount||0;if(n<8)throw Error('Load eight scanner probes into ship cargo');db.prepare("UPDATE world_ship_cargo SET amount=amount-8 WHERE ship=? AND hold='cargo' AND asset=? AND amount>=8").run(f.ship,PROBE);probes=8;}
  const quantity=a.kind==='ice'?Math.min(s.remaining,modules.all(f.ship).filter(x=>[ice.LASER,ice.HARVESTER].includes(x.asset)).length):def.quantity;
@@ -142,7 +159,7 @@ function open(db,fitting,add,room){
    .run(f.pilot,uuid(),uuid(),a.kind==='data'?stats.dataCoherence:stats.relicCoherence,stats.virusStrength);
  }
  return {kind:a.kind,readyAt:now+duration,quantity};}
- if(a.action==='recover-exploration'){if(!pending||pending.ship!==f.ship||pending.system!==f.system||pending.kind!==a.kind||pending.ready_at>now||!pending.probes)throw Error('No completed scan probes to recover');add(f,PROBE,pending.probes);db.prepare('UPDATE world_exploration_ops SET probes=0 WHERE pilot=?').run(f.pilot);return {recovered:pending.probes};}
+ if(a.action==='recover-exploration'){if(!pending||pending.ship!==f.ship||pending.system!==f.system||pending.kind!==a.kind||pending.ready_at>now||!pending.probes)throw Error('No completed scan probes to recover');add(f,PROBE,pending.probes);if(['data','relic'].includes(pending.kind))db.prepare('INSERT OR IGNORE INTO world_exploration_signatures VALUES(?,?,?,?,?,?)').run(pending.system,pending.day,pending.kind,require('node:crypto').randomUUID(),f.pilot,now);db.prepare('UPDATE world_exploration_ops SET probes=0 WHERE pilot=?').run(f.pilot);return {recovered:pending.probes,signature:signatures.all(pending.system,pending.day).find(x=>x.kind===pending.kind)?.signature||null};}
  if(!['claim-exploration','hack-exploration'].includes(a.action)||!pending||pending.ship!==f.ship||pending.system!==f.system||pending.kind!==a.kind||pending.day!==d||pending.ready_at>now||!profile(f)(a.kind).equipped)throw Error('Exploration operation not ready or expired');
  if(pending.probes)throw Error('Recover scan probes before accessing the site');
  const row=hack.get(f.pilot);

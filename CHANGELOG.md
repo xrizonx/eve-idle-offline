@@ -1,3 +1,6 @@
+## v0.3G-dev279
+Add shared exploration signatures and persistent bookmarks
+
 ## v0.3G-dev278
 Expose mission reward issuance in the economy panel
 

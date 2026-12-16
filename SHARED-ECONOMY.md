@@ -1,4 +1,4 @@
-# Shared economy — dev275
+# Shared economy — dev279
 
 ## Long-term economy pulse
 
@@ -9,6 +9,10 @@ Shared ISK supply sums every ISK balance in the shared ledger, including escrow 
 When measured supply has grown more than 10% against the 30 day snapshot, NPC payouts for player sales fall by 0.5 percentage points per additional percentage point of growth, up to 15 points. This is a bounded balancing response with integer ISK quotes. NPC purchase prices, player orders, mission and boss awards, taxes and corporation transfers are unaffected. The change is shown in the NPC bid quote. Price indexes are sensitive to sparse or coordinated trading, and the control only observes one world supply measure. Review trends and transaction volume over time before changing thresholds.
 
 After NPC purchases reach 75% of local refined mineral quota, the bid discount increases from 5 to 13 percentage points. The first tranche, raw ore, hub prices, taxes and player trades are unchanged. Integer rounding can leave low-value bids unchanged.
+
+## Shared exploration discoveries
+
+Recovering a completed data or relic scan publishes one system-level signature for that class and UTC day. Every pilot in the same system can see its class and discoverer. Pilots may save up to 50 named bookmarks; bookmarks persist across daily signature turnover and restart. A pilot can remove only their own bookmark. This is a shared discovery marker rather than geometric scanning: probe formations, strength/deviation results and multiple concurrent signatures remain outstanding.
 
 ## Shared mission progression and industry
 

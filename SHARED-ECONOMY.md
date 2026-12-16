@@ -1,4 +1,4 @@
-# Shared economy — dev279
+# Shared economy — dev281
 
 ## Long-term economy pulse
 
@@ -12,7 +12,7 @@ After NPC purchases reach 75% of local refined mineral quota, the bid discount i
 
 ## Shared exploration discoveries
 
-Recovering a completed data or relic scan publishes one system-level signature for that class and UTC day. Every pilot in the same system can see its class and discoverer. Pilots may save up to 50 named bookmarks; bookmarks persist across daily signature turnover and restart. A pilot can remove only their own bookmark. This is a shared discovery marker rather than geometric scanning: probe formations, strength/deviation results and multiple concurrent signatures remain outstanding.
+Recovering a completed data or relic scan publishes one independent, single-use cache signature for that class. Each system supports up to three discoveries of each class per UTC day. Every pilot in the system can see the signatures and discoverer, and each cache has its own atomic claim state. Pilots may save up to 50 named bookmarks; bookmarks persist across daily turnover and restart. A pilot can remove only their own bookmark. Dev279 signatures and bookmarks migrate forward. This still lacks probe formations, scan strength/deviation and geometric probe movement.
 
 ## Shared mission progression and industry
 

@@ -577,7 +577,7 @@ const exp=el('details');exp.className='pilot-sites';exp.open=!!f.exploration.pen
  stock.max=site.capacity||1;stock.value=site.remaining;stock.setAttribute('aria-label',site.kind+' remaining');
  card.append(el('strong',site.kind+' · '+site.asset),el('span',site.remaining+'/'+site.capacity+' remaining · '+site.duration/1000+' s'),stock);
  if(harvest)card.append(el('span',site.rate+' per cycle · up to '+site.maximum+' in '+site.hold+' hold'));
- if(scan)card.append(el('span',site.probeStock+' probes in cargo'));
+ if(scan)card.append(el('span',site.probeStock+' probes in cargo'),el('span',site.availableSignatures+' / '+site.signatureLimit+' daily signature slots available'));
  card.append(status);sites.append(card);
  if(site.training){
   const train=el('button','View '+site.kind+' training path');train.type='button';

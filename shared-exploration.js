@@ -77,10 +77,16 @@ function open(db,fitting,add,room){
   attempt TEXT NOT NULL UNIQUE,seed TEXT NOT NULL,coherence INTEGER NOT NULL,strength INTEGER NOT NULL,
   moves TEXT NOT NULL DEFAULT '[]')`);
  db.exec(`CREATE TABLE IF NOT EXISTS world_exploration_signatures(system TEXT NOT NULL,day INTEGER NOT NULL,kind TEXT NOT NULL CHECK(kind IN('data','relic')),signature TEXT NOT NULL UNIQUE,discoverer TEXT NOT NULL,discovered_at INTEGER NOT NULL,PRIMARY KEY(system,day,kind));
- CREATE TABLE IF NOT EXISTS world_exploration_bookmarks(id TEXT PRIMARY KEY,pilot TEXT NOT NULL REFERENCES world_flight_pilots(pilot) ON DELETE CASCADE,signature TEXT NOT NULL REFERENCES world_exploration_signatures(signature),name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 48),created_at INTEGER NOT NULL,UNIQUE(pilot,signature));
- CREATE INDEX IF NOT EXISTS world_exploration_bookmarks_pilot ON world_exploration_bookmarks(pilot,created_at DESC);`);
- const signatures=db.prepare("SELECT s.*,COALESCE(p.name,'Former pilot') AS discoverer_name FROM world_exploration_signatures s LEFT JOIN pilots p ON p.id=s.discoverer WHERE s.system=? AND s.day=? ORDER BY s.kind");
- const bookmarks=db.prepare('SELECT b.id,b.signature,b.name,b.created_at,s.system,s.day,s.kind,s.discovered_at FROM world_exploration_bookmarks b JOIN world_exploration_signatures s USING(signature) WHERE b.pilot=? ORDER BY b.created_at DESC LIMIT 50');
+ CREATE TABLE IF NOT EXISTS world_exploration_sites(signature TEXT PRIMARY KEY,system TEXT NOT NULL,day INTEGER NOT NULL,kind TEXT NOT NULL CHECK(kind IN('data','relic')),discoverer TEXT NOT NULL,discovered_at INTEGER NOT NULL,remaining INTEGER NOT NULL DEFAULT 1 CHECK(remaining IN(0,1)));
+ CREATE INDEX IF NOT EXISTS world_exploration_sites_daily ON world_exploration_sites(system,day,kind);
+ CREATE TABLE IF NOT EXISTS world_exploration_saved_marks(id TEXT PRIMARY KEY,pilot TEXT NOT NULL REFERENCES world_flight_pilots(pilot) ON DELETE CASCADE,signature TEXT NOT NULL REFERENCES world_exploration_sites(signature),name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 48),created_at INTEGER NOT NULL,UNIQUE(pilot,signature));
+ CREATE INDEX IF NOT EXISTS world_exploration_bookmarks_pilot ON world_exploration_saved_marks(pilot,created_at DESC);`);
+ if(!db.prepare('PRAGMA table_info(world_exploration_ops)').all().some(c=>c.name==='signature'))db.exec('ALTER TABLE world_exploration_ops ADD COLUMN signature TEXT');
+ const legacySig=db.prepare('SELECT * FROM world_exploration_signatures');
+ for(const s of legacySig.all())db.prepare('INSERT OR IGNORE INTO world_exploration_sites(signature,system,day,kind,discoverer,discovered_at,remaining) VALUES(?,?,?,?,?,?,?)').run(s.signature,s.system,s.day,s.kind,s.discoverer,s.discovered_at,db.prepare('SELECT remaining FROM world_exploration_stock WHERE system=? AND kind=? AND day=?').get(s.system,s.kind,s.day)?.remaining>0?1:0);
+ if(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='world_exploration_bookmarks'").get())for(const b of db.prepare('SELECT * FROM world_exploration_bookmarks').all())if(db.prepare('SELECT 1 FROM world_exploration_sites WHERE signature=?').get(b.signature))db.prepare('INSERT OR IGNORE INTO world_exploration_saved_marks VALUES(?,?,?,?,?)').run(b.id,b.pilot,b.signature,b.name,b.created_at);
+ const signatures=db.prepare("SELECT s.*,COALESCE(p.name,'Former pilot') AS discoverer_name FROM world_exploration_sites s LEFT JOIN pilots p ON p.id=s.discoverer WHERE s.system=? AND s.day=? ORDER BY s.kind,s.discovered_at,s.signature");
+ const bookmarks=db.prepare('SELECT b.id,b.signature,b.name,b.created_at,s.system,s.day,s.kind,s.discovered_at FROM world_exploration_saved_marks b JOIN world_exploration_sites s USING(signature) WHERE b.pilot=? ORDER BY b.created_at DESC LIMIT 50');
  const hack=db.prepare('SELECT * FROM world_site_hacks WHERE pilot=?');
  function encounter(row,kind){
   const board=exploration.board({seed:row.seed},kind,0,0,row.coherence,row.strength);
@@ -101,7 +107,7 @@ function open(db,fitting,add,room){
  const op=db.prepare('SELECT * FROM world_exploration_ops WHERE pilot=?'), stock=db.prepare('SELECT * FROM world_exploration_stock WHERE system=? AND kind=?'), put=db.prepare('INSERT INTO world_exploration_stock VALUES(?,?,?,?) ON CONFLICT(system,kind) DO UPDATE SET day=excluded.day,remaining=excluded.remaining'), modules=db.prepare('SELECT asset FROM world_ship_modules WHERE ship=?'), cargo=db.prepare("SELECT amount FROM world_ship_cargo WHERE ship=? AND hold='cargo' AND asset=?");
  const day=now=>Math.floor(now/DAY), iceEligible=f=>SYSTEMS[f.system].sec>=.8&&!SYSTEMS[f.system].wormholeClass;
  function spec(f,kind){if(kind==='ice'){if(!iceEligible(f))throw Error('Ice deposits require eligible high-security space');return {asset:SYSTEMS[f.system].reference?.region==='Lonetrek'?ice.WHITE:ice.ICE,capacity:ice.CAP,quantity:1};}if(!Object.hasOwn(types,kind))throw Error('Invalid exploration site type');return types[kind];}
- function site(f,kind,now=Date.now()){const s=spec(f,kind),r=stock.get(f.system,kind);return {kind,asset:s.asset,capacity:s.capacity,remaining:r?.day===day(now)?r.remaining:s.capacity,resetAt:(day(now)+1)*DAY};}
+ function site(f,kind,now=Date.now()){const s=spec(f,kind),r=stock.get(f.system,kind);if(kind==='data'||kind==='relic'){const used=db.prepare('SELECT (SELECT COUNT(*) FROM world_exploration_sites WHERE system=? AND day=? AND kind=?)+(SELECT COUNT(*) FROM world_exploration_ops WHERE system=? AND day=? AND kind=?) n').get(f.system,day(now),kind,f.system,day(now),kind).n;return {kind,asset:s.asset,capacity:3,remaining:Math.max(0,3-used),resetAt:(day(now)+1)*DAY};}return {kind,asset:s.asset,capacity:s.capacity,remaining:r?.day===day(now)?r.remaining:s.capacity,resetAt:(day(now)+1)*DAY};}
  function profile(f){
   const skills={Astrometrics:0,Exploration:0,...fitting.levels(f.pilot)};
   const ship=f.hull,list=modules.all(f.ship).map(x=>x.asset);
@@ -130,26 +136,27 @@ function open(db,fitting,add,room){
   const kinds=['data','relic',...(iceEligible(f)?['ice']:[])];
   const probeStock=cargo.get(f.ship,PROBE)?.amount||0;
   const gasRun=run.get(f.pilot);
+ const available=kind=>Math.max(0,3-db.prepare('SELECT (SELECT COUNT(*) FROM world_exploration_sites WHERE system=? AND day=? AND kind=?)+(SELECT COUNT(*) FROM world_exploration_ops WHERE system=? AND day=? AND kind=?) n').get(f.system,day(now),kind,f.system,day(now),kind).n);
   return {pending:gasRun?gasState(gasRun,now):pending?{...pending,hack:visibleHack(pending,now),expired:pending.day!==day(now)}:null,
    signatures:signatures.all(f.system,day(now)),bookmarks:bookmarks.all(f.pilot),
-   sites:kinds.map(kind=>({...site(f,kind,now),...describe(kind),probeStock})).concat(gasZone(f)?[gasSite(f,now),gasSite(f,now,'wormhole')]:[],SYSTEMS[f.system].wormholeClass?[gasSite(f,now,'archive')]:[])};
+   sites:kinds.map(kind=>({...site(f,kind,now),...describe(kind),...(kind==='data'||kind==='relic'?{availableSignatures:available(kind),signatureLimit:3}:{}),probeStock})).concat(gasZone(f)?[gasSite(f,now),gasSite(f,now,'wormhole')]:[],SYSTEMS[f.system].wormholeClass?[gasSite(f,now,'archive')]:[])};
  }
  function guard(f){if(run.get(f.pilot)||op.get(f.pilot))throw Error('Claim or cancel the exploration operation first');}
  function act(f,a){const now=Date.now(),d=day(now),pending=op.get(f.pilot);if(a.ship!==f.ship||f.docked||f.arrival_at)throw Error('Use the selected undocked ship');
  const gasRun=run.get(f.pilot);if(gasRun||(typeof a.kind==='string'&&Object.hasOwn(prefixes,a.kind)))return harvest(f,a,now,gasRun);
  if(a.action==='bookmark-exploration'){
-  const signature=signatures.all(f.system,d).find(x=>x.signature===a.signature);
+  const signature=db.prepare('SELECT signature FROM world_exploration_sites WHERE system=? AND day=? AND signature=?').get(f.system,d,a.signature);
   if(!signature||typeof a.name!=='string'||a.name.trim().length<1||a.name.trim().length>48)throw Error('Choose a discovered signature and a bookmark name of 1–48 characters');
-  if(bookmarks.all(f.pilot).length>=50&&!db.prepare('SELECT 1 FROM world_exploration_bookmarks WHERE pilot=? AND signature=?').get(f.pilot,a.signature))throw Error('Bookmark limit reached');
-  const id=require('node:crypto').randomUUID();db.prepare('INSERT INTO world_exploration_bookmarks VALUES(?,?,?,?,?) ON CONFLICT(pilot,signature) DO UPDATE SET name=excluded.name').run(id,f.pilot,a.signature,a.name.trim(),now);
+  if(bookmarks.all(f.pilot).length>=50&&!db.prepare('SELECT 1 FROM world_exploration_saved_marks WHERE pilot=? AND signature=?').get(f.pilot,a.signature))throw Error('Bookmark limit reached');
+  const id=require('node:crypto').randomUUID();db.prepare('INSERT INTO world_exploration_saved_marks VALUES(?,?,?,?,?) ON CONFLICT(pilot,signature) DO UPDATE SET name=excluded.name').run(id,f.pilot,a.signature,a.name.trim(),now);
   return {bookmarked:true,signature:a.signature};
  }
  if(a.action==='remove-exploration-bookmark'){
-  const result=db.prepare('DELETE FROM world_exploration_bookmarks WHERE id=? AND pilot=?').run(a.bookmark,f.pilot);
+  const result=db.prepare('DELETE FROM world_exploration_saved_marks WHERE id=? AND pilot=?').run(a.bookmark,f.pilot);
   if(!result.changes)throw Error('Bookmark not found');return {removed:true};
  }
  if(a.action==='cancel-exploration'){if(!pending||pending.ship!==f.ship||pending.system!==f.system)throw Error('No matching exploration operation');if(pending.probes)add(f,PROBE,pending.probes);db.prepare('DELETE FROM world_exploration_ops WHERE pilot=?').run(f.pilot);return {cancelled:true,recovered:pending.probes||0};}
- if(a.action==='start-exploration'){if(pending)throw Error('Exploration already pending');const s=site(f,a.kind,now),def=spec(f,a.kind);const info=profile(f)(a.kind);if(!s.remaining||!info.equipped)throw Error('Site depleted or required equipment/skills missing');const duration=info.duration;if(now+duration>=s.resetAt)throw Error('Site resets before cycle completes');let probes=0;if(a.kind!=='ice'){const n=cargo.get(f.ship,PROBE)?.amount||0;if(n<8)throw Error('Load eight scanner probes into ship cargo');db.prepare("UPDATE world_ship_cargo SET amount=amount-8 WHERE ship=? AND hold='cargo' AND asset=? AND amount>=8").run(f.ship,PROBE);probes=8;}
+ if(a.action==='start-exploration'){if(pending)throw Error('Exploration already pending');const s=site(f,a.kind,now),def=spec(f,a.kind);const info=profile(f)(a.kind);if(!s.remaining||!info.equipped)throw Error('Site depleted or required equipment/skills missing');if(['data','relic'].includes(a.kind)){const count=db.prepare('SELECT (SELECT COUNT(*) FROM world_exploration_sites WHERE system=? AND day=? AND kind=?)+(SELECT COUNT(*) FROM world_exploration_ops WHERE system=? AND day=? AND kind=?) n').get(f.system,d,a.kind,f.system,d,a.kind).n;if(count>=3)throw Error('No undiscovered signatures remain for this site class today');}const duration=info.duration;if(now+duration>=s.resetAt)throw Error('Site resets before cycle completes');let probes=0;if(a.kind!=='ice'){const n=cargo.get(f.ship,PROBE)?.amount||0;if(n<8)throw Error('Load eight scanner probes into ship cargo');db.prepare("UPDATE world_ship_cargo SET amount=amount-8 WHERE ship=? AND hold='cargo' AND asset=? AND amount>=8").run(f.ship,PROBE);probes=8;}
  const quantity=a.kind==='ice'?Math.min(s.remaining,modules.all(f.ship).filter(x=>[ice.LASER,ice.HARVESTER].includes(x.asset)).length):def.quantity;
  db.prepare('INSERT INTO world_exploration_ops(pilot,ship,system,kind,day,ready_at,quantity,probes) VALUES(?,?,?,?,?,?,?,?)').run(f.pilot,f.ship,f.system,a.kind,d,now+duration,quantity,probes);
  if(a.kind!=='ice'){
@@ -159,7 +166,7 @@ function open(db,fitting,add,room){
    .run(f.pilot,uuid(),uuid(),a.kind==='data'?stats.dataCoherence:stats.relicCoherence,stats.virusStrength);
  }
  return {kind:a.kind,readyAt:now+duration,quantity};}
- if(a.action==='recover-exploration'){if(!pending||pending.ship!==f.ship||pending.system!==f.system||pending.kind!==a.kind||pending.ready_at>now||!pending.probes)throw Error('No completed scan probes to recover');add(f,PROBE,pending.probes);if(['data','relic'].includes(pending.kind))db.prepare('INSERT OR IGNORE INTO world_exploration_signatures VALUES(?,?,?,?,?,?)').run(pending.system,pending.day,pending.kind,require('node:crypto').randomUUID(),f.pilot,now);db.prepare('UPDATE world_exploration_ops SET probes=0 WHERE pilot=?').run(f.pilot);return {recovered:pending.probes,signature:signatures.all(pending.system,pending.day).find(x=>x.kind===pending.kind)?.signature||null};}
+ if(a.action==='recover-exploration'){if(!pending||pending.ship!==f.ship||pending.system!==f.system||pending.kind!==a.kind||pending.ready_at>now||!pending.probes)throw Error('No completed scan probes to recover');add(f,PROBE,pending.probes);let signature=null;if(['data','relic'].includes(pending.kind)){signature=require('node:crypto').randomUUID();db.prepare('INSERT INTO world_exploration_sites(signature,system,day,kind,discoverer,discovered_at,remaining) VALUES(?,?,?,?,?,?,1)').run(signature,pending.system,pending.day,pending.kind,f.pilot,now);db.prepare('UPDATE world_exploration_ops SET probes=0,signature=? WHERE pilot=?').run(signature,f.pilot);}else db.prepare('UPDATE world_exploration_ops SET probes=0 WHERE pilot=?').run(f.pilot);return {recovered:pending.probes,signature};}
  if(!['claim-exploration','hack-exploration'].includes(a.action)||!pending||pending.ship!==f.ship||pending.system!==f.system||pending.kind!==a.kind||pending.day!==d||pending.ready_at>now||!profile(f)(a.kind).equipped)throw Error('Exploration operation not ready or expired');
  if(pending.probes)throw Error('Recover scan probes before accessing the site');
  const row=hack.get(f.pilot);
@@ -175,8 +182,10 @@ function open(db,fitting,add,room){
  }
  // Pre-upgrade scans and ice harvesting do not require a grid.
  if(row&&encounter(row,a.kind).board.status!=='won')throw Error('Defeat the system core before claiming');
- const s=site(f,a.kind,now),count=a.kind==='ice'?Math.min(s.remaining,pending.quantity):s.remaining?pending.quantity:0,spent=a.kind==='ice'?count:count?1:0;
- if(count){add(f,s.asset,count);put.run(f.system,a.kind,d,s.remaining-spent);}db.prepare('DELETE FROM world_exploration_ops WHERE pilot=?').run(f.pilot);return {kind:a.kind,asset:s.asset,quantity:count,remaining:s.remaining-spent};}
+ const s=site(f,a.kind,now);let count,remaining;
+ if(a.kind==='ice'){count=Math.min(s.remaining,pending.quantity);remaining=s.remaining-count;if(count)put.run(f.system,a.kind,d,remaining);}
+ else{const cache=pending.signature&&db.prepare('SELECT remaining FROM world_exploration_sites WHERE signature=? AND system=? AND day=? AND kind=?').get(pending.signature,f.system,d,a.kind);count=cache?.remaining?pending.quantity:0;remaining=cache?.remaining||0;if(count)db.prepare('UPDATE world_exploration_sites SET remaining=0 WHERE signature=? AND remaining=1').run(pending.signature);}
+ if(count)add(f,s.asset,count);db.prepare('DELETE FROM world_exploration_ops WHERE pilot=?').run(f.pilot);return {kind:a.kind,asset:s.asset,quantity:count,remaining};}
  return {state,guard,act};
 }
 module.exports={open};

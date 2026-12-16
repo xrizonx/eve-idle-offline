@@ -1,3 +1,6 @@
+## v0.3G-dev281
+Add multiple independent shared exploration signatures
+
 ## v0.3G-dev280
 Mark shared signatures and bookmarks complete in roadmap
 

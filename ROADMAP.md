@@ -1,8 +1,8 @@
-# EvE-Offline-IDLEL3S v0.3G-dev290 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev291 — release roadmap
 
 ## Current parity priorities
 
-Dev290 adds persistent per-weapon cargo auto reload with atomic cargo consumption and standard reload/cooldown timers. Dev289 makes shared mining cycle base yield hull-specific using the existing ship catalog; the starter Corvette remains at 100 units per cycle, and existing skill, equipment and drone modifiers stack on that base. Dev288 reconciles the active open-item list with current subsystems and test coverage. Dev287 adds shared daily signal conditions. Combat-probe discovery, anomaly encounters and Abyssal instances remain gaps. Shared and isolated simulation still differs.
+Dev291 adds station-local skillbook purchases inside the skill library and a per-skill calculated SP/s readout. All 38 catalog-linked skillbooks enter shared NPC supply and retain quote and receipt safeguards. Dev290 adds persistent per-weapon cargo auto reload with atomic cargo consumption and standard reload/cooldown timers. Dev289 makes shared mining cycle base yield hull-specific using the existing ship catalog; the starter Corvette remains at 100 units per cycle, and existing skill, equipment and drone modifiers stack on that base. Combat-probe discovery, anomaly encounters and Abyssal instances remain gaps. Shared and isolated simulation still differs.
 
 ## Shared-world audit
 

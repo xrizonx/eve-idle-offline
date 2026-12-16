@@ -144,6 +144,12 @@ pass('shipyard previews locked hulls without granting purchase rights',()=>{
   assert.ok(skills.offers.some(o=>o.skill===key),key);
  assert.throws(()=>a('buy-ship',{hull:locked.hull}),/eligible/);
 });
+pass('skill offers expose exact SP-per-second rates and purchasable book links',()=>{
+ const offers=v().flight.skills.offers,trained=offers.find(x=>x.skill==='Mining'),book=offers.find(x=>x.book);
+ assert.equal(trained.spPerSecond,Math.round((300*require('./game').SKILL_DATA.Mining.rank)/trained.seconds*100)/100);
+ assert.ok(book&&book.book.asset.startsWith('Skillbook: '));
+ const board=a('npc-board');assert(board.rows.some(x=>x.asset===book.book.asset&&x.availableToBuy>0));
+});
 pass('reject unmet requirements and foreign pilot',()=>{
  assert.throws(()=>a('train-skill',{skill:key}));
  assert.throws(()=>a('train-skill',{skill:'Engineering'},'q','a'));

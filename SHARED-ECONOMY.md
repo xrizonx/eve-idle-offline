@@ -1,4 +1,8 @@
-# Shared economy — dev290
+# Shared economy — dev291
+
+## Dev291 skill-library purchases and training rate
+
+The skill library links all 38 skills with catalog skillbook assets to a one-click station purchase. The panel fetches the live NPC board quote at the selected station, then settles through the standard `npc-buy` transaction, so price changes, stock limits, wallet balance and receipt replay are validated by the server. Purchased books enter station inventory. Skills without a matching catalog book show no purchase control. Training cards and the active training strip show the per-skill SP/s calculated from the shared training formula and current training modifiers.
 
 ## Dev290 per-slot automatic weapon reload
 

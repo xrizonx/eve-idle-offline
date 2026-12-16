@@ -37,6 +37,12 @@ pass('vendor board uses pilot prices with a common station quota',()=>{
  fund('p','ISK',100000);act('npc-buy',{asset,quantity:1,quote:trained.quote});
  assert.equal(entry('q').availableToBuy,trained.availableToBuy-1);
 });
+pass('skillbooks are quoted and purchased through the shared NPC market',()=>{
+ const asset='Skillbook: Amarr Destroyer',q=act('npc-board').rows.find(x=>x.asset===asset);assert(q&&q.availableToBuy>0);
+ fund('p','ISK',1000000);const before=balance('p',asset),wallet=balance('p','ISK');
+ const result=act('npc-buy',{asset,quantity:1,quote:q.quote});assert.equal(result.asset,asset);assert.equal(balance('p',asset),before+1);assert.equal(balance('p','ISK'),wallet-q.buyPrice);
+ assert(stockItems.has(asset));
+});
 pass('opt-in market priority, escrow refund and receipt isolation',()=>{
  const item='Pyerite',place=(p,side,quantity,price,extra={})=>act('place',{item,side,quantity,price,...extra},p);
  fund('p',item,5);fund('q','ISK',100000);

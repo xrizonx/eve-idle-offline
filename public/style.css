@@ -732,3 +732,7 @@ details[open]>.station-quote strong:before{content:'▾ '}
 .combat-console details>p{line-height:1.5;color:#bfd6e6}
 .pilot-bridge :focus-visible,[data-flight-action]:focus-visible{outline:2px solid #82f5dc;outline-offset:3px}
 .career-focus small{line-height:1.5;overflow-wrap:anywhere}
+.training-rate{display:inline-flex;align-items:center;gap:9px;border:1px solid #267c83;border-radius:999px;padding:6px 12px;background:linear-gradient(110deg,#0a2936,#102635);box-shadow:inset 0 0 18px #36c9c51c;color:#a9edf0;font-variant-numeric:tabular-nums}
+.training-rate small{letter-spacing:.12em;font-size:.64rem;color:#83b8c4}
+.training-rate strong{font-size:.95rem;color:#82f5dc;white-space:nowrap}
+.library-list article button+button{border-color:#4d7182;background:#172b3a;color:#d9f5ff}

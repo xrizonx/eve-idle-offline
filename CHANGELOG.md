@@ -1,3 +1,6 @@
+## v0.3G-dev291
+Add skillbook purchases and SP rates
+
 ## v0.3G-dev290
 Add per-slot cargo auto reload
 

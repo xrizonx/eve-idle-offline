@@ -4,6 +4,7 @@ const {bonus:skillBonus,preview:skillPreview}=require('./skill-effects');
 const {travelFactor,holdCapacity,SHIPS,MODULES,ITEMS,SKILL_DATA,validateSharedFit}=require('./game');
 const {laserFactor}=require('./mining-v03e3'),ice=require('./ice-mining');
 const MAX=1000000000000000;
+const skillBooks=Object.fromEntries(Object.entries(ITEMS).filter(([,item])=>item.skillbook&&SKILL_DATA[item.skillbook]).map(([asset,item])=>[item.skillbook,{asset,price:item.price}]));
 const reqMet=(levels,req)=>Object.entries(req||{}).every(([k,v])=>(levels[k]||0)>=v);
 function open(db){
  db.exec(`CREATE TABLE IF NOT EXISTS world_ship_modules(ship TEXT NOT NULL REFERENCES world_owned_ships(id),slot TEXT NOT NULL CHECK(slot IN('high','medium','low','rig')),position INTEGER NOT NULL CHECK(position>=0 AND position<32),asset TEXT NOT NULL,PRIMARY KEY(ship,slot,position));
@@ -37,7 +38,7 @@ function open(db){
   const key=JSON.stringify([l,future]);
   if(!forecasts.has(key)){
    if(forecasts.size>=16)forecasts.delete(forecasts.keys().next().value);
-   forecasts.set(key,Object.freeze(Object.entries(SKILL_DATA).map(([skill,d])=>({skill,category:d.category,description:d.description,effectPreview:skillPreview(l,d,skill),level:l[skill]||0,requires:d.requires||{},eligible:(l[skill]||0)<5&&reqMet(l,d.requires),seconds:(l[skill]||0)<5?seconds(skill,(l[skill]||0)+1,l):0,queueEligible:(future[skill]||0)<5&&reqMet(future,d.requires),queueTarget:(future[skill]||0)+1,queueSeconds:(future[skill]||0)<5?seconds(skill,(future[skill]||0)+1,future):0})).map(Object.freeze)));
+   forecasts.set(key,Object.freeze(Object.entries(SKILL_DATA).map(([skill,d])=>{const target=(l[skill]||0)+1,sp=300*d.rank*Math.pow(5.6,target-1),duration=target<=5?seconds(skill,target,l):0;return {skill,category:d.category,description:d.description,effectPreview:skillPreview(l,d,skill),level:l[skill]||0,requires:d.requires||{},eligible:(l[skill]||0)<5&&reqMet(l,d.requires),seconds:duration,spPerSecond:duration?Math.round(sp/duration*100)/100:0,book:skillBooks[skill]||null,queueEligible:(future[skill]||0)<5&&reqMet(future,d.requires),queueTarget:(future[skill]||0)+1,queueSeconds:(future[skill]||0)<5?seconds(skill,(future[skill]||0)+1,future):0};}).map(Object.freeze)));
   }
   state.offers=forecasts.get(key);
   return state;

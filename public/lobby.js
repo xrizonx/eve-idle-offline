@@ -763,7 +763,7 @@ if(f.docked&&f.drones.bay){const pick=el('select'),desc=el('p'),buy=el('button',
  }
  state.append(drones);
 
-state.append(trainingStrip(f.skills,watch),flightAcademy(f.skills),skillLibrary(f.skills,v.now));const training=el('details');training.open=economyTrainingOpen;training.ontoggle=()=>{economyTrainingOpen=training.open;};training.append(el('summary','Skill training · '+Object.keys(f.skills.levels).length+' trained skills'));const pending=f.skills.training;
+state.append(trainingStrip(f.skills,watch),flightAcademy(f.skills),skillLibrary(f.skills,v));const training=el('details');training.open=economyTrainingOpen;training.ontoggle=()=>{economyTrainingOpen=training.open;};training.append(el('summary','Skill training · '+Object.keys(f.skills.levels).length+' trained skills'));const pending=f.skills.training;
 if(pending){training.append(el('p',pending.skill+' '+pending.target+' · ready '+new Date(pending.readyAt).toLocaleString()));const claim=el('button',v.now>=pending.readyAt?'Claim level':'Refresh training status'),cancel=el('button','Cancel training');claim.type=cancel.type='button';
  watch(claim,now=>{
   claim.disabled=now<pending.readyAt;cancel.disabled=!claim.disabled;
@@ -1406,7 +1406,7 @@ function flightAcademy(skills){
 
 // The catalog is already part of the full economy view. Filter locally on demand.
 let libraryFilter={pilot:null,query:'',category:'',available:false,open:false};
-function skillLibrary(skills,now){
+function skillLibrary(skills,v){
  const pilot=$('economy-pilot').value;
  if(libraryFilter.pilot!==pilot)libraryFilter={pilot,query:'',category:'',available:false,open:false};
  const draft=libraryFilter,box=el('details'),active=skills.training,queue=skills.queue||[];
@@ -1469,6 +1469,7 @@ function skillLibrary(skills,now){
    const row=el('article'),copy=el('div'),target=(projected[skill]||0)+1;
    const unmet=Object.entries(requires).filter(([key,n])=>(projected[key]||0)<n).map(([key,n])=>key+' '+n);
    copy.append(idleSymbol('skills',skill),el('strong',skill+' · '+level+'/5'),levelTrack(level,5,projected[skill]),el('small',category+' · '+description));
+   if(offer.spPerSecond)copy.append(el('small','Training speed · '+offer.spPerSecond.toFixed(2)+' SP/s'));
    if(offer.effectPreview)copy.append(el('b',offer.effectPreview));
    if(targets.has(skill))copy.append(el('b','Planned '+(projected[skill]||0)+' / '+targets.get(skill)));
    if(unmet.length){
@@ -1482,7 +1483,13 @@ function skillLibrary(skills,now){
    const button=el('button',level===5?'Mastered':target>5?'Scheduled':full?'Queue full':!eligible?'Locked':(active?'Queue ':'Train ')+target+' · '+minutes+' min');
    button.type='button';button.disabled=!eligible;button.setAttribute('aria-label',skill+' · '+button.textContent);
    button.onclick=()=>run(async()=>{await economyAction(active?'queue-skill':'train-skill',{skill});await refreshEconomy();});
-   row.append(copy,button);fragment.append(row);
+   row.append(copy,button);
+   if(offer.book){
+    const owned=(v.inventory||[]).find(x=>x.asset===offer.book.asset)?.amount||0,buy=el('button',owned?'Skillbook in station':'Buy skillbook · '+offer.book.price.toLocaleString()+' ISK');buy.type='button';buy.disabled=!v.flight?.docked||owned>0||v.wallet<offer.book.price;
+    buy.onclick=()=>run(async()=>{const board=await economyAction('npc-board'),quote=board.rows.find(x=>x.asset===offer.book.asset);if(!quote?.availableToBuy)throw Error('No skillbook supply at this station. Choose another local market.');await economyAction('npc-buy',{asset:offer.book.asset,quantity:1,quote:quote.quote});await refreshEconomy();});
+    row.append(buy);
+   }
+   fragment.append(row);
   }
   count.textContent=draft.goal&&!targets.size?'':matches?matches+(matches===1?' matching skill':' matching skills'):'No matches. Change your filters.';
   list.replaceChildren(fragment);list.scrollTop=draft.scroll||0;
@@ -1607,7 +1614,9 @@ function trainingStrip(skills,watch){
   browse.onclick=()=>document.querySelector('.pilot-bridge .skill-link')?.click();
   section.append(browse);return section;}
  const entries=[active,...skills.queue];let due=0;
+ const activeOffer=skills.offers.find(x=>x.skill===active.skill),rate=activeOffer?.spPerSecond||0;
  section.append(el('strong',active.skill+' '+active.target),el('span',skills.queue.length+' / '+skills.queueLimit+' queued'));
+ const speed=el('span');speed.className='training-rate';speed.append(el('small','TRAINING RATE'),el('strong',rate.toFixed(2)+' SP/s'));section.append(speed);
  if(skills.queue.length)section.append(el('span','Next · '+skills.queue[0].skill+' '+skills.queue[0].target));
  const action=el('button');
  watch(action,now=>{

@@ -695,7 +695,9 @@ const records=el('details');records.append(el('summary','Standings and recent mi
  for(const x of f.missions.standings)records.append(el('p',x.agent+' · '+x.completed+' completed · Standing '+(x.standing_bp/100).toFixed(2)));for(const x of f.missions.history.slice(0,5))records.append(el('p',x.kind+' · '+x.status));missions.classList.add('pilot-missions');state.append(missions);
 
 const drones=el('details');drones.className='pilot-drones';drones.open=economyDronesOpen||!!f.drones.flight;drones.ontoggle=()=>{economyDronesOpen=drones.open;};drones.append(el('summary','Drone bay · '+f.drones.count+' assigned'),metrics([['Bay · m³',f.drones.volume+' / '+f.drones.bay],['Bandwidth · Mbit/s',f.drones.bandwidth+' / '+f.drones.bandwidthLimit],['Mining per cycle','+'+f.drones.yield]]),el('p','Combat drones assist patrol shots once every 5 seconds. Shield and armor drones repair allies in group patrols. Mining drones work on mining cycles. Recalled drones stay aboard.'));
+if(f.docked&&f.drones.miningRepairCost){const cost=f.combat.repairCost,repair=el('button','Repair ship and mining drones · '+cost.toLocaleString()+' ISK');repair.type='button';repair.disabled=!!inCombat||v.wallet<cost;repair.onclick=()=>run(async()=>{await economyAction('repair-ship',{ship:f.activeShip,price:cost});await refreshEconomy();});drones.append(repair);}
 for(const d of f.drones.wing){const r=el('div');r.className='drone-group';r.append(el('strong',d.asset+' · '+(d.amount-d.standby)+' active · '+d.standby+' recalled'));
+ const miningUnits=(f.drones.miningUnits||[]).filter(x=>x.asset===d.asset);for(const [index,unit] of miningUnits.entries()){const line=el('div');line.className='patrol-slot';line.append(el('strong',d.asset+' #'+(index+1)+' · '+unit.hp+'/'+unit.maxHp+' HP'));const health=el('progress');health.max=unit.maxHp;health.value=unit.hp;health.setAttribute('aria-label',d.asset+' #'+(index+1)+' durability');if(unit.hp<unit.maxHp/3)health.style.setProperty('--bar','#f1c779');line.append(health);r.append(line);}
  const units=(f.drones.units||[]).filter(x=>x.asset===d.asset);
  for(const [index,unit] of units.entries()){
   const line=el('div');line.className='patrol-slot';
@@ -737,7 +739,7 @@ if(f.docked&&f.drones.bay){const pick=el('select'),desc=el('p'),buy=el('button',
      return left>0;
     });
     take.onclick=()=>run(async()=>{await economyAction('collect-wing',{ship:f.activeShip,flight:sortie.id,slot:d.slot});await refreshEconomy();});
-    row.append(el('span',d.asset+' · '+(f.belt.asteroids.find(x=>x.id===d.target)||rock).distance+' km · '+(d.phase||sortie.phase)+' · '+new Date(d.readyAt||sortie.readyAt).toLocaleTimeString()+' · '+(d.amount!=null?d.amount+' secured':'up to '+d.planned)+' '+f.ore),take);drones.append(row);
+    row.append(el('span',d.asset+' · '+(f.belt.asteroids.find(x=>x.id===d.target)||rock).distance+' km · '+(d.phase||sortie.phase)+' · '+new Date(d.readyAt||sortie.readyAt).toLocaleTimeString()+' · '+(d.amount!=null?d.amount+' secured':'up to '+d.planned)+' '+f.ore),take);if(d.drone_lost)row.append(el('strong','Drone destroyed on return'));else if(d.drone_damage)row.append(el('small','Return wear · −'+d.drone_damage+' HP · '+(d.hp||0)+' HP remaining'));drones.append(row);
    }
    if(!sortie.secured){
     const secure=el('button','Secure ore for return');secure.type='button';secure.disabled=v.now<sortie.returnAt;

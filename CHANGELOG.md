@@ -1,3 +1,6 @@
+## v0.3G-dev293
+Add mining drone durability and repair
+
 ## v0.3G-dev292
 Add skill-gated ship fitting bundles
 

@@ -1,4 +1,8 @@
-# Shared economy — dev292
+# Shared economy — dev293
+
+## Dev293 mining-drone durability
+
+Each installed mining drone has its own persisted hit points. A completed return causes wear based on its outbound travel distance; each Drone Durability level reduces wear by 8%, with at least one HP lost per trip. The operation records wear or destruction in the secured payload row, and the payload remains collectible even if its drone is destroyed on return. Damaged mining drones contribute to the dock repair quote and are restored with the other ship and combat-drone repairs. Existing grouped drone inventories are backfilled into individual full-health records on startup.
 
 ## Dev292 hull starter fittings
 

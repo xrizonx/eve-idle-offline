@@ -1,4 +1,8 @@
-# Shared economy — dev289
+# Shared economy — dev290
+
+## Dev290 per-slot automatic weapon reload
+
+Weapon magazines can independently enable automatic reload from their ship's cargo hold. After a non-reusable magazine's last round is consumed, the same combat transaction loads up to one magazine from physically owned cargo, debits that cargo, and records the normal reload and cooldown timestamps. Reusable crystals are not consumed and therefore do not trigger reload. No ammo is created and station stock is never used while undocked. The setting, magazine, cargo debit, and action receipt persist across restart and replay. The Weapons panel exposes the per-slot toggle.
 
 ## Dev289 hull-specific mining throughput
 
@@ -329,7 +333,7 @@ Tax is floored to whole ISK per actual sale settlement, using current seller mem
 
 ## Dev141 weapon custody
 
-`world_weapon_magazines` references each fitted module slot, with stored ammunition, quantity and elapsed-time reload/cooldown. Loading from station or cargo debits the source in the same transaction; docked unload credits station inventory. Practice fire consumes one ordinary round or retains a reusable crystal and sets a five-second cooldown. Practice fire grants no damage or reward; the separate dev142 NPC patrol action supports basic damage, bounties and repair. Automatic reload, grouping, cap/heat and fleet combat remain outstanding. No independent background timer.
+`world_weapon_magazines` references each fitted module slot, with stored ammunition, quantity and elapsed-time reload/cooldown. Loading from station or cargo debits the source in the same transaction; docked unload credits station inventory. Practice fire consumes one ordinary round or retains a reusable crystal and sets a five-second cooldown. Dev290 adds optional per-slot auto reload from physical cargo after the final ordinary round is consumed. Practice fire grants no damage or reward; the separate dev142 NPC patrol action supports basic damage, bounties and repair. Weapon grouping, remaining cap/heat parity and fleet combat remain outstanding. No independent background timer.
 
 ## Dev142 shared NPC patrols
 

@@ -1,3 +1,9 @@
+## v0.3G-dev290
+Add per-slot cargo auto reload
+
+## v0.3G-dev290
+Add per-slot cargo auto reload
+
 ## v0.3G-dev289
 Scale shared mining yield by hull
 

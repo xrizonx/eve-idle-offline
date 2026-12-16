@@ -218,7 +218,7 @@ function open(db,creditVictory=()=>{},yieldBonus=()=>0,perks=()=>({}),regions){
   else if(['buy-drone','load-drone','unload-drone','recall-drone','deploy-drone'].includes(action))resources.act(f,a);
   else if(['buy-blueprint','install-job','transfer-original','transfer-copy','install-copy','install-invention','install-research','deliver-job','deliver-ready-jobs','cancel-job'].includes(action)){const result=industry.act(f,a);return {...state(p.id,false),industryResult:result};}
   else if(action==='refine-ore'){const result=refine(f,a);return {...state(p.id,false),refined:result};}
-  else if(['load-ammo','unload-ammo','practice-fire'].includes(action)){const result=weapons.act(f,a);return {...state(p.id,false),weaponResult:result};}
+  else if(['load-ammo','unload-ammo','practice-fire','set-auto-reload'].includes(action)){const result=weapons.act(f,a);return {...state(p.id,false),weaponResult:result};}
   else if(['buy-module','fit-module','unfit-module','train-skill','claim-skill','claim-ready-skills','cancel-skill','queue-skill','clear-training-queue'].includes(action)){if(action==='unfit-module')weapons.beforeUnfit(f,a);fitting.act(f,a);
    if(action==='unfit-module'&&used(f,'cargo')>BigInt(limits(f).cargo))
     throw Error('Unload excess cargo before removing this module');

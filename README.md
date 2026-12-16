@@ -1,8 +1,8 @@
-# EvE-Offline-IDLEL3S — v0.3G-dev274
+# EvE-Offline-IDLEL3S — v0.3G-dev282
 
 ## Multiplayer load check
 
-Run `node Concurrent-Multiplayer-Load.js` to start an isolated local gateway, create temporary shared pilots, and send authenticated requests from 32 concurrent clients. The test deletes only its temporary profile directory when it exits. Results cover one local process and a short view and NPC trading workload. Use `LIVE-TEST.md` for the separate sustained server qualification.
+Run `node Concurrent-Multiplayer-Load.js` to start an isolated local gateway, create temporary shared pilots, and send authenticated requests from 50 concurrent clients. The test deletes only its temporary profile directory when it exits. Results cover one local process and a short view and NPC trading workload. Use `LIVE-TEST.md` for the separate sustained server qualification.
 
 ## First flight
 

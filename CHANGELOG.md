@@ -1,3 +1,6 @@
+## v0.3G-dev282
+Tidy obsolete release tooling and align the release index
+
 ## v0.3G-dev281
 Add multiple independent shared exploration signatures
 

@@ -1,3 +1,6 @@
+## v0.3G-dev287
+Add daily shared exploration conditions
+
 ## v0.3G-dev286
 Add multi-range exploration convergence
 

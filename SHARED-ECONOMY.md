@@ -1,4 +1,8 @@
-# Shared economy — dev286
+# Shared economy — dev287
+
+## Dev287 daily shared exploration conditions
+
+Each system exposes one signal condition derived from the system and current UTC day, so pilots in the same system see the same condition. Clear Signal Window improves scan strength by 15%, Ionized Field reduces it by 20%, and Relic Echo improves relic scan strength by 25%. Conditions rotate daily without background jobs or writes; scan confidence applies the condition multiplier server-side. Conditions are informational and operational effects only; they do not alter market or resource stock.
 
 ## Dev286 multi-range shared exploration
 
@@ -18,9 +22,9 @@ After NPC purchases reach 75% of local refined mineral quota, the bid discount i
 
 Recovering a completed data or relic scan publishes one independent, single-use cache signature for that class. Each system supports up to three discoveries of each class per UTC day. Every pilot in the system can see the signatures and discoverer, and each cache has its own atomic claim state. Pilots may save up to 50 named bookmarks; bookmarks persist across daily turnover and restart. A pilot can remove only their own bookmark. Dev279 signatures and bookmarks migrate forward.
 
-Data/relic scans support **spread**, **pinpoint** and **wide** formations. Pinpoint raises estimated strength and lowers deviation while taking longer; wide reduces strength and elapsed time with less precision; spread is the baseline. Astrometrics, Astrometric Rangefinding, Astrometric Pinpointing and fitted scan modules affect estimates. The selected terms persist with the pending scan and published signature. Probe coordinates and geometric signal convergence remain outstanding.
+Data/relic scans support **spread**, **pinpoint** and **wide** formations. Pinpoint raises estimated strength and lowers deviation while taking longer; wide reduces strength and elapsed time with less precision; spread is the baseline. Astrometrics, Astrometric Rangefinding, Astrometric Pinpointing and fitted scan modules affect estimates. The selected terms persist with the pending scan and published signature. Dev286 adds selectable scan ranges and confidence convergence.
 
-While a data/relic scan is pending, pilots can move the saved formation center within ±20 scan units in quarter-unit steps. Coordinates persist and movement requests are replay-safe. Each scan computes progress from target distance, formation strength and deviation. Closer positions resolve more signal; the estimate radius shrinks as progress advances. The target coordinates are never returned to clients, and probes can only be recovered at 100% resolution. Multi-range convergence and varying difficulty/confidence remain outstanding.
+While a data/relic scan is pending, pilots can move the saved formation center within ±20 scan units in quarter-unit steps. Coordinates persist and movement requests are replay-safe. Each scan computes progress from target distance, formation strength, deviation and the current signal condition. Closer positions resolve more signal; the estimate radius shrinks as progress advances and retains the best radius across range changes. The target coordinates are never returned to clients, and probes can only be recovered at 100% resolution.
 
 ## Shared mission progression and industry
 

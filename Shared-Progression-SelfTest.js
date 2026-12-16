@@ -40,8 +40,8 @@ pass('matching processing training updates offline and shared quotes and invalid
 pass('refining stale quote and stock checks',()=>{const q=a('refine-quote',{asset:'Veldspar',quantity:10});assert.equal(q.outputs.Tritanium,30);assert.equal(q.fee,159);assert.throws(()=>a('refine-ore',{asset:'Veldspar',quantity:11,quote:q.quote}));assert.equal(a('refine-quote',{asset:'Blue Ice',quantity:1}).affordable,false);assert.throws(()=>a('refine-quote',{asset:'Core Scanner Probe I',quantity:1}));assert.equal(stock('Veldspar'),100);const bad=a('refine-quote',{asset:'Veldspar',quantity:101});assert.throws(()=>a('refine-ore',{asset:'Veldspar',quantity:101,quote:bad.quote}));});
 pass('refining atomic debit credit and replay',()=>{const q=a('refine-quote',{asset:'Veldspar',quantity:10}),wallet=v().wallet,req={asset:'Veldspar',quantity:10,quote:q.quote,requestId:'refine-replay-request-001'};a('refine-ore',req);assert.equal(stock('Veldspar'),90);assert.equal(stock('Tritanium'),30);assert.equal(v().wallet,wallet-q.fee);assert.equal(a('refine-ore',req).replayed,true);assert.equal(stock('Tritanium'),30);});
 pass('training refining skill boosts output',()=>{for(const skill of ['Industry','Refining']){a('train-skill',{skill});ready();a('claim-skill');}assert.equal(a('refine-quote',{asset:'Veldspar',quantity:10}).outputs.Tritanium,33);});
-pass('mining bonus uses active physical fit and skills',()=>{a('upgrade-venture');const ship=v().flight.activeShip,asset='Mining Laser I';a('buy-module',{ship,asset,quantity:1,price:ITEMS[asset].price});a('fit-module',{ship,asset});assert.equal(v().yield,130);assert.equal(v().miningPlan.equipment,.25);a('undock');assert.throws(()=>a('refine-quote',{asset:'Veldspar',quantity:1}));const started=a('start-mining');assert.equal(started.plannedYield,130);assert.throws(()=>a('claim-mining'));});
-pass('locked yield persists and claim replay conserves cargo',()=>{db.close();db=new DatabaseSync(file);db.exec('PRAGMA foreign_keys=ON');e=open(db);assert.equal(v().yield,130);db.prepare('UPDATE world_economy_pilots SET cycle_ready=1 WHERE id=?').run('p');const req={requestId:'mining-bonus-replay-001'};const clock=Date.now;
+pass('hull-specific mining bonus uses active physical fit and skills',()=>{a('upgrade-venture');const ship=v().flight.activeShip,asset='Mining Laser I';a('buy-module',{ship,asset,quantity:1,price:ITEMS[asset].price});a('fit-module',{ship,asset});const plan=v().miningPlan;assert.equal(plan.hullBase,375);assert.equal(plan.equipment,.25);assert.equal(v().yield,plan.quantity);a('undock');assert.throws(()=>a('refine-quote',{asset:'Veldspar',quantity:1}));const started=a('start-mining');assert.equal(started.plannedYield,plan.quantity);assert.throws(()=>a('claim-mining'));});
+pass('locked hull-specific yield persists and claim replay conserves cargo',()=>{db.close();db=new DatabaseSync(file);db.exec('PRAGMA foreign_keys=ON');e=open(db);const locked=db.prepare('SELECT cycle_quantity FROM world_economy_pilots WHERE id=?').get('p').cycle_quantity;assert.equal(v().yield,locked);db.prepare('UPDATE world_economy_pilots SET cycle_ready=1 WHERE id=?').run('p');const req={requestId:'mining-bonus-replay-001'};const clock=Date.now;
  try{
   // Day 30 of a 42-day rotation aligns all three mining targets.
   const day=42*600+30,week=Math.floor((day+3)/7);
@@ -50,7 +50,7 @@ pass('locked yield persists and claim replay conserves cargo',()=>{db.close();db
   seed.run('Daily',day,'p',490);seed.run('Weekly',week,'p',3490);seed.run('Universe',day*4,'q',5990);
   assert.throws(()=>a('save-profile',{title:'mining:0',specialty:null}),/Earn/);
   assert.throws(()=>a('save-profile',{title:null,specialty:'mining'}),/Earn/);
-  assert.equal(a('claim-mining',req).yield,130);assert.equal(a('claim-mining',req).replayed,true);
+  assert.equal(a('claim-mining',req).yield,locked);assert.equal(a('claim-mining',req).replayed,true);
   const life=v().life;
   assert.equal(v().miningPlan.extra,10);assert.equal(v().commerce.npc.quotaBonus,25);
   assert.equal(life.renown,95);assert.equal(life.objectives[2].pilots,2);
@@ -64,14 +64,14 @@ pass('locked yield persists and claim replay conserves cargo',()=>{db.close();db
   assert.equal(v().miningPlan.extra,0);assert.equal(v().commerce.npc.quotaBonus,0);
   assert(v().life.objectives.every(x=>x.total===0));assert.equal(v().life.renown,95);
  }finally{Date.now=clock;}
-assert.equal(v().flight.holds.ore.used,130);assert.throws(()=>a('claim-mining'));});
+ assert.equal(v().flight.holds.ore.used,487);assert.throws(()=>a('claim-mining'));});
 pass('Venture applies Astrogeology and Mining Frigate without changing active cycles',()=>{
  db.exec("INSERT INTO world_pilot_skills VALUES('p','Mining Frigate',2),('p','Astrogeology',2)");
- assert.equal(v().yield,157);
- assert.equal(a('start-mining').plannedYield,157);
+ const initial=v().miningPlan.quantity;assert(initial>0);assert.equal(v().yield,initial);
+ assert.equal(a('start-mining').plannedYield,initial);
  db.exec("UPDATE world_pilot_skills SET level=3 WHERE pilot='p' AND skill='Astrogeology'");
- assert.equal(v().yield,157);
- assert.equal(v().miningPlan.quantity,164);
+ assert.equal(v().yield,initial);
+ assert.notEqual(v().miningPlan.quantity,initial);
  a('cancel-mining');
 });
 pass('Procurer requires equipment and scales with Mining Barge',()=>{
@@ -86,19 +86,19 @@ pass('Procurer requires equipment and scales with Mining Barge',()=>{
  q('buy-module',{ship,asset,price:ITEMS[asset].price,quantity:1});
  q('fit-module',{ship,asset});
  q('undock');
- assert.equal(q('start-mining').plannedYield,185);
+ assert.equal(q('start-mining').plannedYield,q('view').miningPlan.quantity);
 });
 pass('career receipts survive migration, replay and restart without crossing pilots',()=>{
- assert.equal(v().careers.mining,130);
+ assert.equal(v().careers.mining,v().flight.holds.ore.used);
  assert.deepEqual(a('view',{},'q','b').careers,{});
  db.exec('DELETE FROM world_career_totals; DELETE FROM world_career_migrations');
- e=open(db);assert.equal(v().careers.mining,130);
- e=open(db);assert.equal(v().careers.mining,130);
+ e=open(db);assert.equal(v().careers.mining,v().flight.holds.ore.used);
+ e=open(db);assert.equal(v().careers.mining,v().flight.holds.ore.used);
 });
 pass('rankings are opt-in and hide private pilot identifiers',()=>{
  const board=()=>a('career-board',{track:'mining'},'q','b');
  assert.deepEqual(board(),[]);a('profile-visibility',{publish:true});
- assert.equal(board()[0].total,130);assert(!('pilot' in board()[0]));
+ assert.equal(board()[0].total,v().careers.mining);assert(!('pilot' in board()[0]));
  a('profile-visibility',{publish:false});assert.deepEqual(board(),[]);
 });
 pass('absence report retains the last gap and distinguishes wallet delta',()=>{

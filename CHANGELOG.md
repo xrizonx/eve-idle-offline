@@ -1,3 +1,6 @@
+## v0.3G-dev289
+Scale shared mining yield by hull
+
 ## v0.3G-dev288
 Reconcile current roadmap and delivery audit
 

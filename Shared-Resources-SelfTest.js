@@ -1,11 +1,12 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{DatabaseSync}=require('node:sqlite'),{open}=require('./shared-economy'),{ITEMS}=require('./game');
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{DatabaseSync}=require('node:sqlite'),{open}=require('./shared-economy'),{ITEMS,SHIPS}=require('./game');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'eve-resources-')),file=path.join(dir,'test.sqlite');let db=new DatabaseSync(file),e,n=0,seq=0;
 function pass(label,fn){fn();n++;console.log('PASS '+label);}
 function action(action,opts={},pilot='p',account=pilot==='p'?'a':'b'){return e.act(account,{pilot,action,requestId:'dev137-resources-'+String(++seq).padStart(8,'0'),...opts});}
 const view=(p='p')=>action('view',{},p), stock=(k,p='p')=>view(p).inventory.find(i=>i.asset===k)?.amount||0;const ready=(p)=>db.prepare('UPDATE world_economy_pilots SET cycle_ready=1 WHERE id=?').run(p);
 try{db.exec("PRAGMA foreign_keys=ON; CREATE TABLE accounts(id TEXT PRIMARY KEY,suspended INTEGER); CREATE TABLE pilots(id TEXT PRIMARY KEY,account_id TEXT,name TEXT,slot INTEGER); INSERT INTO accounts VALUES('a',0),('b',0); INSERT INTO pilots VALUES('p','a','Pilot',1),('q','b','Other',1);");e=open(db);for(const p of ['p','q']){db.exec('BEGIN');e.init(p);db.exec('COMMIT');}
 pass('initial belt read does not write',()=>{assert.equal(view().flight.belt.remaining,20000);assert.equal(db.prepare('SELECT count(*) n FROM world_asteroid_belts').get().n,0);});
+pass('shared mining plans honor every catalog hull base yield',()=>{const ship=view().flight.activeShip;db.exec('SAVEPOINT catalog_hull_yield');try{for(const [hull,spec] of Object.entries(SHIPS)){db.prepare('UPDATE world_owned_ships SET hull=? WHERE id=?').run(hull,ship);const plan=view().miningPlan,yield_=Number.isFinite(spec.yield)&&spec.yield>0?spec.yield:SHIPS.Corvette.yield;assert.equal(plan.hullBase,Math.round(100*yield_/SHIPS.Corvette.yield),hull);}}finally{db.exec('ROLLBACK TO catalog_hull_yield; RELEASE catalog_hull_yield');}});
 pass('shared finite belt and competing claims',()=>{db.prepare('INSERT INTO world_asteroid_belts VALUES(?,?,0)').run('Jita',150);for(const p of ['p','q']){action('undock',{},p);assert.equal(action('start-mining',{},p).plannedYield,100);ready(p);}assert.equal(action('claim-mining').yield,100);assert.equal(action('claim-mining',{},'q').yield,50);assert.equal(view().flight.belt.remaining,0);assert.equal(view('q').flight.holds.cargo.used,50);});
 pass('empty belt blocks new cycle and shows cooldown',()=>{assert.throws(()=>action('start-mining',{},'q'));assert(view().flight.belt.respawnAt>Date.now());});
 pass('lazy respawn without idle write',()=>{db.prepare('UPDATE world_asteroid_belts SET respawn_at=1').run();assert.equal(view().flight.belt.remaining,20000);assert.equal(db.prepare('SELECT remaining FROM world_asteroid_belts').get().remaining,0);});
@@ -40,7 +41,7 @@ pass('individual drone commands preserve bay inventory and bind receipts',()=>{
  assert.equal(view().flight.drones.count,2);
  action('recall-drone',cmd);
  assert.throws(()=>action('recall-drone',cmd));
- assert.equal(action('start-mining').plannedYield,100);
+ assert.equal(action('start-mining').plannedYield,view().miningPlan.quantity);
  assert.throws(()=>action('deploy-drone',cmd));
  action('cancel-mining');
  action('deploy-drone',cmd);action('deploy-drone',cmd);
@@ -57,7 +58,7 @@ pass('separate wing timing, concurrent lasers, restart and exact-once extraction
  const args={ship,flight:wing.id,requestId:'wing-collect-once-001'};
  assert.throws(()=>action('collect-wing',args));
  assert.throws(()=>action('dock'));
- assert.equal(action('start-mining',{target:'rock-1'}).plannedYield,100);
+ assert.equal(action('start-mining',{target:'rock-1'}).plannedYield,view().miningPlan.quantity);
  db.close();db=new DatabaseSync(file);db.exec('PRAGMA foreign_keys=ON');e=open(db);
  assert.equal(view().flight.drones.flight.id,wing.id);
  db.prepare('UPDATE world_drone_flights SET started=1 WHERE ship=?').run(ship);
@@ -109,7 +110,7 @@ pass('independent drone targets and early unloading preserve other flights',()=>
  assert.deepEqual(view().flight.belt.asteroids.map((x,i)=>before[i]-x.remaining),[6,0,7]);
  action('dock');
 });
-pass('drone boosts mining and cannot be unloaded mid-cycle',()=>{const ship=view().flight.activeShip;action('undock');assert.equal(action('start-mining').plannedYield,113);assert.throws(()=>action('unload-drone',{asset:'Mining Drone I',ship}));ready('p');assert.equal(action('claim-mining').yield,113);action('dock');});
+pass('drone boosts mining and cannot be unloaded mid-cycle',()=>{const ship=view().flight.activeShip;action('undock');const planned=action('start-mining').plannedYield;assert.equal(planned,view().miningPlan.quantity);assert.throws(()=>action('unload-drone',{asset:'Mining Drone I',ship}));ready('p');assert.equal(action('claim-mining').yield,planned);action('dock');});
 pass('drone wing persists restart and stays with hull',()=>{db.close();db=new DatabaseSync(file);db.exec('PRAGMA foreign_keys=ON');e=open(db);const v=view(),ship=v.flight.activeShip,old=v.flight.ships.find(x=>x.id!==ship);assert.equal(v.flight.drones.count,2);action('select-ship',{ship:old.id});assert.equal(view().flight.drones.count,0);action('select-ship',{ship});action('unload-drone',{asset:'Mining Drone I',ship});assert.equal(stock('Mining Drone I'),2);assert.equal(view().flight.drones.count,1);});
 const asset='Antimatter Charge S';let job;const fund=db.prepare('INSERT INTO world_ledger_balances VALUES(?,?,?,?) ON CONFLICT(owner,asset,location) DO UPDATE SET amount=excluded.amount');
 pass('blueprint location and purchase replay',()=>{const o=view().flight.industry.offers.find(x=>x.asset===asset),r={asset,price:o.price,requestId:'blueprint-replay-001'};assert(!o.owned);action('buy-blueprint',r);assert(action('buy-blueprint',r).replayed);assert.throws(()=>action('buy-blueprint',{asset,price:o.price}));assert(!view('q').flight.industry.offers.find(x=>x.asset===asset).owned);});

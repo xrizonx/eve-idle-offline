@@ -225,7 +225,7 @@ function open(db,creditVictory=()=>{},yieldBonus=()=>0,perks=()=>({}),regions){
   }
   else throw Error('Unknown flight action');return state(p.id,false);
  }
- function miningPlan(id){const f=row.get(id),bonus=fitting.miningBonus(f);const drones=resources.drones(f,false),droneYield=drones.flight?0:drones.yield;const extra=yieldBonus(id);return {...bonus,droneYield,extra,quantity:Math.floor((100+extra)*(1+bonus.equipment+bonus.skills)*bonus.factor+1e-9)+droneYield};}
+ function miningPlan(id){const f=row.get(id),bonus=fitting.miningBonus(f),catalogYield=SHIPS[f.hull]?.yield,hullYield=Number.isFinite(catalogYield)&&catalogYield>0?catalogYield:SHIPS.Corvette.yield,hullBase=Math.round(100*hullYield/SHIPS.Corvette.yield);const drones=resources.drones(f,false),droneYield=drones.flight?0:drones.yield;const extra=yieldBonus(id);return {...bonus,hullBase,droneYield,extra,quantity:Math.floor((hullBase+extra)*(1+bonus.equipment+bonus.skills)*bonus.factor+1e-9)+droneYield};}
  function checkMining(p,quantity){const f=row.get(p.id);combat.guard(f);exploration.guard(f);if(f.docked||f.arrival_at)throw Error('Undock and finish travel before mining');const ore=SYSTEMS[f.system].ore,h=holdFor(f,ore);if(used(f,h)+BigInt(quantity)*BigInt(volume(ore))>BigInt(limits(f)[h]))throw Error('Not enough ship hold capacity');}
  function mine(p,quantity){checkMining(p,quantity);const f=row.get(p.id),ore=SYSTEMS[f.system].ore,actual=resources.extract(f.system,quantity,p.cycle_target);return {ore,hold:holdFor(f,ore),quantity:actual,...(actual?{hold:add(f,ore,actual)}:{})};}
  function planCycle(p,quantity,target){

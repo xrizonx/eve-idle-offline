@@ -1,8 +1,8 @@
-# EvE-Offline-IDLEL3S v0.3G-dev288 — release roadmap
+# EvE-Offline-IDLEL3S v0.3G-dev289 — release roadmap
 
 ## Current parity priorities
 
-Dev288 reconciles the active open-item list with current subsystems and test coverage. Dev287 adds shared signal conditions that rotate daily by UTC day and system, applying clear-window, ionized-field and relic-echo strength modifiers to scans. Dev286 adds six selectable ranges, scan confidence, relic difficulty and best-radius retention; Dev285 makes position affect signal progress and gates probe recovery on full resolution. Dev284 adds bounded probe movement; Dev283 adds spread, pinpoint and wide formations. Combat-probe discovery, anomaly encounters and Abyssal instances remain gaps. Shared and isolated simulation still differs.
+Dev289 makes shared mining cycle base yield hull-specific using the existing ship catalog; the starter Corvette remains at 100 units per cycle, and existing skill, equipment and drone modifiers stack on that base. Dev288 reconciles the active open-item list with current subsystems and test coverage. Dev287 adds shared daily signal conditions. Combat-probe discovery, anomaly encounters and Abyssal instances remain gaps. Shared and isolated simulation still differs.
 
 ## Shared-world audit
 
@@ -13,7 +13,7 @@ Dev273 reviews the goal.md gates. Earlier entries below are historical. A passin
 | G01–03 Persistence, access, settlement | Release-Recovery exercises synthetic SQLite recovery. Market and Matching suites cover escrow and concurrent fills. Repeat account login, slot isolation and crash recovery against a deployed gateway before release. |
 | G04 and G11 One world and migration | The gateway still creates shared and isolated pilots. Keep both stores until a migration rehearsal reconciles assets, hull identities, outstanding jobs and order escrow. |
 | G05 Flight and custody | Flight, Repackage and Frontier cover travel, active ships and infrastructure. Repeat interrupted travel with several live clients and verify station and cargo custody. |
-| G06 Mining | Resources and Flight cover depletion, drones and extraction. Compare long offline runs with online cycles under contested belt demand. |
+| G06 Mining | Resources, Flight and Progression cover depletion, per-ship drones and extraction. Dev289 checks hull base yield across the full catalog; compare trained hull/module combinations and long offline runs under contested demand. Drone durability, automation and complete resource parity remain open. |
 | G07 Ships and training | Academy, Fitting and Weapons exercise eligibility, effects and queues. Forecasts are shared only for matching learned and projected levels. Timers remain per pilot. Exhaustive hull and module combinations remain unverified. |
 | G08 Production and PvE | Industry, Missions, Exploration and Progression cover shared workflows. Dev279 discovery/bookmarks, Dev281 independent caches, Dev283 formations, Dev284 probe movement, Dev285 position-based progress, Dev286 multi-range confidence and Dev287 daily shared signal conditions are implemented. Combat probes, anomaly encounters and Abyssal instances remain gaps. |
 | G09 Economy | Seven, 30 and 90 day matched station indexes and shared ISK snapshots are live. Daily faucet tracking now names NPC market activity, patrol bounties and gross mission rewards. Boss, event, construction, corporation and other issuance/removal flows still need explicit categories. Dormant days have no snapshot. |

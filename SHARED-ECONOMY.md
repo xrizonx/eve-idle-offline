@@ -1,4 +1,8 @@
-# Shared economy — dev287
+# Shared economy — dev289
+
+## Dev289 hull-specific mining throughput
+
+Shared mining now starts from the selected hull’s catalog yield, scaled relative to the starter Corvette so that the Corvette retains its 100-unit shared-cycle baseline. Mining skills, hull role modifiers, fitted yield modules, career bonuses and mining drones apply after that base. The quoted cycle quantity stays locked through completion and restart. A catalog-wide self-test checks the baseline for every published hull; full comparison of trained/module combinations against isolated simulation remains open.
 
 ## Dev287 daily shared exploration conditions
 

@@ -142,6 +142,7 @@ function open(db,fitting,add,room){
   };
  }
  function state(f){
+  if(!f.hull)return {pending:null,signatures:[],bookmarks:[],condition:null,formations:[{id:"spread",strength:1,deviation:1,duration:1},{id:"pinpoint",strength:1.2,deviation:.7,duration:1.2},{id:"wide",strength:.8,deviation:1.3,duration:.8}],scanRanges:[32,16,8,4,2,1],sites:[],probeStock:0};
   const pending=op.get(f.pilot),now=Date.now(),describe=profile(f);
   const kinds=['data','relic',...(iceEligible(f)?['ice']:[])];
   const probeStock=cargo.get(f.ship,PROBE)?.amount||0;

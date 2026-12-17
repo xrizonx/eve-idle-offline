@@ -93,7 +93,8 @@ function open(db){
   return {updated:true};
  }
  function state(id){
-  const s=loc.get(id).system;
+  const l=loc.get(id);if(!l)return {prices:[],services:[],stored:[],build:null,recipes:{},recycle:{},diplomacy:{}};
+  const s=l.system;
   return {prices,services:services.all(id,s).map(x=>x.kind),stored:store.all(id,s),build:build.get(id,s),
    recipes:Object.fromEntries(Object.keys(recycle).map(k=>[k,RECIPES[k]])),recycle,diplomacy:diplomacy(id)};
  }

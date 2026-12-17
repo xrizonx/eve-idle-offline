@@ -237,7 +237,7 @@ function open(db,fitting){
  const balance=db.prepare('SELECT amount FROM world_ledger_balances WHERE owner=? AND asset=? AND location=?');
  const put=db.prepare('INSERT INTO world_ledger_balances VALUES(?,?,?,?) ON CONFLICT(owner,asset,location) DO UPDATE SET amount=excluded.amount');
  const qty=(f,asset)=>balance.get(f.pilot,asset,f.system)?.amount||0;
- function drones(f,includeCatalog=true){const l=fitting.levels(f.pilot),h=SHIPS[f.hull],wing=list.all(f.ship).map(x=>({...x,combat:DRONES[x.asset].dps>0,supportLayer:DRONES[x.asset].supportLayer,ecm:DRONES[x.asset].ecm})),count=wing.reduce((n,x)=>n+x.amount,0),volume=wing.reduce((n,x)=>n+x.amount*DRONES[x.asset].vol,0),bandwidth=wing.reduce((n,x)=>n+x.amount*DRONES[x.asset].bandwidth,0),base=wing.reduce((n,x)=>n+(x.amount-x.standby)*DRONES[x.asset].yield,0);const bonus=fitting.fitState(f,false).modules.reduce((n,m)=>{
+ function drones(f,includeCatalog=true){if(!f.hull)return {units:[],miningUnits:[],miningRepairCost:0,combatReadyAt:0,flight:null,wing:[],count:0,volume:0,bandwidth:0,limit:0,bay:0,yield:0,offers:[]};const l=fitting.levels(f.pilot),h=SHIPS[f.hull],wing=list.all(f.ship).map(x=>({...x,combat:DRONES[x.asset].dps>0,supportLayer:DRONES[x.asset].supportLayer,ecm:DRONES[x.asset].ecm})),count=wing.reduce((n,x)=>n+x.amount,0),volume=wing.reduce((n,x)=>n+x.amount*DRONES[x.asset].vol,0),bandwidth=wing.reduce((n,x)=>n+x.amount*DRONES[x.asset].bandwidth,0),base=wing.reduce((n,x)=>n+(x.amount-x.standby)*DRONES[x.asset].yield,0);const bonus=fitting.fitState(f,false).modules.reduce((n,m)=>{
   const spec=require('./game').MODULES[m.asset];
   return n+(spec[4]==='droneYield'?spec[5]:0);
  },0);

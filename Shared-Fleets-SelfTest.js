@@ -666,9 +666,8 @@ check('risk patrol needs distinct consent and settles losses and surviving contr
  db.exec("UPDATE world_npc_patrols SET hp=1 WHERE pilot='q'");
  fire('q');assert.ok(fire('q').replayed);
  assert.equal(v('q').flight.wrecks.filter(w=>w.kind==='npc').length,1);
- assert.equal(v('p').flight.combat.patrol.status,'defeated');
- assert.equal(v('p').flight.combat.patrol.events.length,1);
- assert(v('p').flight.combat.patrol.events[0].defeated);
+ assert.equal(v('p').flight.combat.patrol,null,'Pilot p podded - no active patrol');
+ assert.equal(v('q').flight.combat.patrol.events.length,1);
  assert(v('q').flight.combat.patrol.events[0].victory);
  assert.equal(v('p').wallet,100000);
  if(v('p').flight.docked)act('p','undock');

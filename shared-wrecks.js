@@ -3,7 +3,7 @@
 const {randomUUID}=require('node:crypto');
 const {ITEMS}=require('./game');
 const TTL=86400000,LIMIT=32;
-function open(db,add){
+function open(db,add,insurePayout){
  db.exec(`CREATE TABLE IF NOT EXISTS world_wrecks(id TEXT PRIMARY KEY,pilot TEXT NOT NULL REFERENCES world_flight_pilots(pilot),system TEXT NOT NULL,encounter TEXT UNIQUE NOT NULL,kind TEXT NOT NULL CHECK(kind IN('npc','ship')),lost_ship TEXT,hull TEXT,expires INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS world_wrecks_owner ON world_wrecks(pilot,expires);
  CREATE TABLE IF NOT EXISTS world_wreck_items(wreck TEXT NOT NULL REFERENCES world_wrecks(id) ON DELETE CASCADE,asset TEXT NOT NULL,amount INTEGER NOT NULL CHECK(amount>0 AND amount<=1000000000000000),PRIMARY KEY(wreck,asset));`);
@@ -18,6 +18,8 @@ function open(db,add){
   for(const [table,asset,amount] of [['world_ship_cargo','asset','amount'],['world_ship_modules','asset','1'],['world_ship_mining_drones','asset','amount'],['world_weapon_magazines','ammo','quantity']]){
    for(const x of db.prepare(`SELECT ${asset} AS asset,${amount} AS amount FROM ${table} WHERE ship=? AND ${amount}>0`).all(f.ship))stock.run(id,x.asset,x.amount);
   }
+  // Insurance payout before hull deletion (cascade removes insurance row).
+  if(insurePayout){const pay=insurePayout(f.ship);if(pay){const isk=db.prepare('SELECT amount FROM world_ledger_balances WHERE owner=? AND asset=? AND location=?').get(f.pilot,'ISK','global');db.prepare('INSERT INTO world_ledger_balances VALUES(?,?,?,?) ON CONFLICT(owner,asset,location) DO UPDATE SET amount=excluded.amount').run(f.pilot,'ISK','global',(isk?.amount||0)+pay.payout);}}
   // A bare recovery Corvette has no free equipment, cargo or insurance payout.
   const replacement=randomUUID();db.prepare('INSERT INTO world_owned_ships VALUES(?,?,?,?)').run(replacement,f.pilot,'Corvette',f.system);
   db.prepare('UPDATE world_flight_pilots SET active_ship=?,docked=1 WHERE pilot=?').run(replacement,f.pilot);

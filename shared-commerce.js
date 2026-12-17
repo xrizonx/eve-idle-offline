@@ -17,6 +17,9 @@ function open(db,{saleTax=()=>null,surge=()=>false,deliveryRoom}={}){
  CREATE TABLE IF NOT EXISTS world_direct_trades(id TEXT PRIMARY KEY,sender TEXT NOT NULL REFERENCES world_ledger_accounts(id),recipient TEXT NOT NULL REFERENCES world_ledger_accounts(id),station TEXT NOT NULL,give_asset TEXT NOT NULL,give_qty INTEGER NOT NULL CHECK(give_qty>0),want_asset TEXT NOT NULL,want_qty INTEGER NOT NULL CHECK(want_qty>0),expires INTEGER NOT NULL,status TEXT NOT NULL CHECK(status IN ('pending','completed','cancelled','declined','expired')));
  CREATE INDEX IF NOT EXISTS world_trade_sender ON world_direct_trades(sender,status,expires);
  CREATE INDEX IF NOT EXISTS world_trade_recipient ON world_direct_trades(recipient,status,expires);
+ CREATE TABLE IF NOT EXISTS world_ship_transfers(id TEXT PRIMARY KEY,sender TEXT NOT NULL REFERENCES world_ledger_accounts(id),recipient TEXT NOT NULL REFERENCES world_ledger_accounts(id),station TEXT NOT NULL,ship_id TEXT NOT NULL REFERENCES world_owned_ships(id),expires INTEGER NOT NULL,status TEXT NOT NULL CHECK(status IN ('pending','completed','cancelled','declined','expired')));
+ CREATE INDEX IF NOT EXISTS world_ship_transfer_sender ON world_ship_transfers(sender,status,expires);
+ CREATE INDEX IF NOT EXISTS world_ship_transfer_recipient ON world_ship_transfers(recipient,status,expires);
  CREATE TABLE IF NOT EXISTS world_economic_supply(day INTEGER PRIMARY KEY,isk INTEGER NOT NULL CHECK(isk>=0));
  CREATE TABLE IF NOT EXISTS world_economic_flows(day INTEGER PRIMARY KEY,npc_market_issued INTEGER NOT NULL DEFAULT 0,npc_market_removed INTEGER NOT NULL DEFAULT 0,patrol_bounties INTEGER NOT NULL DEFAULT 0);`);
  if(!db.prepare('PRAGMA table_info(world_economic_flows)').all().some(c=>c.name==='mission_rewards'))db.exec('ALTER TABLE world_economic_flows ADD COLUMN mission_rewards INTEGER NOT NULL DEFAULT 0 CHECK(mission_rewards>=0)');
@@ -105,6 +108,7 @@ function open(db,{saleTax=()=>null,surge=()=>false,deliveryRoom}={}){
   return {contract:c.id,status};
  }
  const trade=db.prepare('SELECT * FROM world_direct_trades WHERE id=?');
+ const shipTransfer=db.prepare('SELECT * FROM world_ship_transfers WHERE id=?');
  const loc=(asset,station)=>asset==='ISK'?'global':station;
  function docked(id,station){const p=active.get(id);if(!p||!p.docked||p.arrival_at||p.system!==station)throw Error('Both pilots must be active and docked at this station');return p;}
  const trading=db.prepare("SELECT skill,level FROM world_pilot_skills WHERE pilot=?");
@@ -182,7 +186,8 @@ function open(db,{saleTax=()=>null,surge=()=>false,deliveryRoom}={}){
  }
  function state(p,item){const now=Date.now();const nearby=db.prepare(`SELECT p.id,p.name FROM pilots p JOIN accounts a ON a.id=p.account_id JOIN world_flight_pilots f ON f.pilot=p.id WHERE p.account_id<>? AND a.suspended=0 AND f.system=? AND f.docked=1 AND f.arrival_at=0 ORDER BY p.name,p.id LIMIT 128`).all(active.get(p.id)?.account_id,p.station);
   const pending=db.prepare(`SELECT t.*,COALESCE(s.name,'Unavailable pilot') senderName,COALESCE(r.name,'Unavailable pilot') recipientName FROM world_direct_trades t LEFT JOIN pilots s ON s.id=t.sender LEFT JOIN pilots r ON r.id=t.recipient WHERE (t.sender=? OR t.recipient=?) AND t.status='pending' AND t.expires>? ORDER BY t.expires,t.id LIMIT 40`).all(p.id,p.id,now);
-  return {destinations:[...stationRoutes(p.station).keys()].filter(k=>k!==p.station),materials:[...stockItems].sort(),contracts:contracts(p),npc:npc(p,item,now),npcItems:stockItems.size,nearby,pending};
+  const pendingSt=db.prepare(`SELECT t.*,COALESCE(s.name,'Unavailable pilot') senderName,COALESCE(r.name,'Unavailable pilot') recipientName,o.hull FROM world_ship_transfers t LEFT JOIN pilots s ON s.id=t.sender LEFT JOIN pilots r ON r.id=t.recipient JOIN world_owned_ships o ON o.id=t.ship_id WHERE (t.sender=? OR t.recipient=?) AND t.status='pending' AND t.expires>? ORDER BY t.expires,t.id LIMIT 40`).all(p.id,p.id,now);
+  return {destinations:[...stationRoutes(p.station).keys()].filter(k=>k!==p.station),materials:[...stockItems].sort(),contracts:contracts(p),npc:npc(p,item,now),npcItems:stockItems.size,nearby,pending,pendingTransfers:pendingSt};
  }
  function act(p,a,rid,resting=false){
   const now=Date.now();
@@ -220,8 +225,33 @@ function open(db,{saleTax=()=>null,surge=()=>false,deliveryRoom}={}){
    if(ledger.balance(t.sender,t.give_asset,gl)<t.give_qty||ledger.balance(t.recipient,t.want_asset,wl)<t.want_qty)throw Error('Trade assets no longer available');
    ledger.transfer('direct-'+rid,[{from:t.sender,to:t.recipient,asset:t.give_asset,location:gl,amount:t.give_qty},{from:t.recipient,to:t.sender,asset:t.want_asset,location:wl,amount:t.want_qty}]);
   }else throw Error('Unknown trade action');
-  const status={'trade-accept':'completed','trade-cancel':'cancelled','trade-decline':'declined'}[a.action];db.prepare('UPDATE world_direct_trades SET status=? WHERE id=?').run(status,t.id);return {tradeId:t.id,status};
- }
+    const status={'trade-accept':'completed','trade-cancel':'cancelled','trade-decline':'declined'}[a.action];db.prepare('UPDATE world_direct_trades SET status=? WHERE id=?').run(status,t.id);return {tradeId:t.id,status};
+    const st=shipTransfer.get(typeof a.trade==='string'?a.trade:'');
+    if(a.action==='ship-transfer-offer'){
+     const sender=docked(p.id,p.station),recipient=docked(typeof a.target==='string'?a.target:'',p.station);if(sender.account_id===recipient.account_id)throw Error('Ship transfer requires another account');
+     const ship=db.prepare('SELECT * FROM world_owned_ships WHERE id=? AND pilot=? AND system=?').get(a.ship,p.id,p.station);if(!ship)throw Error('Ship not owned at this station');
+     if(db.prepare('SELECT 1 FROM world_ship_cargo WHERE ship=? AND amount>0').get(a.ship))throw Error('Unload cargo first');
+     if(db.prepare('SELECT 1 FROM world_ship_modules WHERE ship=?').get(a.ship))throw Error('Unfit modules first');
+     if(db.prepare('SELECT 1 FROM world_ship_mining_drones WHERE ship=?').get(a.ship))throw Error('Unload drones first');
+     if(db.prepare('SELECT 1 FROM world_npc_patrols WHERE ship=?').get(a.ship))throw Error('Ship has active patrol');
+     if(db.prepare('SELECT 1 FROM world_ship_transfers WHERE ship_id=? AND status=?').get(a.ship,'pending'))throw Error('Ship already has pending transfer');
+     const count=(field,id)=>db.prepare(`SELECT count(*) n FROM world_ship_transfers WHERE ${field}=? AND status='pending'`).get(id).n;
+     if(count('sender',p.id)>=8||count('recipient',recipient.id)>=32||db.prepare("SELECT count(*) n FROM world_ship_transfers WHERE status='pending'").get().n>=1024)throw Error('Pending transfer limit reached');
+     db.prepare("INSERT INTO world_ship_transfers VALUES(?,?,?,?,?,?,'pending')").run(rid,p.id,recipient.id,p.station,a.ship,now+EXPIRY);
+     return {tradeId:rid,status:'pending',expires:now+EXPIRY};
+    }
+    if(!st||st.status!=='pending'||st.expires<=now)throw Error('Transfer unavailable or expired');
+    if(a.action==='ship-transfer-cancel'){if(st.sender!==p.id)throw Error('Only sender may cancel');}
+    else if(a.action==='ship-transfer-decline'){if(st.recipient!==p.id)throw Error('Only recipient may decline');}
+    else if(a.action==='ship-transfer-accept'){
+     if(st.recipient!==p.id)throw Error('Only recipient may accept');const s=docked(st.sender,st.station),r=docked(st.recipient,st.station);if(s.account_id===r.account_id)throw Error('Transfer requires another account');
+     if(db.prepare('SELECT count(*) n FROM world_owned_ships WHERE pilot=?').get(st.recipient).n>=16)throw Error('Recipient hangar full');
+     db.prepare('UPDATE world_owned_ships SET pilot=? WHERE id=?').run(st.recipient,st.ship_id);
+     db.prepare('UPDATE world_flight_pilots SET active_ship=? WHERE pilot=? AND active_ship=?').run(st.ship_id,st.recipient,st.ship_id);
+    }else throw Error('Unknown transfer action');
+    const tstatus={'ship-transfer-accept':'completed','ship-transfer-cancel':'cancelled','ship-transfer-decline':'declined'}[a.action];
+    db.prepare('UPDATE world_ship_transfers SET status=? WHERE id=?').run(tstatus,st.id);
+    return {tradeId:st.id,status:tstatus};}
  function sourceCosts(p,sources){
   const routes=stationRoutes(p.station);
   const nearby=stations.filter(k=>k!==p.station&&routes.has(k)&&regionOf(k)===regionOf(p.station))

@@ -223,11 +223,7 @@ function passages(f,now=Date.now()){
   if(f.arrival_at&&action!=='arrive')throw Error('Complete travel before other flight actions');
   const wingCommand=['deploy-drone','recall-drone'].includes(action)&&Object.hasOwn(require('./game').DRONES,a.asset)&&!!(require('./game').DRONES[a.asset].dps||require('./game').DRONES[a.asset].supportLayer||require('./game').DRONES[a.asset].ecm);
   if(combat.active(f)&&!wingCommand&&!['support-patrol','ewar-patrol','convert-signal','fire-patrol','drone-strike','retreat-patrol','load-ammo'].includes(action))combat.guard(f);
-  if(['hack-exploration','start-exploration','recover-exploration','claim-exploration','cancel-exploration','bookmark-exploration','remove-exploration-bookmark','move-exploration-probes','scan-probes'].includes(action)){
-   const explorationResult=exploration.act(f,a);
-   if(action==='claim-exploration'&&['data','relic'].includes(a.kind)&&explorationResult.quantity>0)missions.victory(f,'exploration');
-   return {explorationResult};
-  }
+  if(['hack-exploration','start-exploration','recover-exploration','claim-exploration','cancel-exploration','bookmark-exploration','remove-exploration-bookmark','move-exploration-probes','scan-probes','exploration-combat-warp','exploration-combat-enter','exploration-combat-cancel'].includes(action)){const result=exploration.act(f,a);if(action==='claim-exploration'&&['data','relic'].includes(a.kind)&&result.quantity>0)missions.victory(f,'exploration');return {...state(p.id,false),explorationResult:result};}
   exploration.guard(f);
   if(action==='recover-discovery'){if(f.ship!==a.ship)throw Error('Ship changed');const loot=regions.recover(f,a.period);add(f,loot.asset,loot.quantity);return loot;}
   if(action==='start-invasion'){const e=regions.local(p.id,f.system);if(!e.invasion||e.period!==a.period)throw Error('Invasion ended');return {combatResult:combat.act(f,a)};}

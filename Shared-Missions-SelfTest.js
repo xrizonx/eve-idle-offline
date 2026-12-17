@@ -90,7 +90,7 @@ check('salvage requires an emptied NPC wreck, not partial or replayed loot',()=>
  const agent=flight().missions.agents.find(x=>x.specialization==='salvage');
  q('request-mission',{agent:agent.id});
  q('accept-mission',{mission:flight().missions.current.id});q('undock');
- db.prepare("INSERT INTO world_wrecks VALUES('test-wreck','q','Tama','test-patrol','npc',NULL,NULL,?)").run(Date.now()+60000);
+ db.prepare("INSERT INTO world_wrecks VALUES('test-wreck','q','Tama','test-patrol','npc',NULL,NULL,?,0)").run(Date.now()+60000);
  db.exec("INSERT INTO world_wreck_items VALUES('test-wreck','Burned Logic Circuit',2)");
  const args={ship:flight().activeShip,wreck:'test-wreck',asset:'Burned Logic Circuit',quantity:1};
  q('loot-wreck',args);assert.equal(flight().missions.current.progress,0);

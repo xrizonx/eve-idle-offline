@@ -428,7 +428,7 @@ function open(db,weapons,onVictory=()=>{},wrecks,resources,perks=()=>({})){
   const incoming=require('./defense').patrolHit(d,f.hull,SHIPS[f.hull],skills,
    fitted.all(f.ship).map(x=>x.asset),MODULES,impact,target.damageProfile,r.risk);
   shot.droneHit=resources.expose(f,skills,impact,r.risk,shot.unit);
-  if(r.risk&&d.hull===0){finish(f,r,'defeated',left);return {dealt,incoming,defeated:true,shot,...wrecks.destroy(f,r)};}
+  if(r.risk&&d.hull===0){finish(f,r,'defeated',left);return {dealt,incoming,defeated:true,shot,...wrecks.destroy(f,r,'NPC Patrol')};}
   put.run(f.ship,d.shield,d.armor,d.hull);if(d.hull===1){finish(f,r,'defeated',left);return {dealt,incoming,defeated:true,shot};}
   db.prepare('UPDATE world_npc_patrols SET hp=? WHERE pilot=?').run(left,f.pilot);return {dealt,incoming,shot};
  }

@@ -1,7 +1,7 @@
 'use strict';
 // Wreck custody is inside the same flight transaction as the lethal shot.
 const {randomUUID}=require('node:crypto');
-const {ITEMS}=require('./game');
+const {ITEMS,SHIPS}=require('./game');
 const TTL=86400000,LIMIT=32,PUBLIC_GRACE=3600000;
 function open(db,add,insurePayout){
  db.exec(`CREATE TABLE IF NOT EXISTS world_wrecks(id TEXT PRIMARY KEY,pilot TEXT NOT NULL REFERENCES world_flight_pilots(pilot),system TEXT NOT NULL,encounter TEXT UNIQUE NOT NULL,kind TEXT NOT NULL CHECK(kind IN('npc','ship')),lost_ship TEXT,hull TEXT,expires INTEGER NOT NULL,public_after INTEGER NOT NULL DEFAULT 0);
@@ -15,13 +15,16 @@ function open(db,add,insurePayout){
  function create(f,r,kind){const id=randomUUID();db.prepare('INSERT INTO world_wrecks VALUES(?,?,?,?,?,?,?,?,?)').run(id,f.pilot,f.system,r.id,kind,kind==='ship'?f.ship:null,kind==='ship'?f.hull:null,Date.now()+TTL,Date.now()+PUBLIC_GRACE);return id;}
  const sorting=db.prepare("SELECT level FROM world_pilot_skills WHERE pilot=? AND skill='Wreck Sorting'");
  function npc(f,r){const id=create(f,r,'npc');stock.run(id,'Burned Logic Circuit',3+(sorting.get(f.pilot)?.level||0));return id;}
- function destroy(f,r){const id=create(f,r,'ship');
+ function destroy(f,r,killer){const id=create(f,r,'ship');
   // Aggregate each distinct physical custody location exactly once, including loaded crystals.
   for(const [table,asset,amount] of [['world_ship_cargo','asset','amount'],['world_ship_modules','asset','1'],['world_ship_mining_drones','asset','amount'],['world_weapon_magazines','ammo','quantity']]){
    for(const x of db.prepare(`SELECT ${asset} AS asset,${amount} AS amount FROM ${table} WHERE ship=? AND ${amount}>0`).all(f.ship))stock.run(id,x.asset,x.amount);
   }
   // Insurance payout before hull deletion (cascade removes insurance row).
   if(insurePayout){const pay=insurePayout(f.ship);if(pay){const isk=db.prepare('SELECT amount FROM world_ledger_balances WHERE owner=? AND asset=? AND location=?').get(f.pilot,'ISK','global');db.prepare('INSERT INTO world_ledger_balances VALUES(?,?,?,?) ON CONFLICT(owner,asset,location) DO UPDATE SET amount=excluded.amount').run(f.pilot,'ISK','global',(isk?.amount||0)+pay.payout);}}
+  // Record kill history
+  const kh=db.prepare('SELECT id,hull,system FROM world_owned_ships WHERE id=?').get(f.ship);
+  if(kh&&killer){db.prepare('INSERT INTO world_kill_history(victim,killer,victimHull,killerHull,system,at) VALUES(?,?,?,?,?,?)').run(f.pilot,killer,kh.hull,SHIPS[kh.hull]?.name||kh.hull,kh.system,Date.now());}
   // A bare recovery Corvette has no free equipment, cargo or insurance payout.
   const replacement=randomUUID();db.prepare('INSERT INTO world_owned_ships VALUES(?,?,?,?)').run(replacement,f.pilot,'Corvette',f.system);
   db.prepare('UPDATE world_flight_pilots SET active_ship=?,docked=1 WHERE pilot=?').run(replacement,f.pilot);

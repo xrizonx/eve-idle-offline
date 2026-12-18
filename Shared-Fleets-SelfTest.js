@@ -667,9 +667,12 @@ check('risk patrol needs distinct consent and settles losses and surviving contr
  fire('q');assert.ok(fire('q').replayed);
  assert.equal(v('q').flight.wrecks.filter(w=>w.kind==='npc').length,1);
  assert.equal(v('p').flight.combat.patrol,null,'Pilot p podded - no active patrol');
- assert.equal(v('q').flight.combat.patrol.events.length,1);
+ assert.equal(v('q').flight.combat.patrol.events.length,2,'team log keeps podded member final shot plus kill');
  assert(v('q').flight.combat.patrol.events[0].victory);
+ assert(v('q').flight.combat.patrol.events[1].defeated);
  assert.equal(v('p').wallet,100000);
+ act('p','activate-clone',{station:'Perimeter'});
+ assert(v('p').flight.activeShip,'podded pilot re-equipped via clone before fleet checks');
  if(v('p').flight.docked)act('p','undock');
 });
 check('transfer invalidates plan and former leader cannot command',()=>{plan=f('p','plan',{system:'Jita'}).plan.id;consent('p');consent('q');f('p','transfer',{target:'q'});assert.equal(v('q').fleets.fleet.leader,'q');assert.equal(v('q').fleets.plan,null);assert.throws(()=>f('p','plan',{system:'Jita'}));});

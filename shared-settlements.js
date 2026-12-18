@@ -24,6 +24,7 @@ function open(db){
  const boss=db.prepare('SELECT * FROM live_boss WHERE period=?');
  const crew=db.prepare('SELECT * FROM live_crew WHERE period=? AND pilot=?');
  const weapons=require('./shared-weapons').open(db);
+ let _flows=Object.create(null);function recordFlow(field,n){if(!Number.isSafeInteger(n)||n<=0)return;if(!_flows[field])_flows[field]=db.prepare(`INSERT INTO world_economic_flows(day,${field}) VALUES(?,?) ON CONFLICT(day) DO UPDATE SET ${field}=${field}+excluded.${field}`);_flows[field].run(Math.floor(Date.now()/86400000),n);}
  function debit(id,k,station,n){
   if(!deduct.run(n,id,k,station,n).changes)throw Error('Insufficient '+k);
  }
@@ -66,6 +67,7 @@ function open(db){
   if(!b.hp){
    db.prepare('INSERT INTO world_crystals(pilot,cores) SELECT pilot,? FROM live_crew WHERE period=? ON CONFLICT DO UPDATE SET cores=cores+excluded.cores').run(b.tier+1,b.period);
    db.prepare('INSERT INTO world_profiles(pilot,points) SELECT pilot,? FROM live_crew WHERE period=? ON CONFLICT DO UPDATE SET points=points+excluded.points').run(20*(b.tier+1),b.period);
+  const crewN=db.prepare('SELECT COUNT(*) n FROM live_crew WHERE period=?').get(b.period).n;recordFlow('boss_cores',crewN*(b.tier+1));
   }
   return {hit,repair,hp:b.hp};
  }

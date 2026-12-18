@@ -26,8 +26,10 @@ function open(db,flight,commerce,careers){
  const level=db.prepare('SELECT * FROM base_levels WHERE pilot=? AND station=?');
  const chain=db.prepare('SELECT * FROM production_chains WHERE pilot=?');
  const take=db.prepare('UPDATE world_ledger_balances SET amount=amount-? WHERE owner=? AND asset=? AND location=? AND amount>=?');
+ let _flows=Object.create(null);function recordFlow(field,n){if(!Number.isSafeInteger(n)||n<=0)return;if(!_flows[field])_flows[field]=db.prepare(`INSERT INTO world_economic_flows(day,${field}) VALUES(?,?) ON CONFLICT(day) DO UPDATE SET ${field}=${field}+excluded.${field}`);_flows[field].run(Math.floor(Date.now()/86400000),n);}
  function spend(pilot,asset,s,n){
   if(!take.run(n,pilot,asset,s,n).changes)throw Error('Insufficient '+asset);
+  if(asset==='ISK')recordFlow('construction_isk',n);
  }
  function installation(id,s,now=Date.now()){
   const r=level.get(id,s)||{level:1,paid:0,ready:0};

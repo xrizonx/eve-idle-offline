@@ -23,6 +23,21 @@ function open(db,{saleTax=()=>null,surge=()=>false,deliveryRoom}={}){
  CREATE TABLE IF NOT EXISTS world_economic_supply(day INTEGER PRIMARY KEY,isk INTEGER NOT NULL CHECK(isk>=0));
  CREATE TABLE IF NOT EXISTS world_economic_flows(day INTEGER PRIMARY KEY,npc_market_issued INTEGER NOT NULL DEFAULT 0,npc_market_removed INTEGER NOT NULL DEFAULT 0,patrol_bounties INTEGER NOT NULL DEFAULT 0);`);
  if(!db.prepare('PRAGMA table_info(world_economic_flows)').all().some(c=>c.name==='mission_rewards'))db.exec('ALTER TABLE world_economic_flows ADD COLUMN mission_rewards INTEGER NOT NULL DEFAULT 0 CHECK(mission_rewards>=0)');
+ for(const c of ['boss_cores','event_ore','construction_isk','insurance_premiums','insurance_payouts','clone_isk','repair_isk','abyssal_isk'])
+  if(!db.prepare('PRAGMA table_info(world_economic_flows)').all().some(x=>x.name===c))
+   db.exec(`ALTER TABLE world_economic_flows ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0 CHECK(${c}>=0)`);
+ const netFlow=db.prepare(`SELECT COALESCE(SUM(npc_market_issued+patrol_bounties+mission_rewards+insurance_payouts-npc_market_removed-insurance_premiums-clone_isk-repair_isk-construction_isk-abyssal_isk),0) n FROM world_economic_flows WHERE day=?`);
+ const backfillSupply=db.prepare('INSERT OR IGNORE INTO world_economic_supply(day,isk) VALUES(?,?)');
+ const lastSupplyDay=db.prepare('SELECT day,isk FROM world_economic_supply ORDER BY day DESC LIMIT 1');
+ function backfillDormantDays(today){
+  const last=lastSupplyDay.get();
+  if(!last||last.day>=today-1)return;
+  let isk=last.isk;
+  for(let d=last.day+1;d<today;d++){
+   isk=Math.max(0,isk+netFlow.get(d-1).n);
+   backfillSupply.run(d,Math.round(isk));
+  }
+ }
  const supplySnapshot=db.prepare("INSERT OR IGNORE INTO world_economic_supply(day,isk) SELECT ?,COALESCE(SUM(amount),0) FROM world_ledger_balances WHERE asset='ISK'");
  const supplyAt=db.prepare('SELECT day,isk FROM world_economic_supply WHERE day<=? ORDER BY day DESC LIMIT 1');
  const supplyNow=db.prepare("SELECT COALESCE(SUM(amount),0) isk FROM world_ledger_balances WHERE asset='ISK'");
@@ -33,7 +48,7 @@ function open(db,{saleTax=()=>null,surge=()=>false,deliveryRoom}={}){
  let observedDay=-1,observedAt=0,observedSupply=0,priorSupply=null;
  function macro(now=Date.now()){
   const day=Math.floor(now/DAY);
-  if(day!==observedDay){supplySnapshot.run(day);priorSupply=supplyAt.get(day-30)||null;observedDay=day;observedAt=0;}
+  if(day!==observedDay){backfillDormantDays(day);supplySnapshot.run(day);priorSupply=supplyAt.get(day-30)||null;observedDay=day;observedAt=0;}
   if(now-observedAt>=30000){observedSupply=supplyNow.get().isk;observedAt=now;}
   const growth=priorSupply?.isk>0?(observedSupply/priorSupply.isk-1)*100:null;
   return {day,isk:observedSupply,baseline:priorSupply?.isk??null,baselineDay:priorSupply?.day??null,growth30:growth,

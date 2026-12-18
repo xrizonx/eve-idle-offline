@@ -139,17 +139,18 @@ const INSURANCE_DAYS=30;
 const insuranceByShip=db.prepare('SELECT tier,basis,premium,expires,purchased FROM world_ship_insurance WHERE ship=?');
 const insuranceDelete=db.prepare('DELETE FROM world_ship_insurance WHERE ship=?');
 const insuranceUpsert=db.prepare('INSERT INTO world_ship_insurance VALUES(?,?,?,?,?,?) ON CONFLICT(ship,tier) DO UPDATE SET basis=excluded.basis,premium=excluded.premium,expires=excluded.expires,purchased=excluded.purchased');
+ let _flows=Object.create(null);function recordFlow(field,n){if(!Number.isSafeInteger(n)||n<=0)return;if(!_flows[field])_flows[field]=db.prepare(`INSERT INTO world_economic_flows(day,${field}) VALUES(?,?) ON CONFLICT(day) DO UPDATE SET ${field}=${field}+excluded.${field}`);_flows[field].run(Math.floor(Date.now()/86400000),n);}
 function insuranceBasis(f,hullName){return SHIPS[hullName]?.price||0;}
 function insuranceTerms(shipId,tier){const s=db.prepare('SELECT pilot,hull,system FROM world_owned_ships WHERE id=?').get(shipId);if(!s)throw Error('Ship not found');const terms=INSURANCE[tier];if(!terms)throw Error('Invalid insurance tier');const basis=insuranceBasis({hull:s.hull},s.hull);return {tier,premium:Math.max(1,Math.ceil(basis*terms[0])),payout:Math.max(1,Math.ceil(basis*terms[1])),basis,active:false}};
 function insuranceQuote(f,shipId){const ship=ships.all(f.pilot).find(x=>x.id===shipId);if(!ship)throw Error('Ship not owned');const insured=insuranceByShip.all(shipId);const active=insured.find(x=>x.purchased&&x.expires>Date.now());const current=active?{tier:active.tier,basis:active.basis,premium:active.premium,payout:Math.ceil(active.basis*INSURANCE[active.tier][1]),expires:active.expires}:null;const options=Object.keys(INSURANCE).map(tier=>insuranceTerms(shipId,tier)).map(o=>({...o,payout:Math.ceil(o.basis*INSURANCE[o.tier][1])}));return {current,options};}
-function insureShip(f,shipId,tier){const ship=ships.all(f.pilot).find(x=>x.id===shipId);if(!ship)throw Error('Ship not owned');if(!f.docked)throw Error('Dock to insure a ship');const terms=INSURANCE[tier];if(!terms)throw Error('Invalid insurance tier');const basis=insuranceBasis({hull:ship.hull},ship.hull);if(!basis)throw Error('Hull has no insurable value');const premium=Math.max(1,Math.ceil(basis*terms[0]));const wallet=balances.get(f.pilot,'ISK','global')?.amount||0;if(wallet<premium)throw Error('Insufficient ISK for premium');db.prepare('DELETE FROM world_ship_insurance WHERE ship=?').run(shipId);const expires=Date.now()+INSURANCE_DAYS*86400000;insuranceUpsert.run(shipId,tier,basis,premium,expires,1);put.run(f.pilot,'ISK','global',wallet-premium);return {tier,basis,premium,payout:Math.ceil(basis*terms[1]),expires};}
-function insurancePayout(shipId){const insured=insuranceByShip.all(shipId);const active=insured.find(x=>x.purchased&&x.expires>Date.now());if(!active)return null;insuranceDelete.run(shipId);return {tier:active.tier,payout:Math.ceil(active.basis*INSURANCE[active.tier][1]),basis:active.basis};}
+function insureShip(f,shipId,tier){const ship=ships.all(f.pilot).find(x=>x.id===shipId);if(!ship)throw Error('Ship not owned');if(!f.docked)throw Error('Dock to insure a ship');const terms=INSURANCE[tier];if(!terms)throw Error('Invalid insurance tier');const basis=insuranceBasis({hull:ship.hull},ship.hull);if(!basis)throw Error('Hull has no insurable value');const premium=Math.max(1,Math.ceil(basis*terms[0]));const wallet=balances.get(f.pilot,'ISK','global')?.amount||0;if(wallet<premium)throw Error('Insufficient ISK for premium');db.prepare('DELETE FROM world_ship_insurance WHERE ship=?').run(shipId);const expires=Date.now()+INSURANCE_DAYS*86400000;insuranceUpsert.run(shipId,tier,basis,premium,expires,1);put.run(f.pilot,'ISK','global',wallet-premium);recordFlow('insurance_premiums',premium);return {tier,basis,premium,payout:Math.ceil(basis*terms[1]),expires};}
+function insurancePayout(shipId){const insured=insuranceByShip.all(shipId);const active=insured.find(x=>x.purchased&&x.expires>Date.now());if(!active)return null;insuranceDelete.run(shipId);const payout=Math.ceil(active.basis*INSURANCE[active.tier][1]);recordFlow('insurance_payouts',payout);return {tier:active.tier,payout,basis:active.basis};}
 const cloneByPilot=db.prepare('SELECT * FROM world_clones WHERE pilot=?');
 const cloneUpsert=db.prepare('INSERT INTO world_clones VALUES(?,?,?,?,?) ON CONFLICT(pilot,station) DO UPDATE SET implant=excluded.implant,last_clone=excluded.last_clone,clone_count=excluded.clone_count');
 const CLONE_COST=50000;
 const POD_HULL='Corvette';
 function cloneQuote(f){const now=Date.now();const clones=cloneByPilot.all(f.pilot);const activeClone=clones.find(c=>c.last_clone>now-30*86400000);return {clones:clones.map(c=>({station:c.station,implant:c.implant,lastClone:c.last_clone,cloneCount:c.clone_count,active:c.last_clone>now-30*86400000})),cost:CLONE_COST,canClone:!activeClone||now-c.activeClone.last_clone>=24*86400000};}
-function activateClone(f,station){if(!f.docked)throw Error('Dock to activate clone');if(!SYSTEMS[station].station)throw Error('Station has no clone facility');const now=Date.now();const existing=cloneByPilot.all(f.pilot);const active=existing.find(c=>c.last_clone>now-24*86400000);if(active)throw Error('Clone cooldown active · try again in '+Math.ceil((24*86400000-(now-active.last_clone))/3600000)+' hours');const wallet=balances.get(f.pilot,'ISK','global')?.amount||0;if(wallet<CLONE_COST)throw Error('Insufficient ISK for clone activation');put.run(f.pilot,'ISK','global',wallet-CLONE_COST);const ship=newShip(f.pilot,POD_HULL,station);db.prepare('UPDATE world_flight_pilots SET active_ship=?,docked=1 WHERE pilot=?').run(ship,f.pilot);cloneUpsert.run(f.pilot,station,0,now,(existing.find(c=>c.station===station)?.clone_count||0)+1);return {ship:ship.id,hull:POD_HULL,station,cost:CLONE_COST,nextClone:now+24*86400000};}
+function activateClone(f,station){if(!f.docked)throw Error('Dock to activate clone');if(!SYSTEMS[station].station)throw Error('Station has no clone facility');const now=Date.now();const existing=cloneByPilot.all(f.pilot);const active=existing.find(c=>c.last_clone>now-24*86400000);if(active)throw Error('Clone cooldown active · try again in '+Math.ceil((24*86400000-(now-active.last_clone))/3600000)+' hours');const wallet=balances.get(f.pilot,'ISK','global')?.amount||0;if(wallet<CLONE_COST)throw Error('Insufficient ISK for clone activation');put.run(f.pilot,'ISK','global',wallet-CLONE_COST);recordFlow('clone_isk',CLONE_COST);const ship=newShip(f.pilot,POD_HULL,station);db.prepare('UPDATE world_flight_pilots SET active_ship=?,docked=1 WHERE pilot=?').run(ship,f.pilot);cloneUpsert.run(f.pilot,station,0,now,(existing.find(c=>c.station===station)?.clone_count||0)+1);return {ship:ship.id,hull:POD_HULL,station,cost:CLONE_COST,nextClone:now+24*86400000};}
 const autopilotUpdate=db.prepare('UPDATE world_flight_pilots SET autopilot_dest=?,autopilot_route=? WHERE pilot=?');
 const autopilotClear=db.prepare('UPDATE world_flight_pilots SET autopilot_dest=NULL,autopilot_route=NULL WHERE pilot=?');
 function autopilotRoute(from,to,avoid){const path=U.route(SYSTEMS,from,to,-1,100,avoid||[]);return path?path.join(','):null;}
@@ -203,7 +204,24 @@ function passages(f,now=Date.now()){
    if(collect&&a.slot==null&&wing.readyAt>Date.now())throw Error('Drones still in flight');
    const quantity=collect?resources.unload(f,wing,a.slot):0;
    if(quantity)add(f,SYSTEMS[f.system].ore,quantity);
-   if(!collect)resources.finish(f.ship);return {quantity,ore:SYSTEMS[f.system].ore};
+   if(!collect){resources.finish(f.ship);resources.pumpQueue(f);}return {quantity,ore:SYSTEMS[f.system].ore};
+  }
+  if(action==='queue-wing'||action==='cancel-queued-wing'){
+   if(a.ship!==f.ship)throw Error('Choose the current ship');
+   if(action==='cancel-queued-wing')return {queue:resources.cancelQueued(f,a.id)};
+   if(p.cycle_ready)throw Error('Claim or cancel mining before queueing sorties');
+   const cycles=a.cycles??1;if(!Number.isInteger(cycles)||cycles<1||cycles>20)throw Error('Choose 1-20 autonomous extraction cycles');
+   const amount=resources.drones(f,false).yield*cycles;
+   if(!amount)throw Error('Assign active mining drones first');
+   if(a.targets!=null){
+    if(!Array.isArray(a.targets)||!a.targets.length||a.targets.length>5)throw Error('Invalid drone targets');
+    const launched=resources.queueSortie(f,a.targets[0],amount,cycles,a.targets);
+    return {queue:resources.queue(f.ship),launched};
+   }
+   const plan=planCycle(p,amount,a.target);
+   const launched=resources.queueSortie(f,plan.target,plan.planned,cycles,null);
+   return {queue:resources.queue(f.ship),launched};
+
   }
   if(wing)throw Error('Collect or recall the mining wing first');
   if(action==='launch-wing'){
@@ -282,6 +300,7 @@ function passages(f,now=Date.now()){
   const path=passages(row.get(id),now).find(x=>x.system===system);
   return path&&!path.locked?path:null;
  }
- return {deliveryRoom,passage,convoy,fitPreview,fitBundleQuote,init,state,act,mine,checkMining,miningPlan,refineQuote,planCycle,inventQuote,copyQuote,industryQuote,researchQuote,insuranceQuote,insureShip,insurancePayout,cloneQuote,activateClone};
+ function yieldCompare(pilotId){const f=row.get(pilotId);if(!f)throw Error('Shared ship not found');return resources.yieldCompare(f);}
+ return {deliveryRoom,passage,convoy,fitPreview,yieldCompare,fitBundleQuote,init,state,act,mine,checkMining,miningPlan,refineQuote,planCycle,inventQuote,copyQuote,industryQuote,researchQuote,insuranceQuote,insureShip,insurancePayout,cloneQuote,activateClone};
 }
 module.exports={open};

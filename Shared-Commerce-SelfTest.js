@@ -290,5 +290,45 @@ pass('weekly matched basket separates counterparties and ignores incomplete days
  const quoteAfter=quote('q','Tritanium');assert.equal(quoteAfter.faucetAdjustment,7.5);assert(quoteAfter.sellPrice<baseBid);assert.equal(pulse.supply.history.length,2);
  assert.throws(()=>e.act('a',{action:'economy-pulse',pilot:'q'}));
 });
+pass('economic flow categories migrate and record premium, clone and pulse fields',()=>{
+ reopen();
+ const day=Math.floor(Date.now()/86400000);
+ const cols=db.prepare('PRAGMA table_info(world_economic_flows)').all().map(c=>c.name);
+ for(const c of ['boss_cores','event_ore','construction_isk','insurance_premiums','insurance_payouts','clone_isk','repair_isk','abyssal_isk'])assert(cols.includes(c),'missing column '+c);
+ if(!view().flight.docked)act('dock');
+ fund('p','ISK',200000);
+ act('buy-ship',{hull:'Venture'});
+ const venture=view().flight.ships.find(s=>s.hull==='Venture');assert(venture,'no Venture after buy');
+ const before=db.prepare('SELECT COALESCE(insurance_premiums,0) v FROM world_economic_flows WHERE day=?').get(day).v;
+ act('insure-ship',{ship:venture.id,tier:'basic'});
+ const after=db.prepare('SELECT COALESCE(insurance_premiums,0) v FROM world_economic_flows WHERE day=?').get(day).v;
+ assert(after>before,'insurance premium not recorded');
+ fund('p','ISK',200000);
+ act('activate-clone',{station:'Jita'});
+ const cloneRow=db.prepare('SELECT COALESCE(clone_isk,0) v FROM world_economic_flows WHERE day=?').get(day);
+ assert(cloneRow.v>=50000,'clone cost not recorded');
+ const pulse=act('economy-pulse');
+ for(const k of ['insurance_premiums','clone_isk','boss_cores','event_ore','construction_isk','repair_isk','insurance_payouts','abyssal_isk'])assert(k in pulse.flows,'pulse missing '+k);
+ assert(pulse.flows.insurance_premiums>=after-before);
+});
+pass('dormant days backfill supply snapshots from recorded flows',()=>{
+ const day=Math.floor(Date.now()/86400000);
+ reopen();
+ db.prepare('INSERT OR REPLACE INTO world_economic_supply(day,isk) VALUES(?,?)').run(day-5,1000);
+ db.prepare('DELETE FROM world_economic_supply WHERE day BETWEEN ? AND ?').run(day-4,day);
+ const addFlow=(d,fld,n)=>db.prepare(`INSERT INTO world_economic_flows(day,${fld}) VALUES(?,?) ON CONFLICT(day) DO UPDATE SET ${fld}=${fld}+excluded.${fld}`).run(d,n);
+ addFlow(day-5,'npc_market_issued',500);
+ addFlow(day-4,'npc_market_removed',200);
+ addFlow(day-2,'insurance_payouts',100);
+ addFlow(day-1,'mission_rewards',50);
+ act('economy-pulse');
+ const s=d=>db.prepare('SELECT isk FROM world_economic_supply WHERE day=?').get(d)?.isk;
+ assert.equal(s(day-4),1500,'day-5 issued 500');
+ assert.equal(s(day-3),1300,'day-4 removed 200');
+ assert.equal(s(day-2),1300,'day-3 dormant, flat');
+ assert.equal(s(day-1),1400,'day-2 paid 100');
+ const pulse=act('economy-pulse');
+ assert(pulse.supply.history.length>=6,'history now continuous');
+});
 console.log('TOTAL '+n);
 }finally{db.close();fs.rmSync(dir,{recursive:true,force:true});}

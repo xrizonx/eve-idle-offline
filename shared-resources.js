@@ -16,6 +16,23 @@ function open(db,fitting){
   id TEXT NOT NULL UNIQUE, target TEXT NOT NULL, quantity INTEGER NOT NULL CHECK(quantity>0),
   started INTEGER NOT NULL, travel INTEGER NOT NULL CHECK(travel>0),cycles INTEGER NOT NULL DEFAULT 1 CHECK(cycles BETWEEN 1 AND 20))`);
  if(!db.prepare('PRAGMA table_info(world_drone_flights)').all().some(c=>c.name==='cycles'))db.exec('ALTER TABLE world_drone_flights ADD COLUMN cycles INTEGER NOT NULL DEFAULT 1');
+ db.exec(`CREATE TABLE IF NOT EXISTS world_sortie_queue(
+  id TEXT PRIMARY KEY,
+  ship TEXT NOT NULL REFERENCES world_owned_ships(id) ON DELETE CASCADE,
+  target TEXT NOT NULL,
+  quantity INTEGER NOT NULL CHECK(quantity>0),
+  cycles INTEGER NOT NULL DEFAULT 1 CHECK(cycles BETWEEN 1 AND 20),
+  targets TEXT,
+  queued_at INTEGER NOT NULL,
+  status TEXT NOT NULL CHECK(status IN('queued','launched','cancelled','expired')));
+ CREATE INDEX IF NOT EXISTS world_sortie_queue_ship ON world_sortie_queue(ship,status,queued_at);`);
+ const queueInsert=db.prepare('INSERT INTO world_sortie_queue VALUES(?,?,?,?,?,?,?,?)');
+ const queueNext=db.prepare("SELECT * FROM world_sortie_queue WHERE ship=? AND status='queued' ORDER BY queued_at,id LIMIT 1");
+ const queueGet=db.prepare('SELECT * FROM world_sortie_queue WHERE id=?');
+ const queueMark=db.prepare('UPDATE world_sortie_queue SET status=? WHERE id=?');
+ const queueCount=db.prepare("SELECT COUNT(*) n FROM world_sortie_queue WHERE ship=? AND status='queued'");
+ const queueList=db.prepare("SELECT id,target,quantity,cycles,queued_at FROM world_sortie_queue WHERE ship=? AND status='queued' ORDER BY queued_at,id");
+ function queue(ship){return queueList.all(ship);}
  db.exec(`CREATE TABLE IF NOT EXISTS world_drone_payloads(
   flight TEXT NOT NULL REFERENCES world_drone_flights(id) ON DELETE CASCADE,
   slot INTEGER NOT NULL CHECK(slot BETWEEN 1 AND 5),asset TEXT NOT NULL,
@@ -65,7 +82,7 @@ function open(db,fitting){
   const selected=loads.all(wing.id).filter(d=>slot==null||d.slot===slot);
   if(!selected.length)throw Error('Payload unavailable');
   for(const d of selected)db.prepare('DELETE FROM world_drone_payloads WHERE flight=? AND slot=?').run(wing.id,d.slot);
-  if(!loads.all(wing.id).length)finish(f.ship);
+  if(!loads.all(wing.id).length){finish(f.ship);pumpQueue(f);}
   return selected.reduce((sum,d)=>sum+d.amount,0);
  }
  const airborne=db.prepare('SELECT * FROM world_drone_flights WHERE ship=?');
@@ -106,6 +123,34 @@ function open(db,fitting){
   return flight(f.ship);
  }
  function finish(ship){db.prepare('DELETE FROM world_drone_flights WHERE ship=?').run(ship);}
+function pumpQueue(f){
+ let launched=null;
+ while(!airborne.get(f.ship)){
+  const entry=queueNext.get(f.ship);
+  if(!entry)break;
+  try{
+   launched=launch(f,entry.target,entry.quantity,entry.targets?JSON.parse(entry.targets):null,entry.cycles);
+   queueMark.run('launched',entry.id);
+  }catch(e){queueMark.run('expired',entry.id);}
+ }
+ return launched;
+}
+function queueSortie(f,target,quantity,cycles=1,targets=null){
+ if(!Number.isInteger(cycles)||cycles<1||cycles>20)throw Error('Choose 1–20 autonomous extraction cycles');
+ if(!Number.isSafeInteger(quantity)||quantity<1)throw Error('Invalid ore quantity');
+ const rock=belt(f.system).asteroids.find(x=>x.id===target);
+ if(!rock?.remaining)throw Error('Select an asteroid with ore remaining');
+ if(queueCount.get(f.ship).n>=8)throw Error('Sortie queue full');
+ const id=require('node:crypto').randomUUID();
+ queueInsert.run(id,f.ship,target,quantity,cycles,targets==null?null:JSON.stringify(targets),Date.now(),'queued');
+ return pumpQueue(f);
+}
+function cancelQueued(f,id){
+ const entry=queueGet.get(id);
+ if(!entry||entry.ship!==f.ship||entry.status!=='queued')throw Error('Queued sortie unavailable');
+ queueMark.run('cancelled',id);
+ return queueList.all(f.ship);
+}
  const beltRow=db.prepare('SELECT remaining,respawn_at FROM world_asteroid_belts WHERE system=?');
  const writeBelt=db.prepare('INSERT INTO world_asteroid_belts VALUES(?,?,?) ON CONFLICT(system) DO UPDATE SET remaining=excluded.remaining,respawn_at=excluded.respawn_at');
  db.exec(`CREATE TABLE IF NOT EXISTS world_belt_distribution(
@@ -237,13 +282,26 @@ function open(db,fitting){
  const balance=db.prepare('SELECT amount FROM world_ledger_balances WHERE owner=? AND asset=? AND location=?');
  const put=db.prepare('INSERT INTO world_ledger_balances VALUES(?,?,?,?) ON CONFLICT(owner,asset,location) DO UPDATE SET amount=excluded.amount');
  const qty=(f,asset)=>balance.get(f.pilot,asset,f.system)?.amount||0;
- function drones(f,includeCatalog=true){if(!f.hull)return {units:[],miningUnits:[],miningRepairCost:0,combatReadyAt:0,flight:null,wing:[],count:0,volume:0,bandwidth:0,limit:0,bay:0,yield:0,offers:[]};const l=fitting.levels(f.pilot),h=SHIPS[f.hull],wing=list.all(f.ship).map(x=>({...x,combat:DRONES[x.asset].dps>0,supportLayer:DRONES[x.asset].supportLayer,ecm:DRONES[x.asset].ecm})),count=wing.reduce((n,x)=>n+x.amount,0),volume=wing.reduce((n,x)=>n+x.amount*DRONES[x.asset].vol,0),bandwidth=wing.reduce((n,x)=>n+x.amount*DRONES[x.asset].bandwidth,0),base=wing.reduce((n,x)=>n+(x.amount-x.standby)*DRONES[x.asset].yield,0);const bonus=fitting.fitState(f,false).modules.reduce((n,m)=>{
+ function drones(f,includeCatalog=true){if(!f.hull)return {units:[],miningUnits:[],miningRepairCost:0,combatReadyAt:0,flight:null,wing:[],count:0,volume:0,bandwidth:0,limit:0,bay:0,yield:0,offers:[],queue:[]};const l=fitting.levels(f.pilot),h=SHIPS[f.hull],wing=list.all(f.ship).map(x=>({...x,combat:DRONES[x.asset].dps>0,supportLayer:DRONES[x.asset].supportLayer,ecm:DRONES[x.asset].ecm})),count=wing.reduce((n,x)=>n+x.amount,0),volume=wing.reduce((n,x)=>n+x.amount*DRONES[x.asset].vol,0),bandwidth=wing.reduce((n,x)=>n+x.amount*DRONES[x.asset].bandwidth,0),base=wing.reduce((n,x)=>n+(x.amount-x.standby)*DRONES[x.asset].yield,0);const bonus=fitting.fitState(f,false).modules.reduce((n,m)=>{
   const spec=require('./game').MODULES[m.asset];
   return n+(spec[4]==='droneYield'?spec[5]:0);
  },0);
  const factor=require('./expansion-v03g81').factor({ship:f.hull,skills:l});
- return {units:units(f.ship),miningUnits:miningRoster.all(f.ship).map(d=>({...d,maxHp:DRONES[d.asset].hp})),miningRepairCost:miningRoster.all(f.ship).reduce((n,d)=>n+DRONES[d.asset].hp-d.hp,0),combatReadyAt:cycle.get(f.ship)?.ready_at||0,flight:flight(f.ship),wing,count,volume,bandwidth,limit:Math.min(5,l.Drones||0),bay:h.droneBay||0,bandwidthLimit:h.bandwidth||0,yield:Math.floor(base*miningDroneFactor(l)*(1+.1*(l.Drones||0)+.1*(l['Mining Drone Operation']||0)+bonus)*factor+1e-9),offers:includeCatalog?Object.entries(DRONES).filter(([k,d])=>(d.yield>0||d.dps>0||d.supportLayer||d.ecm)&&ITEMS[k]&&Number.isSafeInteger(ITEMS[k].price)&&ITEMS[k].price>0).map(([asset,d])=>({asset,price:ITEMS[asset].price,volume:d.vol,bandwidth:d.bandwidth,yield:d.yield,dps:d.dps,supportLayer:d.supportLayer,ecm:d.ecm,supportAmount:d.supportAmount,requires:d.requires,eligible:fitting.reqMet(l,d.requires),stock:qty(f,asset)})):[]};}
- function act(f,a){const command=['recall-drone','deploy-drone'].includes(a.action);
+ return {units:units(f.ship),miningUnits:miningRoster.all(f.ship).map(d=>({...d,maxHp:DRONES[d.asset].hp})),miningRepairCost:miningRoster.all(f.ship).reduce((n,d)=>n+DRONES[d.asset].hp-d.hp,0),combatReadyAt:cycle.get(f.ship)?.ready_at||0,flight:flight(f.ship),wing,count,volume,bandwidth,limit:Math.min(5,l.Drones||0),bay:h.droneBay||0,bandwidthLimit:h.bandwidth||0,yield:Math.floor(base*miningDroneFactor(l)*(1+.1*(l.Drones||0)+.1*(l['Mining Drone Operation']||0)+bonus)*factor+1e-9),queue:queueList.all(f.ship),offers:includeCatalog?Object.entries(DRONES).filter(([k,d])=>(d.yield>0||d.dps>0||d.supportLayer||d.ecm)&&ITEMS[k]&&Number.isSafeInteger(ITEMS[k].price)&&ITEMS[k].price>0).map(([asset,d])=>({asset,price:ITEMS[asset].price,volume:d.vol,bandwidth:d.bandwidth,yield:d.yield,dps:d.dps,supportLayer:d.supportLayer,ecm:d.ecm,supportAmount:d.supportAmount,requires:d.requires,eligible:fitting.reqMet(l,d.requires),stock:qty(f,asset)})):[]};}
+ function yieldCompare(f){
+ if(!f.hull)return null;
+ const l=fitting.levels(f.pilot),cur=drones(f,true);
+ const factor=require('./expansion-v03g81').factor;
+ const bonus=fitting.fitState(f,false).modules.reduce((n,m)=>{const spec=require('./game').MODULES[m.asset];return n+(spec[4]==='droneYield'?spec[5]:0);},0);
+ const trainMult=miningDroneFactor(l)*(1+.1*(l.Drones||0)+.1*(l['Mining Drone Operation']||0)+bonus);
+ const f0=factor({ship:f.hull,skills:l});
+ const base=cur.wing.reduce((n,x)=>n+(x.amount-x.standby)*(DRONES[x.asset]?.yield||0),0);
+ const active=cur.wing.reduce((n,x)=>n+(x.amount-x.standby),0);
+ const drones_=cur.offers.filter(o=>o.yield>0).map(o=>({asset:o.asset,yield:Math.floor(active*o.yield*trainMult*f0+1e-9)})).sort((a,b)=>b.yield-a.yield);
+ const hulls=Object.keys(SHIPS).filter(h=>SHIPS[h].droneBay>0).map(h=>({hull:h,yield:Math.floor(base*trainMult*factor({ship:h,skills:l})+1e-9)})).sort((a,b)=>b.yield-a.yield);
+ return {current:cur.yield,activeDrones:active,hullFactor:f0,droneOptions:drones_,hullOptions:hulls};
+}
+function act(f,a){const command=['recall-drone','deploy-drone'].includes(a.action);
  if((!command&&!f.docked)||f.arrival_at||a.ship!==f.ship)throw Error('Dock with the selected ship to manage drones');const k=a.asset;if(typeof k!=='string'||!Object.hasOwn(DRONES,k)||!(DRONES[k].yield||DRONES[k].dps||DRONES[k].supportLayer||DRONES[k].ecm)||!Object.hasOwn(ITEMS,k))throw Error('Invalid drone');const d=DRONES[k],stock=qty(f,k),wing=drones(f,false),owned=wing.wing.find(x=>x.asset===k)?.amount||0;
  const resting=wing.wing.find(x=>x.asset===k)?.standby||0;
  if(command){
@@ -267,6 +325,6 @@ function open(db,fitting){
   }
   if(resting)standby(f.ship,k,resting-1);if(owned===1)db.prepare('DELETE FROM world_ship_mining_drones WHERE ship=? AND asset=?').run(f.ship,k);else db.prepare('UPDATE world_ship_mining_drones SET amount=amount-1 WHERE ship=? AND asset=?').run(f.ship,k);put.run(f.pilot,k,f.system,stock+1);return;}
  throw Error('Unknown drone action');}
- return {supportWing,cycleSupport,units,expose,repairCost,repair,volley,belt,extract,drones,act,flight,launch,finish,secure,unload};
+ return {supportWing,cycleSupport,units,expose,repairCost,repair,volley,belt,extract,drones,act,flight,launch,finish,secure,unload,queueSortie,pumpQueue,cancelQueued,queue,yieldCompare};
 }
 module.exports={open};
